@@ -1,5 +1,5 @@
-% \chapter{REQUIREMENTS ANALYSIS}
-% \label{chap:requirements}
+\chapter{REQUIREMENTS ANALYSIS}
+\label{chap:requirements}
 
 % CHAPTER GUIDE:
 % Purpose: specify what the system must do (FRs) and how well (NFRs)
@@ -7,6 +7,214 @@
 % LaTeX: use tables with caption and label, reference with Table ref
 
 % This chapter specifies what the system must do (functional requirements) and how well it must do it (non-functional requirements). Hardware and software requirements belong here as \emph{system requirements} (i.e., what platform/environment is needed to build and run the system), while the next chapter (System Architecture and Methodology) should explain \emph{how} you will implement and validate these requirements.
+
+
+\section{Functional Requirement}
+\subsection{Data Acquisition and Input Handling}
+\begin{itemize}
+    \item The system shall accept resting-state fMRI (rs-fMRI) scan files in standard neuroimaging formats (NIfTI, DICOM) as primary input.
+    \item The system shall support supplementary inputs including structural MRI (sMRI) for anatomical alignment and subject metadata (demographic and cognitive assessment data).
+    \item The web platform shall provide a scan upload module allowing clinicians and researchers to submit neuroimaging data through a browser-based interface.
+\end{itemize}
+
+\subsection{Preprocessing Pipeline}
+\begin{itemize}
+    \item The system shall perform slice time correction using Sinc interpolation to align BOLD signals across all brain slices to a common reference time point.
+    \item The system shall perform head motion correction (realignment) using a 6-parameter rigid-body transformation to minimize inter-volume misalignment artifacts.
+    \item The system shall perform spatial normalization of each subject's brain to the MNI152 standard template to enable cross-subject comparability.
+    \item The system shall apply spatial smoothing using a Gaussian kernel with a configurable Full Width at Half Maximum (FWHM) value, typically 6--8\,mm.
+    \item The system shall apply temporal band-pass filtering (0.01--0.1\,Hz) to retain neural BOLD signals and suppress scanner drift and high-frequency noise.
+    \item The system shall apply the Schaefer atlas to parcellate the preprocessed brain into 200 Regions of Interest (ROIs) and extract a representative BOLD time series per ROI, producing a compact $N \times T$ matrix representation per subject.
+\end{itemize}
+
+\subsection{Dynamic Graph Construction}
+\begin{itemize}
+    \item The system shall construct dynamic functional connectivity graphs from ROI time series using a sliding-window correlation approach, generating a sequence of temporal graph snapshots per subject.
+    \item Each graph snapshot shall represent brain regions as nodes and functional connectivity strengths as weighted edges derived from Pearson correlation coefficients.
+    \item The system shall apply graph augmentation strategies (node attribute masking and edge perturbation) to generate positive sample pairs for contrastive learning during training.
+\end{itemize}
+
+\subsection{Model Training and Inference}
+\begin{itemize}
+    \item The system shall train a Spatiotemporal Graph Transformer (STGT) comprising a spatial Graph Attention Network (GAT) and a Temporal Transformer with multi-head self-attention.
+    \item The model shall be trained using a multi-objective loss function combining Cross-Entropy Loss ($\mathcal{L}_{CE}$) for classification and InfoNCE Contrastive Loss ($\mathcal{L}_{InfoNCE}$) for representation learning, as defined in Equation~\ref{eq:loss}.
+    \begin{equation}
+        \mathcal{L}_{total} = \mathcal{L}_{CE} + \lambda \cdot \mathcal{L}_{InfoNCE}
+        \label{eq:loss}
+    \end{equation}
+    \item The system shall classify each subject into one of three diagnostic categories: Alzheimer's Disease (AD), Mild Cognitive Impairment (MCI), or Normal Control (NC).
+    \item The inference layer shall output a predicted class label, per-class softmax probability scores, attention weights, and Graph-Based Integrated Gradient (GB-IG) importance values for each ROI and functional connection.
+\end{itemize}
+
+\subsection{Explainability and Interpretability}
+\begin{itemize}
+    \item The system shall generate spatial interpretability outputs in the form of ROI importance maps, highlighting brain regions such as the hippocampus, posterior cingulate cortex, and default mode network that are most influential in the prediction.
+    \item The system shall generate temporal interpretability outputs identifying which time windows within the resting-state scan exhibit the most pathological connectivity patterns.
+    \item The system shall produce connectivity importance outputs indicating the most diagnostically significant inter-regional functional connections.
+\end{itemize}
+
+\subsection{Web-Based Clinical Decision Support Platform}
+\begin{itemize}
+    \item The frontend shall provide a diagnostic dashboard displaying predicted disease class, confidence scores, and downloadable clinical reports in PDF format.
+    \item The frontend shall include an interactive 3D brain visualization module for exploring functional connectivity patterns and attention heatmaps.
+    \item The backend shall manage scan upload validation, preprocessing coordination, model inference requests, atlas data retrieval, and structured clinical report generation.
+    \item The database layer shall store Schaefer atlas reference data, uploaded scan metadata, prediction records, generated reports, and visualization outputs to support prediction history tracking.
+\end{itemize}
+
+\subsection{Evaluation and Benchmarking}
+\begin{itemize}
+    \item The system shall evaluate classification performance using Accuracy, Precision, Recall (Sensitivity), Specificity, F1-Score, AUC-ROC, and a Confusion Matrix.
+    \item The system shall benchmark the proposed STGT framework against the ADMGCN baseline using identical dataset splits and evaluation metrics.
+    \item The explainability module shall be evaluated for faithfulness, consistency, sparsity, and clinical relevance of generated explanations.
+\end{itemize}
+
+\section{Non-Functional Requirements}
+
+\subsection{Performance}
+\begin{itemize}
+    \item The trained model shall achieve competitive classification accuracy, targeting performance superior to the ADMGCN baseline across all primary evaluation metrics.
+    \item The preprocessing and inference pipeline shall complete within a clinically acceptable timeframe on standard GPU hardware (e.g., NVIDIA GPU available via Google Colab Pro).
+\end{itemize}
+
+\subsection{Scalability}
+\begin{itemize}
+    \item The system architecture shall be designed to accommodate additional neuroimaging datasets and atlas configurations beyond those used in the initial study.
+    \item The dynamic graph construction module shall support configurable sliding-window sizes and step lengths without requiring architectural modifications.
+\end{itemize}
+
+\subsection{Reliability and Robustness}
+\begin{itemize}
+    \item The model shall generalize well across subjects through the application of Graph Contrastive Learning, reducing overfitting risks inherent in limited neuroimaging datasets such as ADNI.
+    \item The preprocessing pipeline shall handle variability in acquisition protocols across ADNI-2 and ADNI-3 dataset phases through standardized normalization and filtering procedures.
+\end{itemize}
+
+\subsection{Usability}
+\begin{itemize}
+    \item The web-based clinical decision support platform shall provide an intuitive interface accessible to clinicians and researchers without requiring specialized knowledge of deep learning or graph-based modeling.
+    \item Generated clinical reports shall present findings in a structured, human-readable format suitable for review in a clinical or research setting.
+\end{itemize}
+
+\subsection{Interpretability}
+\begin{itemize}
+    \item All diagnostic predictions shall be accompanied by explainability outputs that are grounded in established neuroscientific knowledge, enabling clinicians to validate model decisions against known biomarkers of Alzheimer's disease.
+\end{itemize}
+
+\subsection{Maintainability}
+\begin{itemize}
+    \item The system shall be implemented in a modular fashion, with clearly separated components for preprocessing, graph construction, model training, inference, explainability, and visualization, enabling independent updates and testing.
+\end{itemize}
+
+\subsection{Scope Constraints}
+\begin{itemize}
+    \item The system is intended for research and prototype purposes and is not designed for real-time clinical deployment in its current form.
+    \item The system shall operate on standard GPU hardware and remain feasible within the academic project timeline and a budget not exceeding Rs.~20,000.
+\end{itemize}
+
+% ─────────────────────────────────────────────
+\section{Feasibility Analysis}
+
+\subsection{Technical Feasibility}
+
+The proposed system relies on well-established neuroimaging preprocessing tools and 
+state-of-the-art deep learning frameworks. The fMRI preprocessing pipeline can be 
+implemented using SPM12 or DPARSF, both of which are widely used, well-documented, 
+and freely available toolkits in the neuroimaging community. Standard Python libraries, 
+including PyTorch, PyTorch Geometric, and NiBabel, provide robust support for graph 
+neural network development, dynamic graph construction, and neuroimaging data 
+handling.
+
+The core model components — Graph Attention Networks (GAT), Temporal Transformers, 
+and InfoNCE-based Graph Contrastive Learning — have been individually validated in 
+prior literature and are directly implementable using existing open-source frameworks. 
+The Schaefer atlas parcellation, sliding-window dynamic graph construction, and 
+Graph-Based Integrated Gradients are established methodologies with available 
+reference implementations. The web-based clinical decision support platform can be 
+developed using standard full-stack technologies (e.g., React for the frontend, FastAPI 
+or Flask for the backend, and PostgreSQL or SQLite for the database layer), all of 
+which are within the team's competence.
+
+Compute requirements are manageable within the project scope. Training the 
+spatiotemporal graph model on the ADNI dataset can be performed using Google 
+Colab Pro, which provides GPU-accelerated computation at low cost. Local data storage 
+and backup are addressed through external hardware included in the project budget. 
+Overall, no fundamental technical barrier exists that would prevent the successful 
+implementation of the proposed system.
+
+\subsection{Operational Feasibility}
+
+The proposed system is operationally feasible within the context of an academic major 
+project. The project team consists of four members with backgrounds in electronics, 
+communication, and information engineering, providing the necessary foundation in 
+signal processing, deep learning, and software development. Supervision is provided 
+by a domain-experienced faculty advisor, ensuring consistent technical guidance 
+throughout the project lifecycle.
+
+The project schedule spans from May 2026 to March 2027, with clearly defined 
+milestones covering proposal submission, data acquisition and preprocessing, model 
+development, evaluation, and final defense. The Gantt chart presented in Appendix~A 
+demonstrates that the timeline is realistic and accounts for iterative development, 
+mid-term reviews, and documentation tasks. The ADNI dataset is publicly accessible 
+to registered academic researchers, and the team has a clear plan for obtaining the 
+required access. The web-based platform is scoped as a prototype suitable for research 
+and demonstration purposes, reducing deployment complexity. The system does not 
+target real-time clinical deployment, which further constrains the operational requirements 
+to levels achievable within the academic setting.
+
+\subsection{Economic Feasibility}
+
+The total estimated project budget is Rs.~19,800, which remains within the departmental 
+limit of Rs.~20,000. The cost structure is distributed across three categories. Software 
+and compute costs amount to Rs.~4,500, covering two months of Google Colab Pro 
+subscription for GPU-accelerated model training and three months of cloud storage. 
+Hardware costs amount to Rs.~5,500, covering a 1\,TB external hard drive for local 
+dataset backup, a USB flash drive, and thermal maintenance for compute equipment. 
+Documentation and miscellaneous costs amount to Rs.~9,800, covering printed and 
+bound report submissions across Part A and Part B as required by department guidelines, 
+presentation materials, internet access, transport, and photocopying.
+
+All primary software tools used in the project, including SPM12, PyTorch, PyTorch 
+Geometric, and NiBabel, are freely available under open-source or academic licenses, 
+eliminating licensing costs. The ADNI dataset is available at no cost to registered 
+academic researchers. The economic plan is therefore realistic, well-distributed, and 
+comfortably within the stipulated budget, making the project economically feasible.
+
+\subsection{Schedule Feasibility}
+
+The project spans approximately ten months, from May 2026 to March 2027, and is 
+organized into four sequential phases. The first phase covers proposal preparation, 
+group formation, topic finalization, and the proposal defense scheduled for June 2026. 
+The second phase, running from June to August 2026, covers ADNI dataset access, 
+fMRI preprocessing using SPM12 and DPARSF, and dynamic graph construction. The 
+third phase, from July to December 2026, covers model development including the 
+spatial GAT, Temporal Transformer, Graph Contrastive Learning module, and 
+GB-IG explainability component, followed by model evaluation. The fourth phase covers 
+report writing, mid-term defense, Part B checkpoints, and the final defense in March 
+2027.
+
+The schedule incorporates interim defense and submission milestones at regular 
+intervals, ensuring continuous progress monitoring. Parallel workstreams for 
+documentation and development reduce the risk of timeline overrun. The allocated 
+duration for each phase is proportionate to its technical complexity, making the overall 
+schedule feasible within the academic calendar.
+
+\subsection{Legal and Ethical Feasibility}
+
+The ADNI dataset is governed by a data use agreement (DUA) administered by the 
+Laboratory of Neuro Imaging (LONI). Academic researchers are permitted to access 
+and use the dataset for non-commercial research purposes upon registration and approval. 
+The project team will comply with all terms of the ADNI data use agreement, including 
+restrictions on data redistribution and requirements for citation and acknowledgement 
+in publications and reports.
+
+All deep learning models, neuroimaging tools, and software libraries used in the project 
+are either open-source or available under academic use licenses, and no proprietary 
+software requiring commercial licensing is required. The proposed system is designed 
+for research and prototype purposes only and is not intended for clinical diagnosis or 
+patient-facing deployment in its current form, which further limits regulatory obligations. 
+No human subject recruitment or primary data collection is involved, as the project 
+relies entirely on the existing ADNI dataset. The project is therefore legally and 
+ethically feasible within the scope of an academic research project.
+
 
 % \section{Functional Requirements}
 % List functional requirements using a consistent, testable format (e.g., IEEE 830 / “shall” statements).

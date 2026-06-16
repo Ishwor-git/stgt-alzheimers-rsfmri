@@ -116,6 +116,37 @@ Before applying atlas mapping, rs-fMRI data is preprocessed and aligned to a sta
 Once alignment is completed, the Schaefer atlas is overlaid onto the normalized brain volume, and each voxel is assigned to a specific ROI based on its spatial location. After this step, voxel-level signals are no longer analyzed individually but they are aggregated within each ROI.For each region, the Blood Oxygen Level Dependent (BOLD) signal is averaged across all voxels at each time point. This produces a representative time-series signal for that ROI. This time series captures the temporal dynamics of neural activity in that specific functional brain region during the resting state. 
 Thus each subject’s rs-fMRI is transformed from a 4D voxel space into a compact matrix representation of size N x T, where N is the number of ROIs and T is the number of time points in the scan. In the final representation, nodes correspond to Schaefer defined ROIs and node features correspond to ROI wise BOLD time series signals, capturing temporal brain activity patterns. 
 \section{Deep Learning and Interpretable AI Framework}
+
+\subsection{Objective Function}
+Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
+
+The model should be trained by minimizing the sum of two distinct objective functions:
+
+\begin{equation}
+    \mathcal{L}_{\text{total}} = \mathcal{L}_{\text{CE}} + \lambda \cdot \mathcal{L}_{\text{contrastive}}
+\end{equation}
+
+Where $\lambda$ is a hyperparameter (a scalar weight) that balances the importance of classification accuracy versus the quality of the learned graph embeddings.
+
+\subsubsection{Cross-Entropy Loss ($\mathcal{L}_{\text{CE}}$)}
+This is the standard objective for classification tasks. It measures how closely the predicted class probabilities ($\hat{y}$) align with the ground truth labels ($y$) (e.g., NC, MCI, or AD).
+
+\begin{equation}
+    \mathcal{L}_{\text{CE}} = -\sum_{i} y_i \log(\hat{y}_i)
+\end{equation}
+
+\subsubsection{InfoNCE Contrastive Loss ($\mathcal{L}_{\text{contrastive}}$)}
+Since AD and MCI cases often share similar neural patterns, the model needs to be pushed to learn robust features. Contrastive learning encourages the model to map similar subjects (e.g., two different AD patients) closer together in the embedding space, while pushing different classes (e.g., AD vs. NC) further apart.
+
+\begin{equation}
+    \mathcal{L}_{\text{infoNCE}} = -\log \frac{\exp(\text{sim}(z_i, z_j)/\tau)}{\sum_{k \neq i} \exp(\text{sim}(z_i, z_k)/\tau)}
+\end{equation}
+
+\begin{itemize}
+    \item \textbf{sim($z_i, z_j$)}: A similarity measure (usually Cosine Similarity) between the embeddings of two samples.
+    \item \textbf{$\tau$ (Tau)}: The "temperature" parameter that controls how sensitive the model is to differences between samples.
+\end{itemize}
+
 \subsection{Functional Connectivity Construction}
 Functional Connectivity Construction step transforms temporal brain signals into a structured network representation that captures statistical dependencies between different brain regions. Functional connectivity forms the spatial backbone of the brain graph, which is later used for spatio-temporal modeling and graph transformer-based classification. 
 Functional connectivity refers to the statistical relationship or synchronization between the activity of different brain regions over time. In resting-state fMRI (rs-fMRI), even when the brain is not performing any explicit task, different regions exhibit correlated fluctuations in their Blood Oxygen Level Dependent (BOLD) signals. Each Region of Interest (ROI) represents a node in the brain network. The interaction between the ROI time series defines the edges of the graph. The strength of interaction reflects functional similarity or communication between brain regions. Thus, functional connectivity allows the brain to be modeled as a complex interaction between rather than isolated regions.

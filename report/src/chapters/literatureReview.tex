@@ -30,7 +30,155 @@ A key contribution of BRAINNETTF is the introduction of the Orthonormal Clusteri
 
 The effectiveness of BRAINNETTF was evaluated on the ABIDE and ABCD neuroimaging datasets, where it outperformed several state-of-the-art graph transformers and GNN-based models, including Graphormer, SAN, BrainGNN, and BrainNetCNN. The model achieved superior classification performance while maintaining computational efficiency comparable to existing graph learning approaches. Although the method demonstrated strong performance for static brain network analysis, it primarily focuses on fixed connectivity representations and does not explicitly model temporal variations in brain connectivity. This limitation highlights the need for future research on dynamic graph-based frameworks capable of capturing both spatial and temporal characteristics of functional brain networks.ㅤ
 
-<test>
+\subsection{BrainGNN: Interpretable Brain Graph Neural Network for fMRI Analysis}
+
+Understanding which brain regions are diagnostically relevant to a specific neurological 
+disorder has been a longstanding challenge in neuroimaging research. Li et al.\ proposed 
+BrainGNN, a graph neural network framework designed to analyze functional magnetic 
+resonance images (fMRI) and discover neurological biomarkers in a transparent and 
+interpretable manner \cite{li2021braingnn}. The framework introduces two key 
+architectural innovations tailored specifically to the properties of brain graphs. First, 
+ROI-Aware Graph Convolutional (Ra-GConv) layers are designed to leverage both the 
+topological structure and the functional information encoded in fMRI data. Unlike 
+standard graph convolutional layers that apply uniform aggregation across all nodes, 
+Ra-GConv assigns each ROI a unique convolutional kernel by softly clustering brain 
+regions into functional communities based on learned membership scores. This 
+design allows the model to capture region-specific patterns that are relevant to the 
+classification task. Second, ROI-selection pooling (R-pool) layers are introduced to 
+highlight the most salient brain regions, or nodes, within the graph. The pooling 
+operation is regularized by a novel set of loss terms, including a unit loss, a graph-level 
+clustering loss, and a top-$k$ pooling loss, which encourage the model to select a sparse 
+and consistent set of informative ROIs. These regularization terms also provide 
+the flexibility to obtain either individual-level or group-level biomarker explanations, 
+making BrainGNN suitable for both personalized and population-level neuroimaging 
+studies. Experimental evaluation on the Biopoint and HCP fMRI datasets demonstrated 
+that BrainGNN achieved superior prediction accuracy for Autism Spectrum Disorder 
+(ASD) classification and brain state decoding compared to traditional machine learning, 
+MLP, CNN, and standard GNN baselines.
+
+Despite these contributions, BrainGNN operates on static functional connectivity graphs 
+and does not model temporal dynamics within the resting-state scan. Its ROI-selection 
+mechanism identifies important brain regions but does not capture how connectivity 
+between those regions evolves over time, which is a critical limitation for detecting 
+early-stage Alzheimer's disease where subtle, time-varying disruptions in the 
+chronnectome serve as important biomarkers. The proposed Spatiotemporal Graph 
+Transformer (STGT) extends the interpretability paradigm introduced by BrainGNN 
+by replacing static graph analysis with dynamic graph sequences, and by replacing 
+pooling-based ROI selection with Graph-Based Integrated Gradients (GB-IG), which 
+provide gradient-level attribution of node and edge importance across temporal windows.
+
+\subsection{Spatiotemporal Graph Transformer Network (STGTN) for Alzheimer's 
+Disease Diagnosis}
+
+He et al.\ proposed the Spatiotemporal Graph Transformer Network (STGTN), a 
+method directly addressing the limitations of approaches that rely solely on static 
+functional connectivity for Alzheimer's disease diagnosis using rs-fMRI 
+\cite{he2024stgtn}. The core observation motivating STGTN is that existing 
+methods for AD diagnosis from rs-fMRI primarily assess cross-sectional functional 
+connectivity and ignore the spatiotemporal dependencies inherent in the BOLD time 
+series, thereby discarding information that is critical for distinguishing disease stages.
+
+STGTN extracts spatiotemporal features through two complementary components. A 
+Temporal Transformer is first applied to capture temporal dependencies across the 
+BOLD time series of each ROI. By leveraging the self-attention mechanism, the 
+Temporal Transformer encodes relationships between different time points in the 
+sequence, allowing the model to learn which temporal intervals carry the most 
+discriminative information for disease classification. Following this, a spatial 
+transformer-based graph messaging mechanism is applied to model the spatial 
+dependencies among brain regions within each temporal snapshot, generating a 
+graph-level representation that captures both within-window connectivity patterns and 
+their temporal evolution. To address the sample-limited nature of neuroimaging datasets 
+such as ADNI, STGTN incorporates an adversarial training strategy. This involves 
+generating adversarial perturbations of the input graphs during training, which improves 
+the model's robustness to noise and reduces overfitting on small clinical datasets.
+
+While STGTN represents a significant step toward integrating spatial and temporal 
+modeling for AD diagnosis, its reliance on adversarial training for data augmentation 
+introduces additional hyperparameter sensitivity and training complexity. Furthermore, 
+the model does not explicitly incorporate self-supervised contrastive learning objectives, 
+which have been shown to substantially improve feature robustness and generalization 
+when labeled neuroimaging data is scarce. The framework also provides limited 
+mechanisms for generating clinically interpretable, region-level explanations of 
+diagnostic decisions. The proposed STGT framework addresses these gaps by 
+integrating Graph Contrastive Learning with an InfoNCE objective for self-supervised 
+representation learning, and by incorporating Graph-Based Integrated Gradients for 
+fine-grained spatial and temporal interpretability, making the resulting system more 
+suitable for clinical deployment.
+
+\subsection{Deep Spatiotemporal Attention Model for Dynamic Functional Network 
+Connectivity in Alzheimer's Disease}
+
+A deep spatiotemporal attention model for dynamic functional network connectivity 
+(dFNC) analysis was proposed to investigate pre-symptomatic stages of Alzheimer's 
+disease, targeting the challenging scenario where neurodegeneration has begun but 
+clinical symptoms have not yet emerged \cite{tandon2025dsam}. The model introduces 
+a spatial-temporal self-attention mechanism specifically designed to capture temporal 
+brain dynamics from dFNC matrices derived from resting-state fMRI data. Rather 
+than operating on static functional connectivity, the method computes dFNC through 
+a sliding-window approach, generating a sequence of connectivity matrices over time, 
+which are then processed by the attention mechanism to identify the temporal patterns 
+most informative for classifying asymptomatic individuals.
+
+Experimental evaluation on two dFNC datasets demonstrated that the model 
+significantly outperformed popular machine learning baselines in detecting 
+asymptomatic AD. An interpretable analysis using class activation maps was conducted, 
+highlighting the cognitive-control network as particularly important for diagnosis, 
+with the model focusing on intra-visual domain dFNC patterns when predicting 
+asymptomatic AD subjects. Importantly, by including subjects with diagnosed AD and 
+MCI alongside asymptomatic individuals, the study demonstrated that MCI subjects 
+share closer functional connectivity profiles to asymptomatic AD individuals than to 
+diagnosed AD cases, supporting the neurobiological continuum of disease progression 
+and the importance of early detection strategies.
+
+Despite these contributions, the model treats dynamic functional connectivity as a 
+sequence of pairwise connectivity matrices rather than as an explicit dynamic graph 
+structure. This means spatial relationships between brain regions are captured 
+implicitly through the connectivity matrices rather than through message-passing 
+mechanisms that respect the graph topology of the brain. The proposed STGT 
+framework addresses this limitation by representing the brain explicitly as a dynamic 
+graph at each temporal window, applying Graph Attention Networks to learn 
+spatially-aware node representations, and subsequently using a Temporal Transformer 
+to model how those representations evolve over time. This architecture preserves both 
+the topological structure of the functional brain network and its temporal dynamics 
+within a unified, end-to-end trainable framework.
+
+\subsection{Dynamically Weighted Graph Neural Network for Early Mild Cognitive 
+Impairment Detection}
+
+The early detection of Mild Cognitive Impairment (eMCI) is clinically critical, as 
+eMCI represents the transitional stage in which therapeutic intervention has the greatest 
+potential to delay Alzheimer's disease progression. A dynamically weighted graph 
+neural network framework was proposed to address the limitations of static 
+functional connectivity approaches in this context \cite{dwgnn2025emci}. The 
+method incorporates temporal functional connectivity features as weighted edges of the 
+brain graph, computed dynamically across overlapping sliding windows of the rs-fMRI 
+BOLD time series. In addition to edge weights derived from temporal correlations, 
+weighted graph local clustering coefficients are computed for each node and used as 
+node-level features, capturing the degree to which each brain region participates in 
+locally clustered functional modules. This combination of dynamic edge weights and 
+topology-informed node features allows the graph neural network to capture both the 
+strength and the structural organization of functional connectivity in a time-aware 
+manner.
+
+Evaluation on the ADNI dataset demonstrated that incorporating dynamic functional 
+connectivity as graph weights improved eMCI classification performance compared to 
+static connectivity baselines. The use of clustering coefficients as node features provided 
+complementary structural information that enhanced the discriminative power of learned 
+node representations. The study reinforced the broader finding in neuroimaging research 
+that static connectivity representations are insufficient for capturing the subtle 
+functional disruptions associated with early cognitive decline.
+
+However, this approach constructs a single aggregated graph from the dynamic 
+connectivity sequence rather than processing the full sequence of temporal graph 
+snapshots through a unified spatiotemporal architecture. As a result, the model captures 
+a summary of temporal variation but does not explicitly learn how brain network 
+topology evolves across time. The proposed STGT framework extends this line of work 
+by processing the full sequence of dynamic graphs through a Graph Attention Network 
+followed by a Temporal Transformer, enabling the model to learn fine-grained 
+spatiotemporal patterns of connectivity change. The addition of Graph Contrastive 
+Learning and Graph-Based Integrated Gradients further improves generalization under 
+limited data conditions and provides clinically meaningful, region-level explanations 
+that go beyond classification accuracy.
 % \subsection{K-Nearest Neighbours}
 % KNN classifies a new sample by looking at the $k$ closest training samples in the feature space and taking a majority vote. It requires no training time but can be slow at inference when the dataset is large. It is sensitive to features that are not properly scaled. For a small dataset like ESC-10, it serves as a proper baseline.ㅤ
  
