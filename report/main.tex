@@ -1,0 +1,210 @@
+% \documentclass[12pt]{thapathaliece}
+% \errorcontextlines=999
+
+% \input{vars.tex}
+
+% % Optional helper packages used by some guideline chapters
+% \usepackage{tcolorbox}
+% \usepackage{tikz}
+% \usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+
+% % Glossary entries (define once, print later)
+% \input{src/frontmatter/abbreviations}
+% \input{src/frontmatter/symbols}
+
+
+
+% \begin{document}
+% % =====================
+% % FRONTMATTER
+% % =====================
+
+% %\input{src/frontmatter/_coverWithSupervisors}
+% \input{src/frontmatter/_coverBase}
+
+% \clearpage
+% \pagenumbering{roman}
+
+
+
+
+
+% % Standard frontmatter
+% \input{src/frontmatter/acknow}
+% \input{src/frontmatter/abstract}
+% \input{src/frontmatter/toc}
+
+% % =====================
+% % MAINMATTER
+% % =====================
+% \clearpage
+% \pagenumbering{arabic}
+
+% \input{src/chapters/intro}% 
+% \input{src/chapters/literatureReview}
+% \input{src/chapters/requirements}
+
+% \input{src/chapters/systemArchitectureAndMethodology}
+
+% \input{src/chapters/implementationDetails}
+% \input{src/chapters/resultAndAnalysis}
+% \input{src/chapters/remainingTasks}
+% \input{src/chapters/conclusion}
+
+% % =====================
+% % BACKMATTER / APPENDICES
+% % =====================
+% \clearpage
+% \appendix
+% \addcontentsline{toc}{chapter}{APPENDICES}
+% \input{src/backmatter/back.tex}
+% \input{src/backmatter/studentGuide.tex}
+
+
+% % =====================
+% % REFERENCES
+% % =====================
+% \renewcommand{\bibname}{REFERENCES}
+% \bibliographystyle{IEEEtran}
+% \bibliography{references}
+
+% \end{document}
+\documentclass[12pt]{thapathaliece}
+\errorcontextlines=999
+\DeclareUnicodeCharacter{3164}{}
+\input{vars.tex}
+
+% =====================
+% PACKAGES
+% =====================
+\usepackage{tcolorbox}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\graphicspath{{./src/images/figures/}}
+\usepackage{glossaries}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+\usepackage{circuitikz}
+% Added for C++ Code Listings
+\usepackage{listings}
+\usepackage{xcolor}
+
+% Added for Professional Tables
+\usepackage{booktabs}
+\usepackage{multirow}
+
+% Added for Gantt Charts
+\usepackage{pgfgantt}
+\usepackage{pdfpages}
+
+% Code Listing Configuration
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstset{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=2,
+    language=C++
+}
+
+% Glossary entries (define once, print later)
+\input{src/frontmatter/abbreviations}
+\input{src/frontmatter/symbols}
+
+\begin{document}
+% =====================
+% FRONTMATTER
+% =====================
+
+% Use the Cover Page
+\input{src/frontmatter/_coverBase}
+\clearpage
+% \input{src/frontmatter/_coverWithSupervisors}
+% \clearpage
+\pagenumbering{roman}
+
+% \input{src/frontmatter/declar}
+% \input{src/frontmatter/certificate}
+
+% \input{src/frontmatter/copyright}
+
+
+% Standard frontmatter
+\input{src/frontmatter/acknow}
+\input{src/frontmatter/abstract}
+\input{src/frontmatter/toc}
+
+% =====================
+% MAINMATTER
+% =====================
+\clearpage
+\pagenumbering{arabic}
+
+% Chapter 1: Introduction
+\input{src/chapters/intro}
+
+% Chapter 2: Literature Review
+\input{src/chapters/literatureReview}
+
+% Chapter 3: Requirements & Feasibility
+% \input{src/chapters/requirements}--------------------------------------------------------
+
+% Chapter 4: Methodology & Architecture
+% (Includes your Block Diagrams & Flowcharts)
+\input{src/chapters/Methodology}%---------------------------------------------------------------------
+% \input{src/chapters/systemArchitectureAndMethodology}
+
+% Chapter 5: Implementation Details
+% (Includes your Hardware/Firmware & ML Code)
+%\input{src/chapters/implementationDetails}------------------------------------------------------------
+
+
+\input{src/chapters/expect_outcome}
+
+% Chapter 6: Result and Analysis
+% (Includes Model Accuracy & Testing)
+% \input{src/chapters/resultAndAnalysis}---------------------------------------------------------------
+
+% Chapter 7: Remaining Tasks & Timeline
+% (Includes the Gantt Chart)
+% \input{src/chapters/remainingTasks}
+
+% Chapter 8: Conclusion
+% \input{src/chapters/conclusion}
+
+% =====================
+% BACKMATTER / APPENDICES
+% =====================
+% \clearpage
+%\input{src/chapters/projectSchedule}%----------------------------------------------------------------------
+% \addcontentsline{toc}{chapter}{APPENDICES}
+% Include extra technical details here if needed
+\input{src/backmatter/back.tex}
+%\input{src/chapters/projectBudget}%----------------------------------------------------------------------
+%\input{src/backmatter/studentGuide.tex} 
+%\input{src/chapters/feasibility}%------------------------------------------------------------------------
+% =====================
+% REFERENCES
+% =====================
+\renewcommand{\bibname}{REFERENCES}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

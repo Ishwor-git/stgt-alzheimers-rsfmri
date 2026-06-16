@@ -1,0 +1,152 @@
+\clearpage
+\begingroup
+\let\clearpage\relax
+\noindent
+\chapter*{APPENDICES}
+\vspace{2em}
+\appendix
+\chapter{PROJECT SCHEDULE}
+
+The project spans from May 2026 to March 2027, covering all milestones
+from proposal submission through the final defense. Darker bars represent
+development and documentation tasks; lighter bars represent submission
+and defense windows.
+
+\begin{figure}[H]
+\centering
+
+\vspace{1em}
+
+\noindent\resizebox{\textwidth}{!}{%
+\begin{ganttchart}[
+    hgrid,
+    vgrid={*{1}{draw=gray!30, line width=0.4pt}},
+    x unit=1.6cm,
+    y unit title=0.85cm,
+    y unit chart=0.95cm,
+    title height=1,
+    title label font=\small\bfseries,
+    canvas/.style={draw=black!25, line width=0.4pt},
+    bar height=0.55,
+    bar top shift=0.28,
+    bar/.append style={fill=black!75, rounded corners=2pt},
+    group/.append style={fill=black!15, draw=black!50},
+    group label font=\small\bfseries,
+    group left shift=0,
+    group right shift=0,
+    group top shift=0.1,
+    group height=0.35,
+    bar label font=\small,
+    bar label node/.append style={text width=5.2cm, align=right, font=\small},
+    group label node/.append style={text width=5.2cm, align=right,
+                                    font=\small\bfseries},
+]{1}{11}
+
+\gantttitle{May}{1}
+\gantttitle{Jun}{1}
+\gantttitle{Jul}{1}
+\gantttitle{Aug}{1}
+\gantttitle{Sep}{1}
+\gantttitle{Oct}{1}
+\gantttitle{Nov}{1}
+\gantttitle{Dec}{1}
+\gantttitle{Jan}{1}
+\gantttitle{Feb}{1}
+\gantttitle{Mar}{1} \\
+\gantttitle{2026}{7}
+\gantttitle{2027}{4} \\
+
+\ganttgroup{Proposal \& Setup}{1}{2} \\
+\ganttbar{Group formation \& topic finalisation}{1}{2} \\
+\ganttbar{Proposal report drafting}{1}{2} \\
+\ganttbar[bar/.append style={fill=black!35}]
+         {Proposal defense \textnormal{(Jun 11--12)}}{2}{2} \\[grid]
+
+\ganttgroup{Data \& Preprocessing}{2}{3} \\
+\ganttbar{ADNI dataset access}{2}{2} \\
+\ganttbar{fMRI preprocessing (SPM12 / DPARSF)}{2}{3} \\
+\ganttbar{Dynamic graph construction}{3}{3} \\[grid]
+
+\ganttgroup{Model Development}{3}{7} \\
+\ganttbar{Spatial GAT + Temporal Transformer}{3}{5} \\
+\ganttbar{Graph contrastive learning (InfoNCE)}{4}{6} \\
+\ganttbar{GB-IG explainability module}{5}{7} \\
+\ganttbar{Model evaluation (AD / MCI / NC)}{6}{7} \\[grid]
+
+\ganttgroup{Defenses \& Submissions}{3}{11} \\
+\ganttbar[bar/.append style={fill=black!35}]
+         {Mid-term defense \textnormal{(Jul 13--14)}}{3}{3} \\
+\ganttbar[bar/.append style={fill=black!35}]
+         {Part~A final defense \textnormal{(Aug 19--20)}}{4}{4} \\
+\ganttbar[bar/.append style={fill=black!35}]
+         {Part~B checkpoint \textnormal{(Dec 21--22)}}{8}{8} \\
+\ganttbar[bar/.append style={fill=black!35}]
+         {Part~B mid-term \textnormal{(Jan 25--26)}}{9}{9} \\
+\ganttbar[bar/.append style={fill=black!35}]
+         {Final defense \textnormal{(Mar 4--5)}}{11}{11} \\[grid]
+
+\ganttgroup{Documentation}{2}{11} \\
+\ganttbar{Report writing (ongoing)}{2}{10} \\
+\ganttbar{Feedback \& final submission}{11}{11}
+
+\end{ganttchart}%
+}
+
+\vspace{0.8em}
+{\small\textbf{Legend:}\quad
+\raisebox{0.25ex}{\colorbox{black!75}{\phantom{XX}}}~Development \& documentation\quad
+\raisebox{0.25ex}{\colorbox{black!35}{\phantom{XX}}}~Submission / defense window}
+
+\caption{Gantt Chart}
+\label{fig:project_gantt}
+\end{figure}
+
+\endgroup
+
+\chapter{PROJECT BUDGET}
+
+The estimated budget for the project is kept within Rs.~20{,}000. Costs are
+grouped into three categories: software and compute, hardware, and
+documentation with miscellaneous expenses.
+
+\vspace{1em}
+
+\begin{table}[H]
+\centering
+\caption{Estimated project budget}
+\label{tab:budget}
+\small
+\begin{tabularx}{\textwidth}{@{} X l c r r @{}}
+\toprule
+\textbf{Item} & \textbf{Category} & \textbf{Qty} &
+\textbf{Unit (Rs.)} & \textbf{Total (Rs.)} \\
+\midrule
+
+Google Colab Pro subscription (2 months)          & Software & 2 & 1,500 & 3,000 \\
+Cloud storage, Google Drive 100\,GB (3 months)    & Software & 3 &   500 & 1,500 \\
+\midrule
+
+External hard drive, 1\,TB                        & Hardware & 1 & 4,000 & 4,000 \\
+USB flash drive, 32\,GB                           & Hardware & 1 &   500 &   500 \\
+Thermal paste \& cooling maintenance              & Hardware & 1 & 1,000 & 1,000 \\
+\midrule
+
+Proposal report printing \& binding (4 copies)    & Report   & 4 &   300 & 1,200 \\
+Mid-term report printing \& binding (6 copies)    & Report   & 6 &   350 & 2,100 \\
+Final report printing \& binding (4 copies)       & Report   & 4 &   500 & 2,000 \\
+Presentation materials (poster, stationery)       & Report   & 1 & 1,500 & 1,500 \\
+Internet, transport \& photocopying               & Misc     & -- &   --  & 3,000 \\
+\midrule
+
+\multicolumn{4}{@{}l}{\textbf{Total}} & \textbf{19,800} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vspace{0.5em}
+\noindent The largest single expense is GPU compute via Google Colab Pro,
+required for training the spatiotemporal graph model on the ADNI dataset.
+Hardware costs cover local data backup. Documentation costs account for all
+mandatory printed submissions across Part~A and Part~B as per department
+guidelines. The total of Rs.~19{,}800 remains within the stipulated limit of
+Rs.~20{,}000.

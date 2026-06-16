@@ -1,0 +1,117 @@
+% \chapter{REQUIREMENTS ANALYSIS}
+% \label{chap:requirements}
+
+% CHAPTER GUIDE:
+% Purpose: specify what the system must do (FRs) and how well (NFRs)
+% Must include: Functional requirements, Non-functional requirements, System requirements
+% LaTeX: use tables with caption and label, reference with Table ref
+
+% This chapter specifies what the system must do (functional requirements) and how well it must do it (non-functional requirements). Hardware and software requirements belong here as \emph{system requirements} (i.e., what platform/environment is needed to build and run the system), while the next chapter (System Architecture and Methodology) should explain \emph{how} you will implement and validate these requirements.
+
+% \section{Functional Requirements}
+% List functional requirements using a consistent, testable format (e.g., IEEE 830 / “shall” statements).
+
+% \begin{enumerate}
+%     \item \textbf{FR-001:} The system shall \emph{[describe capability]}.
+%     \item \textbf{FR-002:} The system shall \emph{[describe capability]}.
+% \end{enumerate}
+
+% \section{Non-Functional Requirements}
+% Capture performance, reliability, usability, maintainability, portability, and security constraints.
+
+% \begin{enumerate}
+%     \item \textbf{NFR-001 (Performance):} The system shall \emph{[state measurable latency/throughput target]}.
+%     \item \textbf{NFR-002 (Reliability):} The system shall \emph{[state uptime/robustness target]}.
+% \end{enumerate}
+
+% \section{System Requirements }
+% This section has answers for “what machine + what software stack is required to build/run the project?”
+
+% \subsection{Hardware Requirements}
+% \begin{itemize}
+%     \item \textbf{Minimum:} 64-bit CPU, 8 GB RAM, 5 GB free disk space.
+%     \item \textbf{Recommended:} 4+ core CPU, 16 GB RAM, SSD storage.
+%     \item \textbf{Optional (ML/large experiments):} Dedicated GPU with supported drivers and sufficient VRAM.
+% \end{itemize}
+
+% \subsection{Software Requirements}
+% \begin{itemize}
+%     \item Operating system: Windows / Linux / macOS (specify your target).
+%     \item Build tools: \emph{[e.g., GCC, CMake, Maven, etc.]}.
+%     \item Project runtime/development stack: \emph{[e.g., Python 3.x + required libraries, database, web framework]}.\newline
+%           (Replace this line with the exact stack used in your implementation.)
+% \end{itemize}
+\chapter{REQUIREMENTS ANALYSIS}
+\label{chap:requirements}
+
+There are different functional, non-functional requirements and software requirements for the Home Environmental Sound Recognition System.
+ 
+\section{Functional Requirements}
+The function requirements define the problem statement into modules that are achievable. It describes the core behaviors of the system. The functional requirements are:
+ 
+\begin{enumerate}
+    \item \textbf{Audio Acquisition:} An INMP441 MEMS microphone shall capture real-time audio from the environment. The captured audio is sampled at a sampling rate of 16~kHz. The size of stored audio is 2 seconds per inference cycle.
+ 
+    \item \textbf{Silence Detection:} The silence shall be detected in order to bypass unnecessary computation. For this, the system shall compute the RMS of each clip and should skip feature extraction if RMS is below 0.008 threshold. After skipping the feature extraction, the system shall display a listening state on the LCD.
+ 
+    \item \textbf{Feature Extraction:} From the captured sample, the system should compute a feature vector of 64 dimensions. The feature vector should include MFCC mean and standard deviation, delta MFCC mean and standard deviation, zero-crossing rate, RMS energy, spectral centroid, spectral rolloff, spectral flatness, tempo, and onset strength.
+
+ 
+    \item \textbf{Inference:} The system shall feed these feature vectors to a classifier to predict class along with a confidence score computed. The confidence score should be computed from the tree vote fractions.
+ 
+    \item \textbf{Output:} The system displays the predicted sound class and a confidence bar on a 16$\times$2 LCD after every inference cycle.
+\end{enumerate}
+ 
+\section{Non-Functional Requirements}
+The different performance metrics and constraints are defined to ensure the system is practical for real-world embedded usage. The different types of non-functional requirements are:
+ 
+\begin{enumerate}
+    \item \textbf{Inference Latency:} The total time of one inference cycle shall be short enough for real time operation. During this cycle, audio should be captured, features should be extracted, machine learning models should predict and LCD should display.
+ 
+    \item \textbf{Model Size:} The trained model and scalar parameter shall fit within the flash memory of the ESP32-S3. If it does not fit the flash of the module, it may lead to memory overflow.ㅤ
+ 
+    \item \textbf{Accuracy:} The machine learning model shall achieve higher mean accuracy. The best model will be selected for deployment.
+ 
+    \item \textbf{Robustness:} The machine learning model and the system shall be robust to the real time environment. They should perform well in presence of all variations on environmental conditions.
+\end{enumerate}
+ 
+\section{System Requirements}
+This section defines hardware and software environments required for both the Model Development phase and the Edge Deployment phase.
+ 
+\subsection{Development Environment (Model Training)}
+The specifications required to preprocess the dataset and train the machine learning model are: 
+\begin{itemize}
+    \item \textbf{Hardware:}
+    \begin{itemize}
+        \item Processor: Minimum Intel Core i5/Ryzen 5.ㅤ
+        \item RAM: Minimum 8 GB.
+        \item Storage: Minimum 2 GB free space.ㅤ
+    \end{itemize}
+    \item \textbf{Software Stack:}
+    \begin{itemize}
+        \item OS: Windows 10/11 or Linux (Ubuntu 20.04+).
+        \item Language: Python 3.8+.
+        \item Libraries: Librosa, NumPy, Pandas, Scikit-Learn, Matplotlib, joblib, EloquentML.
+    \end{itemize}
+\end{itemize}
+ 
+\subsection{Deployment Environment (Edge Device)}
+The specifications required to run the trained model on the devices are:
+
+\begin{itemize}
+    \item \textbf{Hardware:}
+    \begin{itemize}
+        \item Microcontroller: Espressif ESP32-S3 (Xtensa 32-bit LX7
+        dual-core, 240 MHz).
+        \item Microphone: INMP441 Omnidirectional I2S MEMS microphone.
+        \item Display: 16$\times$2 parallel LCD (HD44780 compatible).
+        \item Power Supply: 5C DC.ㅤ
+    \end{itemize}
+    \item \textbf{Software Stack:}
+    \begin{itemize}
+        \item Development Platform: PlatformIO.
+        \item Audio Driver: ESP-IDF I2S driver.ㅤ
+        \item Model Inference: C++ header (\texttt{model.h})
+        generated by Eloquent ML.
+    \end{itemize}
+\end{itemize}

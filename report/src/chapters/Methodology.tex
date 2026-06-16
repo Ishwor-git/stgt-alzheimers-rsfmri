@@ -1,0 +1,267 @@
+\chapter{METHODOLOGY}
+\section{System Overview}
+The proposed system has several important applications in healthcare and research. It can assist in the early diagnosis of Alzheimer's disease and Mild Cognitive Impairment, helping doctors identify patients at risk before severe symptoms develop. It can also be used as a clinical decision support system, providing AI-based second opinions to reduce diagnostic errors.
+In neuroscience research, the model can help in understanding how brain connectivity changes over time and contribute to the study of the chronnectome. It can also aid in identifying important neurobiological biomarkers such as the hippocampus and default mode network that are associated with Alzheimer's disease progression. Additionally, the system contributes to the field of explainable artificial intelligence in healthcare by making deep learning decisions more transparent and interpretable for clinicians and researchers.
+
+
+\begin{figure}
+\centering
+\includegraphics[scale=1.1]{src/images/figures/sysarch.png}
+\caption{System Architecture}
+\end{figure}
+
+
+\section{Data Acquisition and Neuroimaging Preprocessing Pipeline}
+\subsection{Dataset}
+Alzheimer’s Disease Neuroimaging Initiative (ADNI) dataset is a longitudinal multicenter research project, coordinated through the Laboratory of Neuro Imaging. It was started in 2004 with the goal of enabling early detection of Alzheimer’s Disease. It was designed to improve understanding of the disease at its initial stages.
+In addition to early diagnosis, the project focuses on monitoring the progression of Alzheimer’s Disease over time. This helps researchers and clinicians track how the condition evolves in different individuals. The important objective is the development of reliable biomarkers that can assist in diagnosis, prognosis, and treatment evaluation. These biomarkers play an important role in improving the accuracy and consistency of Alzheimer’s research.
+The initiative also supports large scale machine learning research by providing rich and standardized datasets. This enables researchers to develop and test advanced models for better understanding and prediction of disease.
+
+
+\textbf{Dataset Modalities}\\
+The proposed system primarily utilizes resting state functional MRI (rs-fMRI) as the core input modality. rs-fMRI captures spontaneous brain activity by measuring blood oxygen level dependent (BOLD) signal fluctuations over time. This makes it highly suitable for functional connectivity analysis.
+
+In addition to rs-fMRI, the following auxiliary data types are used:
+\begin{itemize}
+    \item Structural MRI (sMRI) is used for anatomical brain parcellation and alignment to standard brain atlases.
+    \item Clinical diagnosis labels are used for supervised learning for Cognitively Normal, Mild Cognitive Impairment and Alzheimer’s Disease classification. 
+    \item Subject metadata includes demographic and cognitive assessment information where available.
+\end{itemize}
+Among these, rs-fMRI is used as the primary modality for constructing spatio-temporal brain graphs.
+
+\textbf{Dataset Phases}\\
+The ADNI dataset is organized into ADNI-1 (2004-2009), ADNI-GO (2009-2011), ADNI-2 (2011-2016), and ADNI-3 (2016-present) phases. Among those phases, not all phases are equally suitable for rs-fMRI based deep learning tasks. Various selection strategies are used to select the phase. ADNI-1 is not used due limited and non-standardized rs-fMRI data. ADNI-GO is partially relevant but it has limited rs-fMRI. ADNI-2 is the core dataset used for our model training. ADNI-3 is the primary dataset used for training, validation, and testing due to high quality imaging and improved protocols. 
+Thus, ADNI-2 and ADNI-3 form the main data sources for the study.
+
+\textbf{Subject Groups and Labels}\\
+The dataset includes subjects categorized into following three defined groups:
+\begin{enumerate}
+    \item Cognitively Normal (CN): Cognitively Normal are those individuals who exhibit normal cognitive functioning. They do not show any clinical signs of memory impairment, dementia or neurodegenerative disorders. These individuals perform within the expected range of standard neuropsychological assessments. In the ADNI dataset, CN subjects as the healthy control group. It provides a baseline against which cognitive and neurological changes associated with Mild Cognitive Impairment (MCI) and Alzheimer’s Disease (AD) can be compared. In resting-state functional MRI (rs-fMRI), their brain networks generally exhibit strong and organized communication patterns among different regions, particularly within major functional networks such as the Default Mode Network (DMN), Executive Control Network (ECN), and Salience Network (SN).
+    \item Mild Cognitive Impairment (MCI): Mild Cognitive Impairment is a transitional stage between normal cognitive aging and dementia. It is characterized by noticeable declines in cognitive abilities that are greater than expected for an individual's age. Individuals with MCI may experience difficulties in memory, attention, language, reasoning, or decision-making. However they generally retain the ability to perform routine daily tasks without assistance. In ADNI, MCI subjects are commonly divided into Early Mild Cognitive Impairment (EMCI) and Late Mild Cognitive Impairment (LMCI). EMCI represents initial stages of cognitive decline where impairments are often difficult to detect. LMCI represents a more advanced stage of impairment with a greater likelihood of progression to Alzheimer’s disease. The MCI group is particularly important because it represents the stage where subtle brain network abnormalities first emerge. The inclusion of MCI subjects enables the model to learn the progression of brain connectivity changes that occur during the early stages of cognitive decline. Consequently, successful classification of MCI and prediction of its progression toward Alzheimer's disease can contribute significantly to early diagnosis, timely clinical intervention, and a better understanding of disease evolution.
+    \item Alzheimer's Disease (AD): Alzheimer’s Disease is a progressive neurodegenerative disease and most common cause of dementia. It is characterized by a gradual decline in memory, cognitive abilities, reasoning and daily functioning. Alzheimer’s disease is associated with the accumulation of amyloid beta plaques and tau neurofibrillary tangles within the brain. These pathological changes lead to neuronal damage, synaptic dysfunction, and progressive brain atrophy in regions responsible for memory and cognitive processing. In resting-state functional MRI (rs-fMRI), Alzheimer's patients often exhibit pronounced disruptions in functional brain connectivity. Communication between brain regions becomes less efficient. In the ADNI dataset, AD subjects are individuals who have been clinically diagnosed with Alzheimer's disease based on comprehensive neurological examinations. The inclusion of AD subjects is essential for enabling the model to identify the complete spectrum of disease progression. Their neuroimaging data provide crucial information regarding severe connectivity disruptions and network level abnormalities.
+\end{enumerate}
+
+\subsection{Preprocessing}
+     \subsubsection{Slice time correction}
+     In most fMRI sequences (like Echo Planar Imaging, or EPI), the scanner does not capture the entire volume of the brain simultaneously. Instead, it acquires data one slice (or a small set of slices) at a time.  As slices are acquired at different moments, there is a temporal shift between the top and bottom of the brain. As we are trying to find the relationship between the different brain regions using bold signals. If the model assumes the whole brain was scanned at time t, but slice 1 was scanned at t  and slice 30 was scanned at t+1.5 seconds, our model will be misaligned with the actual neural activity. STC shifts the time series of each slice to align them all to a single reference time point.\\
+    To shift the time series of a slice that was acquired at time \textit{t\_slice} to the reference time \textit{t\_ref}, we must interpolate the data points.\\
+    SPM12 (and most other neuroimaging packages) typically uses Fourier-phase shift interpolation (often implemented as a Sinc interpolation).\\
+    Let y(t) be the measured BOLD signal for a specific voxel over time. We have discrete measurements at intervals of the Repetition Time (TR). We want to estimate $y(t+\Delta t)$, where $\Delta t = t_{ref} - t_{slice}$.
+
+    In signal processing, the ideal reconstruction of a continuous signal from discrete samples is performed by convolution with a sinc function:
+    \[
+        sinc(x)= \frac{sin(\pi x)}{\pi x}
+    \]
+    To compute the value at the new time point t', we take the sum of the surrounding measured points, weighted by the sinc function:
+    \[
+        y(t')= \sum_{k=-\infty}^{\infty}y(k\cdot TR) \times sinc(\frac{t'-k\cdot TR}{TR})
+    \]
+
+    \subsubsection{Head Motion Correction (Realignment)} 
+    Head Motion Correction (often called Realignment) is a mandatory preprocessing step in fMRI analysis. Because fMRI scans are sensitive to movement even as small as a fraction of a millimeter, patient or participant motion during the scan can create significant artifacts that corrupt the data. The primary goal is to align all volumes in a functional time series to a single reference volume (usually the first volume, the middle volume, or the mean of all volumes). By doing this, we ensure that a specific voxel (e.g., in the prefrontal cortex) represents the same anatomical location across the entire experiment.
+    
+    Realignment assumes that the head is a rigid object. Each volume is transformed using a rigid-body transformation matrix. This involves 6 parameters:
+
+    3 Translations: x,y,z (shifting the brain in space).
+    3 Rotations: Pitch, Roll, and Yaw (tilting or turning the head).
+    To find these parameters, the software minimizes the difference (often the Sum of Squared Differences) between the current volume and the reference volume. 
+
+    The transformation for a voxel at position \textit{$\vec{v}=[x,y,z]^T$} to a new position $\vec{v'}$ is defined as: $\vec{v'}= R\cdot \vec{v} + \vec{T}$
+
+    where:
+    R is a 3$\times$3 Rotation Matrix (a function of the three rotation angles $\theta_x,\theta_y,\theta_z$).
+
+    T is the Translation Vector $[t_x,\;t_y,\;t_z]^T$.
+
+    \subsubsection{Spatial Normalization}
+    Spatial Normalization is the process of mapping an individual's brain scan onto a standardized  template.This allows researchers to compare brain images across different subjects, as every individual's brain has a unique size, shape, and sulcal/gyral pattern. Without normalization, you cannot perform group analysis because you would not be able to identify which voxel in Subject A corresponds to the same anatomical region in Subject B. The MNI152 template is used as a standard for spatial normalization.
+    An image $I_subject$ is mapped to template space via a spatial transformation $\phi:
+    I_{normalized}(X)=I_{subject}(\phi(X))$
+
+    \subsubsection{Spatial smoothing}
+    Spatial Smoothing is the final common step in the fMRI preprocessing pipeline. It involves applying a mathematical filter to the images to blur them slightly. 
+    The primary goal is to increase the Signal-to-Noise Ratio (SNR) and satisfy the mathematical assumptions required for statistical inference.\\
+    \subsubsection{Signal Enhancement}
+    It helps average out high-frequency noise (random voxel fluctuations) while retaining the "true" signal, which is typically spread across a cluster of neighboring voxels.
+    Improving Overlap: Despite normalization, no two brains are perfectly aligned. Smoothing ensures that when we compare across subjects, we are comparing signals from functionally equivalent areas, even if they are slightly shifted anatomically.
+    Gaussian Random Field Theory (GRFT): SPM12 uses GRFT to correct for multiple comparisons (i.e., the "family-wise error" that happens when testing thousands of voxels). This theory assumes that the data is a continuous, smooth random field. Smoothing forces the data to conform to these assumptions.\\
+    Spatial smoothing is performed by convolving the 3D brain image with a Gaussian Kernel.
+    The Gaussian kernel is a 3D bell-shaped function. The most important parameter here is the Full Width at Half Maximum (FWHM), which determines how much blurring is applied (typically measured in millimeters, e.g., 6mm or 8mm).
+    \[
+        G(x,y,z)=\frac{1}{(2\pi\sigma^2)^{3/2}} e^{-\frac{x^2+y^2+z^2}{2\sigma^2}}
+    \]
+    where \gls{symb:sigma} is the standard deviation, which relates to the FWHM by the formula:
+    \[
+        FWHM=2\sqrt{2ln(2)}\cdot \sigma \approx 2.355\cdot \sigma
+    \]
+
+    \subsubsection{Temporal Filtering}
+    Temporal Filtering is the final crucial preprocessing step for fMRI time series. While spatial smoothing works across space (voxels), temporal filtering works across time.
+    The goal is to remove signal components that are not related to neural activity by focusing on specific frequency bands.
+    fMRI data is riddled with "noise" that exists at specific frequencies:
+
+    Low-Frequency Drift: Caused by scanner heating, physiological cycles (breathing, heart rate), and slow subject movement. This often looks like a long-term "up-and-down" trend in the signal.
+
+    High-Frequency Noise: Caused by thermal noise in the scanner electronics.
+
+    By applying a Band-Pass Filter, we keep only the frequencies that likely contain our BOLD signal (typically 0.01 Hz to 0.1 Hz) and discard the rest.
+
+
+
+\subsubsection{Atlas-Based Brain Parcellation and ROI Time-Series Extraction}
+Atlas-based brain parcellation is a fundamental preprocessing step in rs-fMRI analysis. It  converts the continuous 3D brain volume into a structured set of discrete and anatomically and functionally meaningful regions called Regions of Interest (ROIs). Raw rs-fMRI data consists of voxel level signals. These signals are high-dimensional and noisy. So, parcellation simplifies the brain representation by grouping voxels into predefined regions and enables efficient analysis of brain connectivity and graph-based modeling.
+The system proposes to replace millions of individual voxels with a smaller number of representative brain regions. Each ROI aggregates the activity of multiple voxels and serves as a node in a brain network graph. This makes it possible to model the brain as a structured system rather than a complex, unorganized voxel grid.
+In this study, the Schaefer atlas is used as the primary parcellation strategy because it provides a functionally informed division of the brain based on resting state connectivity patterns. The Schaefer atlas ensures that each region is functionally homogeneous and it makes it more suitable for capturing subtle changes in brain connectivity associated with Alzheimer’s disease progression. A configuration such as 200 ROIs is typically used to balance spatial resolution and computational efficiency.
+Before applying atlas mapping, rs-fMRI data is preprocessed and aligned to a standard brain template (such as MNI space) to ensure consistency across subjects. For improved spatial accuracy, structural MRI is used as an anatomical reference for registration and normalization, allowing precise alignment of functional data across individuals. 
+Once alignment is completed, the Schaefer atlas is overlaid onto the normalized brain volume, and each voxel is assigned to a specific ROI based on its spatial location. After this step, voxel-level signals are no longer analyzed individually but they are aggregated within each ROI.For each region, the Blood Oxygen Level Dependent (BOLD) signal is averaged across all voxels at each time point. This produces a representative time-series signal for that ROI. This time series captures the temporal dynamics of neural activity in that specific functional brain region during the resting state. 
+Thus each subject’s rs-fMRI is transformed from a 4D voxel space into a compact matrix representation of size N x T, where N is the number of ROIs and T is the number of time points in the scan. In the final representation, nodes correspond to Schaefer defined ROIs and node features correspond to ROI wise BOLD time series signals, capturing temporal brain activity patterns. 
+\section{Deep Learning and Interpretable AI Framework}
+\subsection{Functional Connectivity Construction}
+Functional Connectivity Construction step transforms temporal brain signals into a structured network representation that captures statistical dependencies between different brain regions. Functional connectivity forms the spatial backbone of the brain graph, which is later used for spatio-temporal modeling and graph transformer-based classification. 
+Functional connectivity refers to the statistical relationship or synchronization between the activity of different brain regions over time. In resting-state fMRI (rs-fMRI), even when the brain is not performing any explicit task, different regions exhibit correlated fluctuations in their Blood Oxygen Level Dependent (BOLD) signals. Each Region of Interest (ROI) represents a node in the brain network. The interaction between the ROI time series defines the edges of the graph. The strength of interaction reflects functional similarity or communication between brain regions. Thus, functional connectivity allows the brain to be modeled as a complex interaction between rather than isolated regions.
+
+\subsection{Spatio-Temporal Graph Attention Network}
+The Graph Attention Network (GAN) is a deep learning architecture designed to operate on graph-structured data. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAN employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
+
+\textbf{Feature Transformation}: The input node features $h= \{h_1,\; h_2,\; \ldots,\;h_N\}$ are projected into a higher-level feature space using a shared linear transformation matrix W.
+\[
+    h_i'= {W} \times {h_i}
+\]
+
+\textbf{Attention Calculation}: For every connection between nodes i and j, the network computes an attention coefficient eij, representing the importance of node j's features to node i.
+\[
+    e_{ij} = a(h_i', h_j')\newline
+    E_{ij} = a({W}\times{h_i},{W}\times{h_j})
+\]
+where a is the attention mechanism (MLP).
+
+\textbf{Normalization}: A softmax function is applied to these coefficients to ensure they sum to 1 across all neighbors, making them comparable across the entire graph.
+\[
+    \alpha_{ij}= softmax_j(e_{ij}) = \frac{exp(e_{ij})}{\sum_{k\in N_i}exp(e_{ik})}
+\]
+
+\textbf{Weighted Aggregation}: The final representation of a node is computed as a weighted sum of the features of its neighbors, where the weights are determined by the learned attention coefficients.
+The output feature $h_i'$ for node i is generated by:
+\[
+    h_i'=\sigma(\sum_{j\in N_i}\alpha_{ij}Wh_j)
+\]
+where \gls{symb:alpha} is a non-linear activation function (e.g., ReLU or ELU).
+
+GAN solves following architectural issues:
+\begin{itemize}
+    \item Captures Topological Complexity: Traditional classifiers struggle with the non-Euclidean structure of the brain. GAN naturally treats the brain as a graph, preserving the connectivity patterns essential for diagnosing AD.
+    \item Biological Interpretability: By extracting the learned attention weights ($\alpha_(ij)$), our system can generate "Connectivity Heatmaps." These maps highlight the specific brain pathways that the model relies on for prediction, providing clinicians with evidence-based insights into where the neurodegeneration is most prominent.
+    \item Adaptive Feature Selection: In the MCI stage, connectivity changes can be subtle. The attention mechanism acts as a filter, automatically prioritizing connections that show the most statistically significant variance between classes while suppressing noisy or redundant edges.
+\end{itemize}
+
+
+
+\subsection{Graph transformer based classification}
+While GANs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
+
+\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns.
+The node features are projected into Queries(Q), Keys(K), and Values(V) using learnable matrices $W^Q, W^K, W^V$:
+\[
+    Attention(Q,K,V) = softmax(\frac{QK^T}{\sqrt{d_k}})V
+\]
+
+where $d_k$ is the scaling factor to stabilize gradients.
+
+\textbf{Positional Encoding}: Since graphs lack inherent order, the model injects structural information (e.g., via Laplacian Eigenmaps) so the Transformer understands the relative position of brain regions within the graph topology.
+
+\textbf{Classification Head}: The transformer output is passed to a Multi-Layer Perceptron (MLP) with a Softmax layer, which outputs the probability of a subject belonging to the "Normal," "MCI," or "AD" category.
+
+To maintain stability across deep layers, residual connections and layer normalization are applied:
+\[
+    LayerOutput= LayerNorm(h+MHA(h))\newline
+    FinalOutput= LayerNorm(LayerOutput+MLP(LayerOutput))
+\]
+
+The graph level representation \textit{$z_G$} is obtained via a readout function (e.g. global average pooling) and passed to the classifier: 
+\[
+    \hat{y}=softmax(MLP(z_G))
+\]
+
+
+\subsection{Explainable Architecture}
+Explainability is the bridge between the black box of deep learning and the clinical requirements of a neurologist. It answers the Why and How behind the model's label of a patient as having Alzheimer’s Disease. 
+Model achieves explainability through two distinct layers: 
+Spatial Interpretability: As the model uses a Graph Attention Network (GAT), the attention weights ($\alpha_{ij}$) assigned to every connection (edge) between brain regions can be accessed. If the model identifies an AD patient, it will assign high attention weights to the connections within the Default Mode Network (DMN), a known biomarker for Alzheimer's.
+
+Temporal Interpretability : Because a Temporal Transformer is used, the attention heads across the time-window sequence can be accessed. This reveals when in the resting-state scan the most pathological connectivity patterns occurred.
+
+
+\subsection{Training and Contrastive Learning}
+To mitigate overfitting on small clinical sample sizes, we incorporate a self-supervised Graph Contrastive Learning (GCL) regularizer. During training, each dynamic brain graph sequence is subjected to two stochastic augmentations (node attribute masking and edge perturbation), yielding a positive pair of spatiotemporal representations $z_i$ and $z_i^+$. Representations of different subjects in the same batch are treated as negative pairs $z_j$.
+We employ the InfoNCE loss function to maximize the mutual information of positive pairs while minimizing that of negative pairs:
+$$\mathcal{L}_{InfoNCE}=-\log\frac{\exp(\text{sim}(z_i,z_i^+)/\tau)}{\sum_j\exp(\text{sim}(z_i,z_j)/\tau)}$$
+where $\tau$ is a temperature hyperparameter, and $\text{sim}(u,v)$ is the cosine similarity.
+The joint multi-task objective function is formulated as:
+
+$$\mathcal{L}_{total}=\mathcal{L}_{CE}+\lambda\mathcal{L}_{InfoNCE}$$
+where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and $\lambda$ is a regularization hyperparameter scaling the contrastive objective to control the trade-off between task-specific classification and generalized feature learning~\cite{you2020graphcontrastive}~\cite{velickovic2019dgi}.
+
+
+
+
+\section{Web-Based Clinical Decision Support and Visualization Platform}
+The proposed system incorporates a web-based clinical decision support and visualization platform. This enables clinicians and researchers to interact with the Alzheimer's disease detection framework through a user-friendly interface. The platform serves as the bridge between the end user and the underlying deep learning model, facilitating scan submission, prediction retrieval, visualization, and report generation.
+
+The primary components of the architecture are the Frontend Layer, Backend Layer, AI Inference Layer, and Database Layer.
+\begin{figure}
+\centering
+\
+\includegraphics[scale=0.58]{src/images/figures/webarch.png}
+\caption{Web-Based Clinical Decision Support and Visualization Platform Architecture}
+\end{figure}
+
+\subsection{Frontend Layer}
+The frontend provides a web-based graphical user interface through which users can upload resting-state fMRI (rs-fMRI) scans and access analysis results. The interface includes a scan upload module for submitting neuroimaging data, a diagnostic dashboard, and an interactive brain visualization module. The dashboard serves for displaying predicted disease classes and confidence scores. The brain visualization module helps in exploring functional connectivity patterns. Additionally, a report viewer allows users to review and download generated clinical reports in PDF format.
+
+\subsection{Backend Layer}
+The backend serves as the central processing and communication hub of the system. It manages incoming requests from the frontend, validates uploaded neuroimaging data, coordinates model inference, retrieves atlas information, and handles report generation. After receiving a scan, the backend forwards the processed graph representation to the trained Spatio-Temporal Graph Transformer model and subsequently returns prediction results and interpretability outputs to the frontend.
+
+\subsection{Database Layer}
+The database stores reference atlas information, uploaded scan metadata, prediction records, generated reports, and visualization data. The Schaefer atlas used for brain parcellation is maintained within the database and can be retrieved when required for visualization and analysis purposes. The database also enables prediction history tracking and efficient retrieval of previously generated reports.
+
+\subsection{Model Inference Layer}
+The model inference layer contains the trained Spatio-Temporal Graph Transformer responsible for Alzheimer's disease prediction. After receiving graph representations generated from rs-fMRI data, the model performs feature extraction, graph-based learning, and classification. The inference layer outputs the predicted disease category (CN, MCI, or AD), confidence scores, and explainability information such as attention weights and important brain regions.
+
+
+\subsection{Platform Workflow}
+The workflow begins when a user uploads an rs-fMRI scan through the web interface. The backend receives the input and initiates the preprocessing and analysis pipeline. The prepared graph representation is then sent to the AI inference layer for prediction.
+
+Following model inference, diagnostic results, confidence scores, and explainability information are generated. These outputs are structured into a clinical report by the backend and returned to the frontend. Finally, the platform presents the classification results, brain visualizations, and downloadable report through an integrated dashboard, providing a comprehensive clinical decision support environment for Alzheimer's disease assessment.
+
+
+\section{Evaluation Metrics and Benchmarking}
+\subsection{Evaluation Metrics for Disease Classification}
+The performance of the proposed framework will be evaluated using standard classification metrics commonly used in neuroimaging and medical diagnosis tasks.
+\begin{itemize}
+    \item Accuracy: Measures the overall percentage of correctly classified samples.
+    \item Precision: Evaluates the proportion of positive predictions that are correct.
+    \item Recall (Sensitivity): Measures the ability of the model to correctly identify Alzheimer's Disease and Mild Cognitive Impairment cases.
+    \item F1-Score: Provides a balanced measure of precision and recall, particularly useful for imbalanced datasets.
+    \item Specificity: Measures the ability of the model to correctly identify healthy control subjects.
+    \item Area Under the ROC Curve (AUC-ROC): Evaluates the discriminative capability of the model across different classification thresholds.
+    \item Confusion Matrix: Provides detailed insight into classification performance across AD, MCI, and Normal Control categories.
+\end{itemize}
+
+\subsection{Benchmarking against ADMGCN}
+The proposed Spatiotemporal Graph Transformer (STGT) framework will be benchmarked against ADMGCN, a graph-based Alzheimer's Disease diagnosis model that combines Graph Convolutional Networks (GCNs) with a meta-learning paradigm. ADMGCN is selected as the primary baseline because it is specifically designed for Alzheimer's Disease classification using functional brain connectivity data and demonstrates strong performance in limited-data settings.
+The comparison will evaluate whether the proposed framework can improve diagnostic performance by incorporating dynamic functional connectivity, Graph Contrastive Learning, Graph Attention Networks, and Transformer-based temporal modeling. Unlike ADMGCN, which represents each subject using a single static brain graph, the proposed model captures temporal variations in brain connectivity through dynamic graph sequences.
+Both models will be evaluated using identical datasets and train-test splits. Performance will be compared using Accuracy, Precision, Recall, F1-Score, Specificity, and Area Under the ROC Curve (AUC-ROC). In addition to classification performance, the ability of the proposed framework to provide clinically meaningful explanations will be analyzed and compared with the limited interpretability offered by ADMGCN.
+
+\subsection{Evaluation and Benchmarking of Explainability}
+The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation, the quality of explanations will be assessed using multiple criteria.
+\begin{itemize}
+    \item Brain Region Importance Analysis: Evaluate whether the model identifies neurologically significant regions associated with Alzheimer's Disease, such as the hippocampus, posterior cingulate cortex, and regions belonging to the Default Mode Network.
+    \item Faithfulness Evaluation: Measure the impact of removing highly important nodes or edges identified by the explanation method. A significant drop in prediction confidence will indicate that the explanations are faithful to the model's decision-making process.
+    \item Explanation Consistency: Assess whether similar subjects produce similar explanation patterns across multiple model runs, indicating stable and reliable interpretations.
+    \item Sparsity Assessment: Evaluate whether the explanation focuses on a small subset of influential brain regions and connections rather than assigning importance uniformly across the entire graph.
+    \item Clinical Relevance Assessment: Compare identified biomarkers and connectivity patterns with findings reported in neuroscience and Alzheimer's Disease literature to determine their medical significance.
+    \item  Comparison with ADMGCN: While ADMGCN primarily focuses on classification performance and provides limited interpretability, the proposed framework will be assessed on its ability to generate transparent and clinically meaningful explanations for diagnostic decisions.
+\end{itemize}
+
+The explainability evaluation will help ensure that the proposed system is not only accurate but also interpretable and trustworthy for potential healthcare applications.
+

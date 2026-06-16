@@ -1,0 +1,38 @@
+\chapter{CONCLUSION}
+We successfully developed a stand-alone, edge-based Home Environmental Sound Recognition System deployed entirely on the ESP32-S3 microcontroller. Our main goal was to create a low-cost, low-latency, and privacy-preserving device capable of recognizing common household sounds and presenting the results visually on a 16×2 LCD display. We specifically built it as an assistive technology solution for elderly and hearing-impaired individuals, operating without any cloud connectivity or internet dependency.ㅤ
+
+We performed systematic comparison between Linear SVM, Random Forest classifier and K-Nearest Neighbours(KNN) under identical 5-fold cross-validation conditions where Random Forest came out on the top. The Random Forest achieved the highest mean cross-validation accuracy of 80.25\% with the lowest variance, and its inference. The trained model was exported as a self-contained C++ header file using the Eloquent ML framework, requiring no external inference library on the device.
+
+The complete system captures 2-second audio clips via an INMP441 MEMS microphone over the I2S interface, extracts a 64-dimensional feature vector on-device using a FFT and Slaney-scale Mel filterbank implementation, normalizes the features using pre-stored StandardScaler parameters, and classifies the sound using 25 decision trees. Confidence-weighted prediction smoothing over a window of 5 consecutive predictions reduces display flickering and suppresses false positives. The final deployed model achieved a test accuracy of 80.25\% on the 10-class ESC-10 subset..
+
+%  STRUCTURE TEMPLATE:
+\section{Achievements}
+\subsection{Complete Edge Deployment}
+The entire inference pipeline: audio capture, MFCC feature extraction, StandardScaler normalization, Random Forest classification, and LCD output runs entirely on the ESP32-S3 with no internet connection, cloud service, or external library required.
+
+\subsection{Rigorous Model Selection}
+We properly tested and evaluated three classifiers (Linear SVM, KNN, and Random Forest) under identical 5-fold cross-validation with data augmentation. Random Forest stood out based on the highest accuracy (80.25\% mean CV), and lowest variance among the three. On top of that, it made exporting to embedded C++ via Eloquent ML much easier and straightforward.
+
+\subsection{Accurate Classification}
+When we tested our final deployed Random Forest model on the 10-class ESC-10 dataset, it achieved an accuracy of 80.25\%, which we were quite satisfied with given the constraints of running everything on an embedded device. Some sound classes performed exceptionally well for crackling fire, rain, and glass breaking were recognized with perfect precision and recall, which makes sense since these sounds have very distinct spectral signatures that are easier for the model to separate.
+
+\subsection{Feature Pipeline Alignment}
+One of the trickier parts of this project was making sure the feature extraction pipeline on the Python training side matched exactly with what runs on the ESP32-S3 firmware. We carefully implemented the same Slaney-scale Mel filterbank, natural-log scaling, Type-II DCT, and StandardScaler normalization in both environments. This was crucial because even a small mismatch between training and deployment pipelines can cause the real-world accuracy to drop significantly compared to what we measured offline.ㅤ
+
+
+\subsection{Real-Time Audio Acquisition}
+For capturing audio in real time, we interfaced the INMP441 MEMS microphone with the ESP32-S3 using I2S communication with DMA-based chunked reading, pulling 512 samples per call. This approach worked really well for us as it allowed clean 2-second audio captures without blocking the RTOS scheduler, keeping the system responsive throughout.ㅤ
+
+\subsection{Confidence-Weighted Smoothing}
+One issue we noticed during testing was that the consecutive audio clips sometimes produced borderline classifications, causing the LCD output to flicker between labels. To fix this, we implemented an adaptive smoothing algorithm that weights each prediction by its Random Forest vote fraction. This helped stabilize the output significantly, making the displayed results much more reliable and consistent even in tricky situations.
+
+ \section{Limitations}
+Despite the successful implementation,we did run into certain limitations. While noise injection was used during training, the system still struggled occasionally in extremely chaotic or non-stationary noise environments (e.g., heavy construction or loud wind). The current system is trained on the subset of ESC-50 dataset; therefore, it cannot recognize specific household sounds that fall outside these 10 pre-defined categories without further training. With only 40 original clips per class, even with 4$\times$ augmentation, the model may not generalize perfectly to sounds recorded in very different acoustic environments or microphone configurations from the training data. We also noticed a small amplitude mismatch as our firmware normalizes each captured clip using peak normalization, while training used full 5-second clips at original amplitude levels. This could cause a slight domain gap between training and real world performance.
+
+ \section{Future Work}
+This project can be further extended in several directions to enhance its overall performance and utility. One of which could be integrating IoT capabilities by connecting the device to a cloud platform which enables real time push notifications through a mobile application whenever a emergency sound is detected. On the hardware side, utilization of advanced power optimization techniques such ESP32-S3's deep-sleep modes would significantly extend battery life for long term deployment.
+Additional ESC-50 classes or custom recorded sounds can be used to train the model for the coverage of a wider range of household events.
+The system's adaptability can also be increased significantly by allowing the user  to add custom sound classes directly on the device without retraining on a PC.
+
+ \section{Final Remarks}
+This project demonstrates that with the right optimization techniques, such as TinyML and lightweight Machine Learning architectures, complex AI driven sound monitoring can be moved from high power servers to affordable, low power edge devices. This project bridges the gap between machine learning and embedded systems by providing a scalable foundation for smarter and safer home environments. The significance of this system lies in its potential to offer a low cost safety net for vulnerable populations, proving that "Smart Home" technology can be both accessible and impactful.

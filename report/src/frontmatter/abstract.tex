@@ -1,0 +1,13 @@
+
+
+\chapter*{ABSTRACT}
+\phantomsection
+\addcontentsline{toc}{chapter}{ABSTRACT}
+
+
+\bigskip
+
+Alzheimer’s disease (AD) is a progressive neurodegenerative brain disorder that slowly destroys memory, thinking skills, and the ability to perform daily tasks. Mild Cognitive Impairment (MCI) is a prodromal stage of Alzheimer’s disease where a person has noticeable memory or thinking problems. Both conditions are difficult to diagnose early and remain a global clinical challenge. Most current neuroimaging-based diagnostic models use resting-state fMRI (rs-fMRI) data. These models rely on Static Functional Connectivity (SFC), which averages brain signals over the entire scan duration. As a result, it fails to capture short-term changes in brain activity and time-varying brain connections, known as the chronnectome. To address this limitation, we propose a new model that treats the brain as a dynamic graph over time. The proposed system employs a spatial Graph Attention Network (GAT), which learns relationships between brain regions within each time window. This is followed by a Temporal Transformer that tracks how brain regions change over time while preserving each region’s identity. Delayed global pooling is applied to combine information only at the final stage, helping to retain detailed regional information. We also use self-supervised Graph Contrastive Learning (GCL) to help the model learn effectively even with limited labeled data. GCL is regularized using an InfoNCE loss, which improves learning by distinguishing similar and different patterns. For clinical interpretability, we use Graph-Based Integrated Gradients (GB-IG), which highlights the brain regions that influence the model’s decisions and makes the results understandable for doctors. This proposal presents a biologically realistic, efficient, and explainable computational system which can assist in the early detection of brain diseases.\\
+
+\vspace{1em}
+\noindent\textit{\textbf{Keywords}}: \textit{Alzheimer, MCI, RS-FMRI, Graph Attention Network, Temporal Transformer, Graph Contrastive Learning, Integrated Gradients, Explainable AI}

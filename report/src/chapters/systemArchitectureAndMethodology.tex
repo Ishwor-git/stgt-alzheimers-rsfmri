@@ -1,0 +1,509 @@
+\chapter{SYSTEM ARCHITECTURE AND METHODOLOGY}
+
+\section{System Architecture}
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    node distance=1.0cm and 1.5cm,
+    block/.style={
+        rectangle,
+        rounded corners,
+        draw, thick,
+        minimum width=3.4cm,
+        minimum height=1.6cm,
+        align=center,
+        font=\normalsize
+    },
+    arrow/.style={->, thick},
+]
+
+% ------------------ OFFLINE ------------------
+\node[block, fill=green!20] (A) {ESC-10 dataset\\10 classes, 400 clips};
+\node[block, fill=green!20, right=1.3cm of A] (B) {Feature extraction\\MFCC + spectral};
+\node[block, fill=green!20, right=1.3cm of B] (C) {Augmentation\\Time stretch, noise};
+\node[block, fill=purple!20, right=1.3cm of C] (D) {Random Forest\\training};
+\node[block, fill=orange!20, right=1.3cm of D] (E) {Model export\\sklearn $\rightarrow$ C++};
+
+\draw[arrow] (A) -- (B);
+\draw[arrow] (B) -- (C);
+\draw[arrow] (C) -- (D);
+\draw[arrow] (D) -- (E);
+
+% Offline label
+\node[font=\normalsize\bfseries, left=0.4cm of A] {Offline};
+
+% Dashed box around offline phase
+\node[draw=black, dashed, inner sep=0.25cm,
+      fit=(A)(B)(C)(D)(E)] {};
+
+% ------------------ ON DEVICE ------------------
+\node[block, fill=red!20, below=2.2cm of A] (F) {INMP441 mic\\I2S, 16~kHz};
+\node[block, fill=red!20, right=1.25cm of F] (G) {I2S DMA buffer\\512-sample chunks};
+\node[block, fill=blue!20, right=1.25cm of G] (H) {Hann window\\FFT 512-pt};
+\node[block, fill=blue!20, right=1.25cm of H] (I) {Mel filterbank\\26 bands};
+\node[block, fill=purple!20, right=1.25cm of I] (J) {64-dim\\feature vector};
+\node[block, fill=purple!20, right=1.25cm of J] (K) {RF inference\\25 trees};
+
+\draw[arrow] (F) -- (G);
+\draw[arrow] (G) -- (H);
+\draw[arrow] (H) -- (I);
+\draw[arrow] (I) -- (J);
+\draw[arrow] (J) -- (K);
+
+% On device label
+\node[font=\normalsize\bfseries, left=0.4cm of F] {On device};
+
+% Dashed box around on-device phase
+\node[draw=black, dashed, inner sep=0.25cm,
+      fit=(F)(G)(H)(I)(J)(K)] {};
+
+% Output below K
+\node[block, fill=green!30, below=1.0cm of K] (M) {LCD output\\class + confidence};
+\draw[arrow] (K) -- (M);
+
+% Deploy arrow from E down to J
+\draw[->, thick, dashed] (E.south) -- ++(0,-0.55)
+    -| node[pos=0.25, above, font=\small\itshape] {deploy}
+    (J.north);
+
+\end{tikzpicture}%
+}
+\caption{System architecture overviewㅤ}
+\label{fig:system_architecture}
+\end{figure}
+
+
+% Present overall system design, component interactions, and methods to achieve objectives.
+% Enable readers to understand system structure before implementation details.
+
+% \textbf{Customize the sections below based on your project's nature (hardware, software, ML, etc.). and also include relevant diagrams. }
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Offline Training Pipeline}
+% ─────────────────────────────────────────────────────────────────────────────
+ 
+\subsection{Audio Preprocessing}
+The audio samples available in the dataset are each five second long and are of 44.1~KHz frequency. Each audio recording is loaded and resampled to \textbf{16~kHz} using librosa library. The audio sample is already \textbf{5 seconds} (80{,}000 samples) long, so there is no need for padding or truncating the samples for training purposes.ㅤ
+
+\subsection{Feature Extraction}
+\label{sec:feature_extraction}
+ 
+Each clip is used to extract a 64 dimensional feature vector. Mean and standard deviation is calculated for each feature giving a fixed length vector for each clip.
+ 
+\begin{table}[H]
+\centering
+\caption{64-dimensional feature vector}
+\label{tab:feature_vector}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|c|c|}
+\hline
+\rowcolor{gray!20}
+\textbf{Feature Group} & \textbf{Indices} & \textbf{Dimensions} \\ \hline
+MFCC mean (13 coefficients)        & 0--12  & 13 \\ \hline
+MFCC std  (13 coefficients)        & 13--25 & 13 \\ \hline
+Delta MFCC mean \& std (interleaved) & 26--51 & 26 \\ \hline
+Zero-Crossing Rate mean \& std     & 52--53 &  2 \\ \hline
+RMS energy mean \& std             & 54--55 &  2 \\ \hline
+Spectral centroid mean \& std      & 56--57 &  2 \\ \hline
+Spectral rolloff mean \& std       & 58--59 &  2 \\ \hline
+Spectral flatness mean \& std      & 60--61 &  2 \\ \hline
+Estimated tempo (BPM) \& onset std & 62--63 &  2 \\ \hline
+\multicolumn{2}{|r|}{\textbf{Total}} & \textbf{64} \\ \hline
+\end{tabular}
+\end{table}
+ 
+\textbf{MFCC:} For each frame 13 MFCCs are extracted. FFT of 512 point, sample hop of 256 size and 128 Mel filter are used. MFCC mean is stored at indices 0-12 and MFCC standard deviation is stored at indices 13-25.
+ 
+\textbf{Delta MFCC:} Delta MFCC is computed with the help of MFCC. The first order MFCC is computed from the central difference of MFCC with width of 3.
+\begin{equation}
+    \Delta_t = \frac{c_{t+1} - c_{t-1}}{2}
+\end{equation}
+where $c_t$ is the MFCC value at frame $t$. The mean and standard deviation of delta MFCC is stored at indices 26-51. There are a total of 26 mean and standard deviations of delta MFCC for each frame. ~\cite{davis1980mfcc}.
+ 
+\textbf{Spectral features:} Spectral features like zero-crossing rate, root mean square energy, spectral centroid, spectral rolloff and spectral flatness are computed per frame. They are computed from the short time power spectrum. For each spectral feature mean and standard deviation is computed. These mean and standard deviations are used as a feature vector. Each spectral feature vector has dimension 2.
+ 
+\textbf{Tempo and onset:}  Estimated tempo expressed in BPM and standard deviation of onset are stored at indices 62-63. It also has dimension 2. 
+ 
+\subsection{Data Augmentation}
+ 
+The ESC-50 dataset has 2000 samples. There are 50 distinct classes and for each class there are 40 samples. Out of 50 classes, only 10 sounds are interior sounds. So there are only 400 samples for training purposes for home environmental application. Available dataset is splitted into training and testing sets with 80:20 ratio. Data augmentation is applied to the training set to increase its size by four times.  The three types of augmentation applied are as follows:
+ 
+\begin{enumerate}
+    \item \textbf{Time stretching:} Time stretching teaches the model that the same sound can occur at slightly different speeds. This makes the model robust toward sound’s speed variations. So, the sample is either sped up or slowed down by a random factor between 0.85 and 1.15.
+ 
+    \item \textbf{Pitch shifting:} Pitch shifting helps the model to handle the natural pitch variations in sounds. The pitch of sound is shifted by a random number between $-2$ and $+2$. The duration of sound is not changed.
+ 
+    \item \textbf{Gaussian noise injection:} Gaussian noise injection helps to simulate background noises in real recording environments. The samples of the dataset are clean, free from any noises as they are recorded in the studio environment. So random gaussian noise having standard deviation uniformly sampled between 0.002 and 0.008 is added.
+\end{enumerate}
+ 
+\subsection{5-Fold Cross-Validation}
+ 
+The ESC-50 dataset comes with five predefined folds that are designed to
+ensure no speaker or recording session overlap between training and
+validation. Random splitting is explicitly avoided because it would break
+this benchmark structure. For each of the five folds, one fold is held out
+as validation and the other four are used for training. Augmentation is
+applied only to the training portion of each fold. The StandardScaler is
+also fit only on the training data of each fold and then applied to the
+validation data without refitting.
+ 
+\subsection{Candidate Models}
+ 
+To identify the most suitable classifier for deployment on ESP32-S3, three machine learning models were evaluated under identical conditions: a Linear Support Vector Machine (Linear SVM), a K-Nearest Neighbours classifier(KNN) and a Random Forest. Each model was trained and validated using the same 5-fold cross validation protocol on the ESC-50 dataset. A dataset with 10 classes was used with proper splitting into a training and testing set. Data augmentation was applied to training split only of each fold to prevent leakage. Hyperparameter tuning was performed within each fold using an inner 4-fold grid search.
+
+\subsubsection{Random Forest}
+
+A Random Forest is an ensemble of decision trees. It builds multiple decision trees during training and combines their output to make a final prediction. Each decision tree in the ensemble is trained on a randomly selected subset of training data. At each split it considers only a random subset of features (in this case: 8) rather than all 64. This double randomisation ensures that the individual trees are diverse.
+When a new audio clip is presented for classification, each of 25 trees independently examines the 64-dimensional normalised feature vector and votes for one of the ten sound classes. The class that receives the most votes across all 25 trees is returned as the final prediction. The ratio of votes to trees serves as a confidence score, which is used by firmware’s confidence gate to suppress uncertain predictions. Table~\ref{tab:rf_params} lists the key training parameters.
+ 
+\begin{table}[H]
+\centering
+\caption{Random Forest training parameters}
+\label{tab:rf_params}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|c|}
+\hline
+\rowcolor{gray!20}
+\textbf{Parameter} & \textbf{Value} \\ \hline
+Number of trees            & 25                              \\ \hline
+Max features per split     & \texttt{sqrt}(64) $\approx$ 8   \\ \hline
+Split criterion            & Gini impurity                   \\ \hline
+Number of output classes   & 10                              \\ \hline
+Training library           & scikit-learn                    \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Linear Support Vector Machine (SVM)}
+
+A Support Vector Machine (SVM) is a supervised classifier that finds the optimal decision boundary called hyperplane. Hyperplane separates one class from another in the feature space while maximising the margin between the boundary and the nearest training sample. The Linear variant is used here to restrict the boundary to be a flat hyperplane in 64-dimensional feature space. This feature space is defined purely by a weighted sum of the input features. Because we have ten output classes, we use linear SVM as a binary classifier following one vs rest strategy. Ten separate binary classifiers are trained. Each classifier learns to distinguish one class from all other nine. At inference time, all ten classifiers score the input feature vector and the class whose classifier gives the highest score is predicted. 
+The regularization parameter C=1.0 controls the trade off between maximizing the margin and minimizing the error. The larger C enforces a harder margin risking overfitting while smaller C allows more training misclassification. The Linear SVM was included in comparison because it is computationally very lightweight, requires minimal memory and often performs competitively with more complex models.
+
+\begin{table}[H]
+\centering
+\caption{Linear SVM training parameters}
+\label{tab:svm_params}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|c|}
+\hline
+\rowcolor{gray!20}
+\textbf{Parameter} & \textbf{Value} \\ \hline
+Regularization parameter (C) & 1.0                             \\ \hline
+Max iterations               & 5000                            \\ \hline
+Number of output classes     & 10                              \\ \hline
+Training library             & scikit-learn                    \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{K-Nearest Neighbours (KNN)}
+
+K-Nearest Neighbours (KNN) is one of the simplest classification algorithms. KNN stores the entire dataset in memory. When a new sample needs to be classified, the algorithm computes the Euclidean distance between the new sample's feature vector and every stored training sample. In this experiment, it  identifies the k = 5 closest neighbours, and assigns the majority class among those neighbours as the prediction. There is no training phase in the traditional sense.The computational cost is entirely deferred to inference time.
+KNN can capture complex and non linear class boundaries without any assumptions about the data distribution. It has a critical limitation for this project. At inference time, it must retain all augmented training samples in memory. Since each sample is a 64-dimensional float32 vector, retaining all samples to memory exceeds the ESP32-S3’s available SRAM budget.
+
+\begin{table}[H]
+\centering
+\caption{K-Nearest Neighbours training parameters}
+\label{tab:knn_params}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|l|c|}
+\hline
+\rowcolor{gray!20}
+\textbf{Parameter} & \textbf{Value} \\ \hline
+Number of neighbours (k)   & 5                               \\ \hline
+Number of output classes   & 10                              \\ \hline
+Training library           & scikit-learn                    \\ \hline
+\end{tabular}
+\end{table}
+
+\subsection{Model Selection for Deployment}
+
+Beyond raw accuracy, following factors were considered:
+The deployed model must fit within the ESP32-S3’s 512 KB SRAM. A KNN model stores all training vectors at inference time leaving minimal headroom. SVM requires kernel evaluation at inference time. Random Forest inference is a fixed sequence of floating point comparisons where cost is small and fully predictable which is critical for a real time loop. The ELoquent ML library converts scikit-learn Random Forest directly to self-contained C++ header files with zero runtime dependencies. This makes RF uniquely suited for deployment.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{src/images/figures/per_fold_valid_acc.png} 
+    \caption{Per-fold validation accuracy}
+    \label{fig:per_fold_acc}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\textwidth]{src/images/figures/model_compare.png} 
+    \caption{Model Comparison: Mean CV Accuracy and Standard Deviation}
+    \label{fig:model_compare}
+\end{figure}
+
+Random Forest was selected as the deployment classifier. It achieves the highest mean 5-fold CV accuracy (80.25\%), while also having the lowest variance. Its per-fold azores are consistently above or near the 80\% while KNN drops as low as 69\% on Fold 5. Critically for this project, Random Forests can be exported directly to C++ using the Eloquent ML library~\cite{eloquentml}, so no inference framework or runtime dependency is needed on the device. 
+
+
+ 
+\subsection{Feature Normalization}
+ 
+A \texttt{StandardScaler} is fit on the training features of each fold and
+applied to the validation features. For the final deployed model, a scaler
+is fit on the full augmented dataset. The fitted mean and standard deviation
+arrays are exported as \texttt{SCALER\_MEAN[64]} and \texttt{SCALER\_STD[64]}
+in \texttt{scaler\_params.h}. On the device, these are stored in flash
+(\texttt{PROGMEM}) and applied before every inference call.
+ 
+\subsection{Final Model Training}
+
+After cross-validation, the final Random Forest is trained on all available data including all augmentation variants. The augmented variants along with original samples give the model more training examples. Training model on more training examples improves the real world performance of the model. The trained model is saved with extension “.pkl”. The classifier was saved as \texttt{random\_forest.pkl} while the scaler was saved as \texttt{scaler.pkl} and was exported to \texttt{model.h}.
+
+
+\section{Description of the MFCC Extraction Pipeline}
+
+\begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+    node distance=1.6cm,
+    auto,
+    block/.style={
+        rectangle,
+        draw=black,
+        fill=white,
+        text width=2.2cm,
+        text centered,
+        rounded corners,
+        minimum height=1.2cm,
+        font=\small,
+        thick
+    },
+    io/.style={
+        rectangle,
+        draw=black,
+        fill=gray!10,
+        text width=2.2cm,
+        text centered,
+        rounded corners,
+        minimum height=1.2cm,
+        font=\small\bfseries,
+        thick
+    },
+    line/.style={draw=black, -latex', thick},
+    info/.style={font=\footnotesize\itshape, color=black}
+    ]
+ 
+    % TOP ROW
+    \node [io] (input) {Raw Audio \\ Signal};
+    \node [block, right=0.8cm of input]   (framing) {Framing \\ (512 samples)};
+    \node [block, right=0.8cm of framing] (window)  {Windowing \\ (\textbf{Hann})};
+    \node [block, right=1cm of window]  (fft)     {Fast Fourier \\ Transform (FFT)};
+ 
+    % BOTTOM ROW
+    \node [block, below=1.5cm of fft]    (mel)    {Mel Filterbank \\ (128 filters)};
+    \node [block, left=1.0cm of mel]     (log)    {Logarithmic \\ Scaling};
+    \node [block, left=1.0cm of log]     (dct)    {Discrete Cosine \\ Transform (DCT)};
+    \node [io,    left=1.0cm of dct]     (output) {13 MFCC \\ Coefficients};
+ 
+    % CONNECTIONS
+    \path [line] (input)   -- (framing);
+    \path [line] (framing) -- (window);
+    \path [line] (window)  -- node[info, above] {Windowed} (fft);
+    \path [line] (fft)     -- node[info, right]  {Spectrum}  (mel);
+    \path [line] (mel)     -- (log);
+    \path [line] (log)     -- (dct);
+    \path [line] (dct)     -- node[info, above] {Coeffs} (output);
+ 
+    % GROUPING BOX
+    \node[draw=black, dashed, inner sep=0.3cm,
+          fit=(framing)(window)(fft)(dct)(mel),
+          label=above:\textbf{MFCC Extraction Pipeline}] {};
+ 
+    \end{tikzpicture}
+    \caption{MFCC Extraction Pipeline}
+    \label{fig:mfcc_pipeline_desc}
+\end{figure}
+
+The signal processing pipeline illustrated in \cref{fig:mfcc_pipeline_desc} transforms raw acoustic data into a feature set that is transmitted into the Random Forest classifier. The functionality of each stage in the pipeline is described below:
+
+\begin{enumerate}
+    \item \textbf{Raw Audio Signal:} The first step is straightforward, we capture the continuous audio stream via the INMP441 MEMS microphone. The signal is sampled at a rate of 16 kHz (16,000 samples per second) to capture frequencies up to the Nyquist limit of 8~kHz, which covers the primary spectral content of environmental home sounds. 
+
+    \item \textbf{Framing:} Audio signals are inherently non-stationary, meaning their statistical properties vary over time. To analyze such signals effectively, the continuous audio stream is divided into short overlapping frames. In our implementation, a frame size of 512 samples (approximately 32 ms at 16 kHz) was selected with a hop length of 256 samples, resulting in 50\% overlap between consecutive frames. A 2-second clip at 16 kHz produces 126 frames:
+    \begin{equation}
+    n_{frames} = 1 + floor(32000 / 256) = 126
+    \end{equation}
+
+    \item \textbf{Windowing (Hann):} When a continuous signal is sliced into frames abruptly, discontinuities arise at the frame edges, leading to high-frequency noise known as spectral leakage in the frequency domain. To mitigate this effect, a Hann Window function is applied to each frame. This tapers the signal amplitude to zero at the boundaries, ensuring a smooth periodic extension for the Fourier Transform.
+
+    \item \textbf{Fast Fourier Transform (FFT):} The windowed time-domain signal is converted into the frequency domain using a 512-point FFT, producing 257 unique frequency bins, leveraging the symmetry. This FFT decomposes the complex sound wave into its constituent sinusoidal frequencies, producing a magnitude spectrum that reveals the energy distribution across the frequency range. 
+
+    \item \textbf{Mel Filterbank:} The human auditory system does not perceive frequency in a linear manner; it is more sensitive to changes in lower frequencies than higher ones. The FFT spectrum is passed through a bank of 128 triangular filters spaced according to the Mel Scale. This process effectively warps the linear frequency axis to better reflect human auditory perception, aggregating spectral energy into perceptually meaningful frequency bands.
+    In our implementation, the Slaney Mel scale was used, which corresponds to the librosa default configuration with the parameter \textit{htk=False}. This formulation applies a linear frequency mapping below 1000 Hz and transitions to a logarithmic mapping above that threshold, providing a more accurate approximation of human hearing compared to the purely logarithmic Mel scale.
+
+
+    \item \textbf{Logarithmic Scaling:} Since human loudness perception follows a broadly logarithmic relationship with sound intensity rather than a linear one, the natural logarithm was applied to the energy output of each Mel filter. This compresses the wide dynamic range of the filter bank outputs into a more manageable scale, preventing high-energy spectral peaks from overshadowing quieter but acoustically meaningful components. In this work, base-e logarithmic scaling was applied, consistent with the Slaney filterbank convention used throughout the pipeline.
+
+    \item \textbf{Discrete Cosine Transform (DCT):} Adjacent Mel filter outputs tend to be strongly correlated due to their overlapping frequency regions, introducing redundancy into the feature set. To address this, a Type-II DCT was applied to the log-scaled Mel energies, decorrelating the features and concentrating the spectral information into a smaller number of coefficients. It should be noted that orthonormal scaling was intentionally omitted from the DCT, ensuring numerical consistency between the Python training pipeline and the C++ firmware deployed on the ESP32-S3.
+
+    \item \textbf{MFCC Features:} Only the first 13 coefficients from the DCT output were retained as the final feature representation for each audio frame. These Mel-Frequency Cepstral Coefficients (MFCCs) encode the coarse spectral envelope of the sound in a compact, decorrelated form. Lower-order coefficients are generally accepted in the literature to carry the most perceptually relevant information for sound classification, while higher-order coefficients tend to represent finer spectral detail that is more susceptible to noise. The resulting 13-dimensional MFCC vector is subsequently passed to the trained Random Forest classifier for sound category prediction.
+\end{enumerate}
+ 
+\section{Model Export}
+Once the training is completed, two files are generated and placed in the firmware source tree:
+ 
+\begin{itemize}
+    \item \textbf{\texttt{model.h}}: It is generated by the Eloquent ML code generator. The entire model is encoded as nested
+    \texttt{if/else} statements inside the \texttt{Eloquent::ML::Port::SoundModel} class. The \texttt{predict()} method runs all 25 trees and returns the winning class index. A \texttt{lastVotes[10]} array is also exposed so that the firmware can compute a real confidence score as:
+    \begin{equation}
+        \text{confidence} =
+        \frac{\texttt{lastVotes[predicted\_class]}}
+             {\displaystyle\sum_{i=0}^{9}\texttt{lastVotes[i]}}
+    \end{equation}
+ 
+    \item \textbf{\texttt{scaler\_params.h}} : contains the
+    \texttt{SCALER\_MEAN} and \texttt{SCALER\_STD} arrays stored in flash
+    (\texttt{PROGMEM}). The \texttt{normalize\_features()} inline function
+    reads these with \texttt{pgm\_read\_float()} and applies the
+    standardization in-place, so the scaler parameters consume no SRAM.
+\end{itemize}
+ 
+\section{Embedded Inference Pipeline}
+
+The inference loop on the ESP32-S3 follows the same steps as the training pipeline.Figure~\ref{fig:embedded_pipeline} shows the flowchart of a single
+inference cycle.
+ 
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    node distance=0.7cm,
+    block/.style={rectangle, draw=black, fill=white, text width=5.0cm,
+                  text centered, rounded corners, minimum height=0.95cm,
+                  font=\small, thick},
+    decision/.style={diamond, draw=black, fill=gray!10, text width=2.8cm,
+                     text centered, minimum height=0.95cm, font=\small,
+                     aspect=2.5, thick},
+    io/.style={rectangle, draw=black, fill=gray!15, text width=5.0cm,
+               text centered, rounded corners, minimum height=0.95cm,
+               font=\small\bfseries, thick},
+    line/.style={draw=black, -latex', thick}
+]
+ 
+\node[io]                     (start)   {Start / Loop};
+\node[block,  below=of start] (cap)     {Capture 2s audio via I2S DMA \\ (32{,}000 samples, 512-sample chunks)};
+\node[decision,below=of cap]  (sil)     {RMS $<$ 0.008?};
+\node[block,  below=of sil]   (feat)    {Extract 64 features \\ (MFCC, delta, spectral, tempo)};
+\node[block,  below=of feat]  (norm)    {Apply StandardScaler normalization};
+\node[block,  below=of norm]  (inf)     {RF inference: 25 trees, majority vote};
+\node[block,  below=of inf]   (smooth)  {Prediction smoothing (window = 5)};
+\node[io,     below=of smooth](lcd)     {Display class + confidence bar on LCD};
+ 
+\node[block, right=3cm of sil] (disp_sil) {Display ``Listening\ldots''};
+ 
+\path[line] (start)   -- (cap);
+\path[line] (cap)     -- (sil);
+\path[line] (sil)     -- node[left]  {\small No}  (feat);
+\path[line] (sil)     -- node[above] {\small Yes} (disp_sil);
+\path[line] (feat)    -- (norm);
+\path[line] (norm)    -- (inf);
+\path[line] (inf)     -- (smooth);
+\path[line] (smooth)  -- (lcd);
+\path[line] (lcd.south) -- ++(0,-0.45) -| ++(-5.2,0) |- (start.west);
+\path[line] (disp_sil.north) -- ++(0,0) |- (start.east);
+ 
+\end{tikzpicture}
+\caption{Embedded inference loopㅤ}
+\label{fig:embedded_pipeline}
+\end{figure}
+ 
+\subsection{Audio Capture via I2S DMA}
+ 
+The INMP441 outputs a 24-bit left-justified \gls{i2s} stream. The
+ESP32-S3's I2S peripheral is configured in master RX mode at 16~kHz with
+32-bit slots. Audio is read in \textbf{DMA chunks of 512 samples} at a
+time rather than one sample at a time. This reduces the number of
+\texttt{i2s\_read()} calls from 32{,}000 down to about 63, which prevents
+the CPU from blocking for the full two-second clip and keeps the RTOS
+scheduler responsive between chunks.
+Each 32-bit word from the microphone contains a 24-bit sample
+left-justified in bits 31-8. The firmware performs 8 bit right-shifts operation and divides by $2^{23}$ converting it into a normalized floating-point value in $[-1.0,\;+1.0]$. After the full 2-second buffer is filled, peak normalization is applied such that the sample with the largest absolute amplitude reaches 1.0.
+ 
+\subsection{Silence Detection}
+ 
+Before extracting features, the RMS of the captured clip is compared against
+a fixed threshold of \textbf{0.008}. If the RMS is below this value the
+clip is considered silence, feature extraction is skipped entirely and the
+display shows a ``Listening\ldots'' message. This approach avoids unnecessary computation.
+ 
+\subsection{On-Device Feature Extraction}
+ 
+The embedded feature extractor in features.cpp implements the exact same pipeline as the Python training script. A self-contained Cooley-Tukey radix-2 FFT was integrated directly into the firmware, eliminating external dependencies. The Hann window and the Slaney-scale mel filterbank center frequencies are precomputed once during \texttt{features\_init()} initialization phase and stored in static buffers, so they do not need to be recomputed every inference cycle. All spectral features are computed from the power spectrum cache already built for the MFCCs,preventing duplicate FFT operations.
+ 
+\subsection{Normalization and Inference}
+ 
+Before inference, \texttt{normalize\_features()} function applies the stored scaler parameters from \texttt{scaler\_params.h}. The normalized 64-dimensional vector is passed to \texttt{clf.predict()} which moves through all 25 trees and fills \texttt{lastVotes[]}. The confidence score is computed as the fraction of trees that voted for the winning class.
+ 
+\subsection{Prediction Smoothing}
+ 
+A circular buffer keeps the last \textbf{5 raw prediction}. Each prediction is then weighted by its confidence score (the RF vote fraction). The class with the highest cumulative confidence across the window is selected as the final output. This prevents the LCD from flickering when the classifier oscillates between two acoustically similar classes across consecutive 2-second clips.
+\subsection{LCD Output}
+    The 16$\times$2 LCD is driven via a parallel 4-bit interface using the
+    \texttt{LiquidCrystal} library. The top line shows the predicted class
+    name. The bottom line shows a 10-column confidence bar built from five
+    custom block characters loaded into the LCD's CGRAM, followed by a
+    percentage label. This gives 50 discrete bar levels across the 0--100\%
+    confidence range.
+
+\section{Dataset Description}
+\subsection{ESC-50 Dataset}
+ESC-50 Dataset: \\
+Author: Karol J. Piczak (in 2015) \\
+	The system utilized Environmental Sound Classification (ESC-50) dataset. This dataset was created by Karol J.Piczak in 2015. This dataset consists of 2000 samples of audio recordings. Each recording is 5 seconds long and is sampled in 44.1KHz frequency. There are 50 sound classes each having 40 samples. Each audio sample is a mono channel WAV file. Metadata consists of ‘class label’, ‘fold number’, ‘category name’. Metadata is loaded from a csv file.
+
+\begin{table}[H]
+\centering
+\small
+\caption{ESC-50 Dataset categories and classes}
+\renewcommand{\arraystretch}{1.5} 
+\begin{tabularx}{\textwidth}{|*{5}{>{\centering\arraybackslash}X|}}
+\hline
+\rowcolor{gray!20} 
+\textbf{Animals} & \textbf{Natural soundscapes} & \textbf{Human, non-speech} & \textbf{Domestic} & \textbf{Exterior/urban} \\ \hline
+Dog              & Rain               & Crying baby     & Door knock       & Helicopter   \\ \hline
+Rooster          & Sea waves          & Sneezing        & Mouse click      & Chainsaw     \\ \hline
+Pig              & Crackling fire     & Clapping        & Keyboard typing  & Siren        \\ \hline
+Cow              & Crickets           & Breathing       & Door, wood creaks & Car horn     \\ \hline
+Frog             & Chirping birds     & Coughing        & Can opening      & Engine       \\ \hline
+Cat              & Water drops        & Footsteps       & Washing machine  & Train        \\ \hline
+Hen              & Wind               & Laughing        & Vacuum cleaner   & Church bells \\ \hline
+Insects (flying) & Pouring water      & Brushing teeth  & Clock alarm      & Airplane     \\ \hline
+Sheep            & Toilet flush       & Snoring         & Clock tick       & Fireworks    \\ \hline
+Crow             & Thunderstorm       & Drinking, sipping & Glass breaking   & Hand saw     \\ \hline
+\end{tabularx}
+\end{table}
+\subsection{Selection of Target Classes}
+For the specific purpose of the home environmental sound recognition system we selected 10 distinct classes. We selected those classes based on their relevance with home security and common household pets. 
+We intended to reduce the model’s complexity, improve learning efficiency and lower memory and computational requirements by restricting the system to a focused subset of classes. The selected subset of the ESC-50 dataset is balanced as it contains an equal number of samples, sampled on the same frequency and has equal length. This reduces biasing of the model toward any sound and also eliminates class weighting.
+\begin{table}[H]
+\centering
+\caption{Selected ESC-50 Classes for Home Environmental Sound Recognition}
+\renewcommand{\arraystretch}{1.5} % Provides comfortable vertical padding
+\begin{tabularx}{0.85\textwidth}{|c|l |X|}
+\hline
+\textbf{ID} & \textbf{Class Name} & \textbf{Relevance} \\ \hline
+0           & Crackling Fire      & Fire safety alert \\
+1           & Rain                & Weather monitoring \\
+2           & Crying Baby         & Infant monitoring/safety \\
+3           & Chainsaw            & Outdoor safety / intruder alert \\
+4           & Helicopter          & Outdoor event \\
+5           & Glass Breaking      & Intrusion detection \\
+6           & Siren               & Emergency alert \\
+7           & Clock Ticking       & Household appliance monitoring \\
+8           & Dog                 & Pet monitoring \\
+9           & Rooster             & Pet monitoring \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsection{Distribution of classes in dataset}
+\begin{figure}[H]
+    \centering
+    % ── Copy fold1_conf.png to src/images/figures/ ──
+    \includegraphics[width=0.85\textwidth]{src/images/figures/bargraph.png}
+    \caption{Distribution of classesㅤ}
+    \label{fig:bargraph}
+\end{figure}
+
+
+
+

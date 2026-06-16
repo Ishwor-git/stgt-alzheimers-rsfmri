@@ -1,0 +1,673 @@
+\chapter{IMPLEMENTATION DETAILS}
+\section{Hardware and Firmware Implementation}
+\label{chap:hardware_impl}
+
+This chapter details the hardware integration, communication protocols, and the specific signal processing algorithms implemented in the firmware. The system is built around the ESP32-S3 microcontroller, utilizing the INMP441 MEMS microphone for high fidelity audio acquisition.
+
+\section{Hardware Components and Interconnection}
+The hardware architecture consist of two primary modules: the processing unit (ESP32-S3) and the acquisition unit (INMP441).ㅤ
+
+\subsection{Component Descriptions}
+\begin{itemize}
+    \item \textbf{ESP32-S3:} A dual-core Xtensa LX7 microcontroller running
+    at 240~MHz with 512~KB SRAM. It has a native I2S peripheral with DMA support which allows audio data to be transferred directly to RAM without blocking the CPU.
+    \item \textbf{INMP441 MEMS Microphone:} An omnidirectional I2S digital
+    microphone with a 24-bit ADC built in. It outputs audio directly over
+    I2S so no external ADC or analogue filtering is needed.
+    \item \textbf{16$\times$2 LCD (HD44780):} A standard parallel character
+    display driven in 4-bit mode. It is used to show the predicted class name
+    on the top line and a confidence bar with percentage on the bottom line.
+    Five custom block characters are loaded into the LCD's CGRAM to give the
+    bar 50 discrete fill levels.
+\end{itemize}
+
+\subsection{Pin Connections}
+ 
+Table~\ref{tab:i2s_pins} shows the wiring between the ESP32-S3 and the
+INMP441. Table~\ref{tab:lcd_pins} shows the LCD wiring.
+ 
+\begin{table}[H]
+    \centering
+    \caption{ESP32-S3 to INMP441 pin connections}
+    \label{tab:i2s_pins}
+    \renewcommand{\arraystretch}{1.4}
+    \begin{tabular}{|l|l|l|}
+    \hline
+    \rowcolor{gray!20}
+    \textbf{ESP32-S3 Pin} & \textbf{INMP441 Pin} & \textbf{Function} \\ \hline
+    GPIO 10 & WS  & Word Select (Left/Right clock) \\ \hline
+    GPIO 11 & SCK & Bit Clock                      \\ \hline
+    GPIO 12 & SD  & Serial Data (audio input)      \\ \hline
+    3.3V    & VDD & Power supply                   \\ \hline
+    GND     & GND & Ground                         \\ \hline
+    GND     & L/R & Channel select (Left)          \\ \hline
+    \end{tabular}
+\end{table}
+
+ 
+\begin{table}[H]
+    \centering
+    \caption{ESP32-S3 to 16$\times$2 LCD pin connections}
+    \label{tab:lcd_pins}
+    \renewcommand{\arraystretch}{1.4}
+    \begin{tabular}{|l|l|l|}
+    \hline
+    \rowcolor{gray!20}
+    \textbf{ESP32-S3 Pin} & \textbf{LCD Pin} & \textbf{Function} \\ \hline
+    GPIO 4  & RS (Pin 4)  & Register Select     \\ \hline
+    GND     & RW (Pin 5)  & Read/Write (Write)  \\ \hline
+    GPIO 5  & EN (Pin 6)  & Enable              \\ \hline
+    GPIO 6  & D4 (Pin 11) & Data bit 4          \\ \hline
+    GPIO 7  & D5 (Pin 12) & Data bit 5          \\ \hline
+    GPIO 15 & D6 (Pin 13) & Data bit 6          \\ \hline
+    GPIO 16 & D7 (Pin 14) & Data bit 7          \\ \hline
+    5V      & VDD (Pin 2) & Power supply        \\ \hline
+    5V      & A (Pin 15)  & Backlight anode     \\ \hline
+    GND     & VSS, K      & Ground              \\ \hline
+    \end{tabular}
+\end{table}
+
+
+\section{System Parameters and Calculations}
+\begin{table}[H]
+\centering
+\caption{System Parameters : ESP32-S3 Firmware and Python Training Script}
+\label{tab:system_params}
+\renewcommand{\arraystretch}{1.5} % Provides comfortable vertical padding
+\begin{tabular}{|l|l|l|l|}
+\hline
+\textbf{Value} & \textbf{Description} & \textbf{Value} & \textbf{Description} \\ \hline
+16,000 Hz & Sample rate ($f_s$) & 512 & Frame length $N = 32$ ms\\
+256 & Hop length $H = 16$ ms & 257 & FFT bins $= N/2 + 1$\\
+31.25 Hz & Freq resolution $= f_s/N$ & 26 & Mel filters (on-device)\\
+13 & MFCC coefficients & 124 & Frames per 2s clip \\
+64 & Feature vector size & 25 & Random Forest trees\\
+312.5 Hz & Dog bark $f_0$ (bin 10) & 0.97 & Standard $\alpha$\\
+\hline
+\end{tabular}
+\end{table}
+
+\vspace{1em}
+
+\noindent\textbf{Derived Calculations:}
+
+\vspace{0.5em}
+
+\noindent
+        Frame count: $T = 1 + \lfloor(32000 - 512) / 256\rfloor = 1 + \lfloor 122.609 \rfloor = \textbf{124 frames}$\\[4pt]
+        Freq of bin $k$: $f_k = k \times (16000/512) = k \times 31.25$ Hz\\[4pt]
+        Bin of freq $f$: $k = \lfloor f \times 512 / 16000 \rfloor = \lfloor f / 31.25 \rfloor$\\[4pt]
+        Bin $10 \rightarrow 10 \times 31.25 = \textbf{312.5 Hz} \approx \textbf{dog bark fundamental}$
+
+\clearpage
+
+\subsection*{Raw Audio Samples}
+\noindent Audio captured via INMP441 at 16 kHz, converted to float32 by:
+$s[n] = (d[n] \gg 8) \ / \ 2^{23}$
+
+\vspace{0.5em}
+
+\begin{table}[H]
+\centering
+\caption{Raw Audio Samples : First 10 of 512}
+\label{tab:raw_audio}
+\renewcommand{\arraystretch}{1.5} % Provides comfortable vertical padding
+\begin{tabular}{|c|c|c|c|}
+\hline
+\textbf{n} & \textbf{Time (ms)} & \textbf{x[n] raw} & \textbf{After peak norm $\hat{x}[n]$} \\
+\hline
+0 & 0.0000 & 0.022915 & 0.022915 \\
+1 & 0.0625 & 0.245903 & 0.245903 \\
+2 & 0.1250 & 0.511797 & 0.511797 \\
+3 & 0.1875 & 0.739989 & 0.739989 \\
+4 & 0.2500 & 0.792000 & 0.792000 \\
+5 & 0.3125 & 0.865336 & 0.865336 \\
+6 & 0.3750 & 0.965658 & 0.965658 \\
+7 & 0.4375 & 0.898106 & 0.898106 \\
+8 & 0.5000 & 0.778529 & 0.778529 \\
+9 & 0.5625 & 0.746146 & 0.746146 \\
+\hline
+\end{tabular}
+\end{table}
+
+\vspace{0.5em}
+
+\noindent
+        Peak norm: $\max|x[n]| = 1.000000 \rightarrow \hat{x}[n] = x[n]/1.0$ 
+        (already normalised). RMS $= 0.526766 > 0.008 \rightarrow$ 
+        \textbf{NOT silence} $\rightarrow$ proceed to feature extraction.
+
+
+
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section{I2S Audio Capture}
+% ─────────────────────────────────────────────────────────────────────────────
+ 
+The I2S peripheral is initialized in master RX mode at 16~kHz with 32-bit
+slots and 8 DMA buffers of 512 samples each. Audio is read in chunks of
+512 samples per \texttt{i2s\_read()} call rather than one sample at a time.
+This reduces the number of kernel calls from 32,000 down to about 63 per
+2-second clip, keeping the RTOS scheduler responsive between chunks.
+ 
+Each 32-bit word from the INMP441 contains a 24-bit sample left-justified
+in bits 31--8. The firmware extracts the sample by right-shifting 8 bits
+and normalizing to $[-1.0, +1.0]$ by dividing by $2^{23}$:
+ 
+\begin{equation}
+    s[i] = \frac{\text{dma\_buf}[i] \gg 8}{2^{23}}
+\end{equation}
+ 
+After the full 2-second buffer is filled, peak normalization is applied so
+the loudest sample has an absolute value of 1.0. The function also returns
+the RMS of the clip for silence detection.
+ 
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Feature Extraction}
+% ─────────────────────────────────────────────────────────────────────────────
+ 
+\subsection{Initialization}
+ 
+\texttt{features\_init()} is called once in \texttt{setup()}. It precomputes
+the Hann window coefficients and the Slaney-scale mel filterbank center
+frequencies and stores them in static buffers. This is a required step
+before any inference, without it the window array is all zeros and every
+MFCC frame would be garbage.
+ 
+\subsection{Self-Contained FFT}
+ 
+Rather than using an external DSP library, the firmware includes a
+self-contained Cooley-Tukey radix-2 FFT. The 512-point FFT takes about
+4500 multiplications on the LX7 core, which is fast enough for real-time
+use. This keeps the firmware free of any extra build dependencies.
+ 
+\subsection{Per-Frame Processing}
+ 
+For each of the approximately 125 frames the following steps are performed:
+ 
+\begin{enumerate}
+    \item The frame is multiplied sample-by-sample with the Hann window.
+    \item The 512-point FFT is computed and the 257-bin power spectrum is
+    stored in a cache array \texttt{\_pwr\_cache[t][k]}.
+    \item The power spectrum is passed through 128 Slaney-scale mel filters to
+    give log-mel energies.
+    \item A DCT-II is applied to the 128 log-mel energies and the first
+    13 coefficients are kept as the MFCCs for that frame.
+\end{enumerate}
+ 
+The power spectrum is cached and reused for all spectral features later,
+so no redundant FFTs are performed.
+ 
+\subsection{Delta MFCCs}
+ 
+First-order delta MFCCs are computed using a width-3 central difference:
+ 
+\begin{equation}
+    \Delta_t = \frac{c_{t+1} - c_{t-1}}{2}
+\end{equation}
+ 
+where $c_t$ is the MFCC value at frame $t$. Edge frames use the nearest
+available neighbor.
+ 
+\subsection{Feature Aggregation}
+ 
+All per-frame values are summarized as mean and standard deviation.
+The 64-dimensional output vector is assembled in the order shown in
+Table~\ref{tab:feature_extraction_params}.
+ 
+
+\begin{table}[H]
+    \centering
+    \caption{Feature Extraction System Parameters}
+    \label{tab:feature_extraction_params}
+    \renewcommand{\arraystretch}{1.3} % Adds a bit of vertical padding for readability
+    \begin{tabular}{|l|l|p{5cm}|}
+        \hline
+        \textbf{Parameter} & \textbf{Value} & \textbf{Purpose} \\
+        \hline
+        Sample rate       & 16,000 Hz                          & Uniform resampling \\
+        FFT window size   & 512 samples (32 ms)& Time-frequency resolution trade-off \\
+        Hop length        & 256 samples (16 ms)                & 50\% frame overlap \\
+        Mel filterbank    & 128 bands, Slaney scale            & To align with human hearing \\
+        MFCC coefficients & 13 (C0 to C12) & Spectral envelope representation \\
+        Delta MFCCs       & 1st-order, width=3 & Temporal dynamics of spectral shape \\
+        Spectral features & Centroid, Rolloff (85\%), Flatness & Brightness, spectral extent \\
+        Energy features   & ZCR, RMS                           & Noisiness proxy and loudness \\
+        Rhythm features   & Tempo (BPM), Onset std & Periodicity and transient structure \\
+        Output size       & 64 float32 values                  & Fixed-length summary vector per clip \\
+        \hline
+    \end{tabular}
+\end{table}
+
+
+
+% \begin{table}[H]
+% \centering
+% \caption{64-dimensional feature vector layout}
+% \label{tab:feature_vector_impl}
+% \renewcommand{\arraystretch}{1.4}
+% \begin{tabular}{|l|c|c|}
+% \hline
+% \rowcolor{gray!20}
+% \textbf{Feature Group} & \textbf{Indices} & \textbf{Dimensions} \\ \hline
+% MFCC mean (13 coefficients)          & 0--12  & 13 \\ \hline
+% MFCC std  (13 coefficients)          & 13--25 & 13 \\ \hline
+% Delta MFCC mean \& std (interleaved) & 26--51 & 26 \\ \hline
+% Zero-Crossing Rate mean \& std       & 52--53 &  2 \\ \hline
+% RMS energy mean \& std               & 54--55 &  2 \\ \hline
+% Spectral centroid mean \& std        & 56--57 &  2 \\ \hline
+% Spectral rolloff mean \& std         & 58--59 &  2 \\ \hline
+% Spectral flatness mean \& std        & 60--61 &  2 \\ \hline
+% Estimated tempo (BPM) \& onset std   & 62--63 &  2 \\ \hline
+% \multicolumn{2}{|r|}{\textbf{Total}} & \textbf{64} \\ \hline
+% \end{tabular}
+% \end{table}
+ 
+% ─────────────────────────────────────────────────────────────────────────────
+\section{StandardScaler Normalization}
+% ─────────────────────────────────────────────────────────────────────────────
+ 
+Before inference the 64-dimensional vector is normalized using the
+StandardScaler parameters fitted on the full augmented training set.
+The mean and standard deviation for each feature are stored as
+\texttt{PROGMEM} arrays in flash so they don't use up any SRAM.
+The \texttt{normalize\_features()} inline function reads each value using
+\texttt{pgm\_read\_float()} and applies the transformation in-place:
+ 
+\begin{equation}
+    x'[i] = \frac{x[i] - \mu[i]}{\sigma[i]}
+\end{equation}
+ 
+where $\mu[i]$ and $\sigma[i]$ are the per-feature mean and standard
+deviation from the training set.
+ 
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Random Forest Inference}
+% ─────────────────────────────────────────────────────────────────────────────
+ 
+The trained Random Forest is stored entirely as a C++ header file generated
+by the Eloquent ML library. All 25 decision trees are encoded as nested
+\texttt{if/else} comparisons. There is no matrix multiplication, no memory
+allocation, and no external library needed. Each tree casts one vote for a
+class index. After all 25 trees have run, the winning class is the one with
+the most votes. The \texttt{lastVotes[10]} array is exposed so the caller
+can compute the confidence score:
+ 
+\begin{equation}
+    \text{confidence} =
+    \frac{\texttt{lastVotes[predicted]}}{\sum_{i=0}^{9} \texttt{lastVotes[i]}}
+\end{equation}
+ 
+\section{Feature Extraction Calculations}
+\subsection*{Hann Window}
+\noindent $w[n] = 0.5\bigl(1 - \cos(2\pi n/(N-1))\bigr)$, $N = 512$
+\vspace{0.5em}
+\begin{table}[H]
+\centering
+\caption{Hann Window}
+\label{tab:hann_window}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|c|c|c|c|l|}
+\hline
+\textbf{n} & \textbf{w[n]} & \textbf{x[n]} & \textbf{$x_w[n] = x[n] \times w[n]$} & \textbf{Remarks} \\
+\hline
+0   & 0.000000 & 0.022915  & 0.000000   & edge $\rightarrow$ zeroed \\
+1   & 0.000038 & 0.245903  & 0.000009   & near-zero \\
+10  & 0.003775 & 0.618543  & 0.002335   & \\
+50  & 0.091554 & $-0.285754$ & $-0.026162$ & \\
+100 & 0.332686 & $-0.628243$ & $-0.209008$ & \\
+255 & 0.999991 & $-0.274621$ & $-0.274618$ & centre $\approx 1.0$ \\
+256 & 0.999991 & 0.058446  & 0.058446   & centre $\approx 1.0$ \\
+400 & 0.397749 & $-0.745422$ & $-0.296490$ & \\
+510 & 0.000038 & $-0.469441$ & $-0.000018$ & near-zero \\
+511 & 0.000000 & $-0.254599$ & 0.000000   & edge $\rightarrow$ zeroed \\
+\hline
+\end{tabular}
+\end{table}
+\vspace{0.5em}
+\noindent
+$w[0] = w[511] = 0$ exactly : edges completely zeroed.
+$w[255] = w[256] = 0.999991 \approx 1$ : centre fully preserved.
+This eliminates spectral leakage.
+
+
+\subsection*{FFT}
+\noindent $X(k) = \sum x_w[n] \cdot e^{(-j2\pi kn/512)}$
+\vspace{0.5em}
+\begin{table}[H]
+\centering
+\caption{512-point FFT}
+\label{tab:fft}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|c|c|c|c|c|l|}
+\hline
+\textbf{Bin k} & \textbf{Freq (Hz)} & \textbf{Re\{X(k)\}} & \textbf{Im\{X(k)\}} & \textbf{$|X(k)|^2$ (power)} & \textbf{Note} \\
+\hline
+0   & 0.00    & 0.6221    & 0.0000     & 0.3870    & DC component \\
+1   & 31.25   & $-0.4134$ & 0.0223     & 0.1714    & \\
+2   & 62.50   & $-0.1601$ & 0.1056     & 0.0368    & \\
+5   & 156.25  & 0.6645    & 0.1568     & 0.4662    & \\
+10  & 312.50  & 0.4916    & $-81.8384$ & 6697.7700 & $\leftarrow f_0$ dog bark \\
+11  & 343.75  & --        & --         & 1663.2959 & $\leftarrow$ near $f_0$ \\
+9   & 281.25  & --        & --         & 1653.2370 & $\leftarrow$ near $f_0$ \\
+20  & 625.00  & 0.2278    & $-41.2755$ & 1703.7161 & $\leftarrow 2f_0$ harmonic \\
+30  & 937.50  & $-0.0827$ & $-20.5292$ & 421.4533  & $\leftarrow 3f_0$ harmonic \\
+128 & 4000.00 & $-0.0304$ & $-0.1455$  & 0.0221    & high freq noise \\
+256 & 8000.00 & 0.0533    & 0.0000     & 0.0028    & Nyquist \\
+\hline
+\end{tabular}
+\end{table}
+\vspace{0.5em}
+\noindent
+Power clearly peaks at bin 10 ($312.5\ \text{Hz} = f_0$), then bin 20
+($625\ \text{Hz} = 2f_0$), then bin 30 ($937.5\ \text{Hz} = 3f_0$).
+This confirms the dog bark harmonic structure. High-frequency bins (128, 256)
+have negligible power which is less than $0.03$ compared to $6697$ at $f_0$.
+Freq resolution $= 16000/512 = 31.25\ \text{Hz}$ per bin.
+
+
+% ─────────────────────────────────────────────
+% Step 4 — Mel Filterbank
+% ─────────────────────────────────────────────
+\subsection*{Mel Filterbank}
+\noindent 26 triangular filters, Slaney scale.
+$\text{mel}(0\ \text{Hz}) = 0.0000$,\quad
+$\text{mel}(8000\ \text{Hz}) = 45.2456$
+\vspace{0.5em}
+\begin{table}[H]
+\centering
+\caption{Mel Filterbank: 26 Triangular Filters, Slaney Scale}
+\label{tab:mel_filterbank}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{|>{\centering\arraybackslash}p{0.85cm}|>{\raggedright\arraybackslash}p{1.3cm}|*{3}{>{\centering\arraybackslash}X|}>{\centering\arraybackslash}p{1cm}|>{\centering\arraybackslash}X|>{\raggedright\arraybackslash}p{1.8cm}|}
+\hline
+\textbf{Filter m} & \textbf{f(m$-$1) Hz} & \textbf{Center $f_m$ Hz} & \textbf{f(m$+$1) Hz} &
+\textbf{bin(m$-$1)} & \textbf{bin\_m} & \textbf{bin(m$+$1)} & \textbf{$S_m$ energy} \\
+\hline
+1  & 0.00    & 111.72  & 223.44  & 0   & 3   & 7   & 0.007463  \\
+2  & 111.72  & 223.44  & 335.15  & 3   & 7   & 10  & 4.941629  \\
+3  & 223.44  & 335.15  & 446.87  & 7   & 10  & 14  & 80.988583 \\
+4  & 335.15  & 446.87  & 558.59  & 10  & 14  & 17  & 3.738954  \\
+5  & 446.87  & 558.59  & 670.31  & 14  & 17  & 21  & 5.751019  \\
+6  & 558.59  & 670.31  & 782.02  & 17  & 21  & 25  & 17.081701 \\
+7  & 670.31  & 782.02  & 893.74  & 21  & 25  & 28  & 0.011855  \\
+8  & 782.02  & 893.74  & 1005.65 & 25  & 28  & 32  & 2.817889  \\
+9  & 893.74  & 1005.65 & 1128.45 & 28  & 32  & 36  & 2.711947  \\
+10 & 1005.65 & 1128.45 & 1266.24 & 32  & 36  & 40  & 0.068496  \\
+11 & 1128.45 & 1266.24 & 1420.86 & 36  & 40  & 45  & 1.071521  \\
+12 & 1266.24 & 1420.86 & 1594.37 & 40  & 45  & 51  & 0.046563  \\
+13 & 1420.86 & 1594.37 & 1789.06 & 45  & 51  & 57  & 0.006901  \\
+14 & 1594.37 & 1789.06 & 2007.52 & 51  & 57  & 64  & 0.008561  \\
+15 & 1789.06 & 2007.52 & 2252.66 & 57  & 64  & 72  & 0.019848  \\
+16 & 2007.52 & 2252.66 & 2527.74 & 64  & 72  & 80  & 0.007169  \\
+17 & 2252.66 & 2527.74 & 2836.40 & 72  & 80  & 90  & 0.008210  \\
+18 & 2527.74 & 2836.40 & 3182.76 & 80  & 90  & 101 & 0.019272  \\
+19 & 2836.40 & 3182.76 & 3571.40 & 90  & 101 & 114 & 0.007819  \\
+20 & 3182.76 & 3571.40 & 4007.51 & 101 & 114 & 128 & 0.013988  \\
+21 & 3571.40 & 4007.51 & 4496.87 & 114 & 128 & 143 & 0.007091  \\
+22 & 4007.51 & 4496.87 & 5045.99 & 128 & 143 & 161 & 0.012160  \\
+23 & 4496.87 & 5045.99 & 5662.16 & 143 & 161 & 181 & 0.014799  \\
+24 & 5045.99 & 5662.16 & 6353.58 & 161 & 181 & 203 & 0.019303  \\
+25 & 5662.16 & 6353.58 & 7129.42 & 181 & 203 & 228 & 0.013741  \\
+26 & 6353.58 & 7129.42 & 8000.00 & 203 & 228 & 255 & 0.012867  \\
+\hline
+\end{tabularx}
+\end{table}
+\vspace{0.5em}
+\noindent
+Filter 3 (centre 335 Hz) has by far the highest energy $S_3 = 80.99$ because it captures FFT
+bin 10 ($312.5\ \text{Hz} = f_0$ dog bark) in its pass-band. Filter 6 (centre 670 Hz) $= 17.08$
+captures the $2f_0$ harmonic partially. Filters 13--26 all have energies $< 0.02$ — the dog bark
+has almost no energy above 1000 Hz. Filters become wider at higher frequencies because the Mel
+scale compresses high frequencies. This is why filters 1--9 each span only 1--4 FFT bins but
+filters 25--26 span 25+ bins.
+
+
+% ─────────────────────────────────────────────
+% Step 5 — Log Scaling
+% ─────────────────────────────────────────────
+\subsection*{Log Scaling}
+\noindent $\hat{S}_m = 10 \cdot \log_{10}(S_m / S_{\text{ref}})$,\quad $S_{\text{ref}} = 80.9886$
+\vspace{0.5em}
+\begin{table}[H]
+\centering
+\caption{Log-Scaled Mel Filterbank Energies}
+\label{tab:log_scaling}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{|c|c|c|c|}
+\hline
+\textbf{Filter m} & \textbf{Center Hz} & \textbf{$S_m$ (linear)} & \textbf{$\hat{S}_m$ (dB)} \\
+\hline
+1      & 111.72  & 0.007463        & $-40.3551$ \\
+2      & 223.44  & 4.941629        & $-12.1455$ \\
+3      & 335.15  & 80.988583       & 0.0000     \\
+4      & 446.87  & 3.738954        & $-13.3567$ \\
+5      & 558.59  & 5.751019        & $-11.4868$ \\
+6      & 670.31  & 17.081701       & $-6.7589$  \\
+7      & 782.02  & 0.011855        & $-38.3454$ \\
+8      & 893.74  & 2.817889        & $-14.5850$ \\
+9      & 1005.65 & 2.711947        & $-14.7514$ \\
+10     & 1128.45 & 0.068496        & $-30.7276$ \\
+11--26 & \ldots  & $0.005 - 1.07$ & $-18.8$ to $-40.7$ \\
+\hline
+\end{tabular}
+\end{table}
+\vspace{0.5em}
+\noindent
+$S_{\text{ref}} = \max(S_m) = 80.9886$ (filter 3). After log scaling, filter 3 becomes 0 dB
+(the reference). All others become negative dB. The huge linear range $0.007$--$80.99$
+(ratio $10{,}861\times$) is compressed to dB range $-40.7$ to $0$ (ratio just $40.7\ \text{dB}$). This is what logarithmic compression achieves.
+
+
+% ─────────────────────────────────────────────
+% Step 7 — MFCC Statistics
+% ─────────────────────────────────────────────
+\subsection*{MFCC Statistics}
+\noindent Mean and std of each coefficient, plus delta MFCC mean and std across $T = 124$ frames. Indices 0--51.
+\vspace{0.5em}
+\begin{table}[H]
+\centering
+\caption{MFCC Statistics: Mean, Std, and Delta MFCC (Indices 0--51)}
+\label{tab:mfcc_stats}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{|*{5}{>{\centering\arraybackslash}X|}}
+\hline
+\textbf{k} &
+\textbf{$\bar{c}_k$ mean (idx 0--12)} &
+\textbf{$\sigma_{ck}$ std (idx 13--25)} &
+\textbf{$\Delta\bar{c}_k$ delta mean (idx 26,28\ldots)} &
+\textbf{$\sigma_{\Delta ck}$ delta std (idx 27,29\ldots)} \\
+\hline
+0  & $-927.1927$ & 32.2471 & $-0.005259$ & 8.782693 \\
+1  & $+83.2459$  & 8.6068  & $+0.068654$ & 5.060291 \\
+2  & $+75.8763$  & 8.1947  & $+0.127067$ & 4.911285 \\
+3  & $+55.8009$  & 8.5735  & $+0.037606$ & 6.057017 \\
+4  & $+30.7047$  & 7.4118  & $+0.016712$ & 5.089563 \\
+5  & $+4.3654$   & 7.4734  & $+0.009205$ & 5.055581 \\
+6  & $-20.0537$  & 8.4382  & $+0.138540$ & 5.547272 \\
+7  & $-39.4486$  & 7.8332  & $+0.008369$ & 5.073383 \\
+8  & $-51.2951$  & 6.9779  & $+0.091624$ & 4.844377 \\
+9  & $-57.5189$  & 7.5688  & $+0.105641$ & 4.999887 \\
+10 & $-58.8430$  & 6.5192  & $+0.025989$ & 4.488744 \\
+11 & $-51.8811$  & 7.0582  & $+0.008106$ & 4.956988 \\
+12 & $-41.6321$  & 6.6485  & $+0.028091$ & 4.599294 \\
+\hline
+\end{tabularx}
+\end{table}
+\vspace{0.5em}
+\noindent
+Delta MFCC stored interleaved at indices 26--51:\\
+index 26 $= \Delta\bar{c}_0 = -0.005259$ \quad|\quad index 27 $= \sigma_{\Delta c_0} = 8.782693$\\
+index 28 $= \Delta\bar{c}_1 = +0.068654$ \quad|\quad index 29 $= \sigma_{\Delta c_1} = 5.060291$\\
+index 30 $= \Delta\bar{c}_2 = +0.127067$ \quad|\quad index 31 $= \sigma_{\Delta c_2} = 4.911285$\\
+\ldots and so on up to index 51.
+
+
+% ─────────────────────────────────────────────
+% Step 8 — Spectral Features
+% ─────────────────────────────────────────────
+\subsection*{Spectral Features}
+\noindent Manual calculations shown for frame 0 (samples 0--255), indices 52--63.
+\vspace{0.5em}
+\begin{table}[H]
+\centering
+\caption{Spectral Features: Manual Calculations for Frame 0}
+\label{tab:spectral_features}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{|*{4}{>{\centering\arraybackslash}X|}}
+\hline
+\textbf{Feature} & \textbf{Formula result} & \textbf{Mean (idx)} & \textbf{Std (idx)} \\
+\hline
+ZCR
+  & $20 / (2 \times 256) = 0.039062$
+  & 0.040563\,(52) & 0.005247\,(53) \\
+RMS energy
+  & $\sqrt{36.988/256} = 0.380111$
+  & 0.428160\,(54) & 0.085840\,(55) \\
+Spectral centroid
+  & $1252466.9/3569.9 = 350.84\ \text{Hz}$
+  & 344.9308 Hz\,(56) & 10.5027 Hz\,(57) \\
+Spectral rolloff
+  & $85\%$ energy below bin $11 \rightarrow 343.75\ \text{Hz}$
+  & 343.7500 Hz\,(58) & 0.0000\,(59) \\
+Spectral flatness
+  & geom\_mean / arith\_mean
+  & 0.006328\,(60) & 0.001903\,(61) \\
+Tempo
+  & $60/(59 \times 256/16000) = 63.56\ \text{BPM}$
+  & 63.56 BPM\,(62) & -- \\
+Onset std
+  & $\sigma$ of onset strength envelope
+  & -- & 0.004808\,(63) \\
+\hline
+\end{tabularx}
+\end{table}
+\vspace{0.5em}
+\noindent
+\textbf{ZCR manual (frame 0, $N = 256$ samples):}\\
+Sign changes counted $= \mathbf{20}$\\
+$\text{ZCR} = 20\,/\,(2 \times 256) = \mathbf{0.039062}$
+
+\vspace{0.5em}
+\noindent
+\textbf{RMS manual (frame 0):}\\
+$\sum x[n]^2 = \mathbf{36.988051}$\\
+$(1/256) \times 36.988051 = \mathbf{0.144485}$\\
+$\text{RMS} = \sqrt{0.144485} = \mathbf{0.380111}$
+
+\vspace{0.5em}
+\noindent
+\textbf{Spectral centroid manual (frame 0):}\\
+$\sum f_k \cdot P(k) = \mathbf{1{,}252{,}466.8971}$\\
+$\sum P(k) = \mathbf{3{,}569.9195}$\\
+Centroid $= 1{,}252{,}466.90\,/\,3{,}569.92 = \mathbf{350.84\ \text{Hz}}$
+
+\vspace{0.5em}
+\noindent
+ZCR$= 0.040$ which means dog bark is mostly tonal. Spectral flatness$= 0.006\approx0$ which confirms highly tonal character. Centroid$\approx345$ Hz which means energy is concentrated around $f_0=312$ Hz. Rolloff std$=0$ which means rolloff is constant across frames because the harmonic structure is very stable.ㅤ
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Main Inference Loop}
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{enumerate}
+    \item Capture 2 seconds of audio through I2S.ㅤ
+    \item Check RMS against silence threshold (0.008). If it is below the silent threshold, show
+    listening state and restart.
+    \item Call \texttt{extract\_features()} to fill \texttt{features[]}.ㅤ
+    \item Call\texttt{normalize\_features()} to standardize in-place.ㅤ
+    \item Call \texttt{clf.predict()} to get raw class and fill \texttt{lastVotes[]}.
+    \item Compute confidence from vote counts.ㅤ
+    \item Add raw prediction to smoothing buffer and take majority vote over last 5 predictions.
+    \item Call \texttt{display\_result()} with smoothed class and confidence.
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\caption{ESP32-S3 Dual-Core Task Distribution}
+\label{tab:dualcore_simple}
+\renewcommand{\arraystretch}{1.4}
+\begin{tabular}{|c|l|p{7cm}|}
+\hline
+\textbf{Core} & \textbf{Task} & \textbf{Function} \\
+\hline
+\multirow{4}{*}{\textbf{Core 0}}
+  & Audio Task      & Captures 2\,s audio via I2S DMA; applies silence gate (RMS $<$ 0.008) \\
+\cline{2-3}
+  & Feature Task    & Extracts 64-dimensional feature vector (MFCC, delta, spectral, tempo) \\
+\cline{2-3}
+  & Inference Task  & Normalizes features and runs 25-tree Random Forest; computes confidence \\
+\cline{2-3}
+  & Enqueue Result  & Posts \texttt{\{class\_index, confidence\}} struct to FreeRTOS inter-core queue \\
+\hline
+\multicolumn{2}{|c|}{\textbf{FreeRTOS Queue (IPC)}} 
+  & Transfers prediction result from Core\,0 (producer) to Core\,1 (consumer) \\
+\hline
+\multirow{2}{*}{\textbf{Core 1}}
+  & Display Task    & Blocks on queue; maps class index to label string via \texttt{CLASS\_LABELS[]} \\
+\cline{2-3}
+  & LCD/UI Output   & Updates 16$\times$2 LCD: class name on line\,1; confidence bar on line\,2 \\
+\hline
+\end{tabular}
+\end{table}
+
+\subsection{Prediction Smoothing}
+ 
+A circular buffer \texttt{pred\_history[5]} store the last five predictions. A majority vote is taken before updating the display to prevent flickering when the classifier gives different answers for consecutive clips of the same sound.
+ 
+% ─────────────────────────────────────────────────────────────────────────────
+\section{LCD Display Implementation}
+% ─────────────────────────────────────────────────────────────────────────────
+Firstly, the LCD is initialized using the \texttt{LiquidCrystal} library in 4-bit parallel mode. Five custom 5$\times$8 pixel characters are loaded into CGRAM where each represents a different fill level from empty to full block. With 10 bar columns this gives 50 discrete confidence levels.
+
+The \texttt{display\_result()} function converts the confidence percentage
+to fill steps out of 50 and then it calculates full columns and the partial
+column fill level:
+ 
+\begin{itemize}
+    \item \texttt{total5 = (int)(pct * 0.5)} $\rightarrow$ total filled steps
+    \item \texttt{full\_cols = total5 / 5}$\rightarrow$ number of completely filled columns
+    \item \texttt{remainder = total5 \% 5}$\rightarrow$ partial fill level of next column
+\end{itemize}
+ 
+% ─────────────────────────────────────────────────────────────────────────────
+\section{Training Side Implementation}
+% ─────────────────────────────────────────────────────────────────────────────
+ 
+\subsection{Dataset Preparation}
+ 
+The ten target classes are filtered from the ESC-50 CSV metadata file.
+Audio is loaded at 16~kHz using librosa, with each clip padded or truncated
+to exactly 5 seconds (80,000 samples). The script look for
+pre-resampled 16~kHz files and falls back to the original 44.1~kHz files
+if they are not found.
+ 
+\subsection{Data Augmentation}
+ 
+Three augmented variants are generated per original training clip, giving
+4$\times$ the training data per fold. Augmentation is applied only to the
+training split of each fold; the validation split always uses original
+unmodified clips.
+ 
+\begin{enumerate}
+    \item \textbf{Time stretching:} The sample is either sped up or slowed down by a random factor between 0.85 and 1.15. 
+    \item \textbf{Pitch shifting:} The pitch of sound is shifted by a random number between $-2$ and $+2$. The duration of sound is not changed.
+    \item \textbf{Gaussian noise:} Random gaussian noise having standard deviation uniformly sampled between 0.002 and 0.008 is added.
+\end{enumerate}
+ 
+\subsection{5-Fold Cross-Validation}
+ 
+The ESC-50 predefined folds are used directly. For each fold, one fold is the validation set and the other four are training. A fresh \texttt{StandardScaler} is fit on the training data of each fold and applied to that fold's validation data. Three classifiers are evaluated:
+ 
+\begin{itemize}
+    \item \textbf{Linear SVM:} \texttt{LinearSVC(C=1.0, max\_iter=5000)}
+    \item \textbf{KNN:} \texttt{KNeighborsClassifier(n\_neighbors=5)}
+    \item \textbf{Random Forest:} \texttt{RandomForestClassifier(n\_estimators=25, max\_features=`sqrt')}
+\end{itemize}
+ 
+For all of these models, per-fold  accuracy and confusion matrices are recorded. The mean and standard deviation across five fold is reported for comparison.
+ 
+\subsection{Final Model Training}
+ 
+After cross-validation, the final model is trained on all 400 original clips including all their augmented variants (1,600 clips total). A \texttt{StandardScaler} is fit on this full augmented set.
+ 
+\subsection{Model Export}
+The trained \texttt{RandomForestClassifier} is sanctioned to the Eloquent ML code generator which produces \texttt{model.h}. The scaler mean and standard deviation arrays are written into \texttt{scaler\_params.h}. Both files are placed in the firmware source directory and compiled with no further changes.

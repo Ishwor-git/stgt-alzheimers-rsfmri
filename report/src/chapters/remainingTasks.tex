@@ -1,0 +1,35 @@
+\chapter{REMAINING TASKS}
+
+% \noindent\textbf{CHAPTER GUIDE:} Purpose: describe unfinished work, risks, and a realistic plan. Must include: What is completed vs pending, Remaining milestones, Risks/blockers + mitigation. LaTeX: Use itemize for checklists; enumerate for ordered milestones.
+
+The following tasks are scheduled to be completed to finalize the "Home Environmental Sound Recognition System":
+
+\section{Raspberry Pi Implementation}
+While the ESP32-S3 implementation is largely complete, the Raspberry Pi module requires full setup and integration.
+\begin{itemize}
+    \item \textbf{Hardware Setup:} Interface the I2S MEMS Microphone (INMP441) with the Raspberry Pi using the appropriate GPIO pins.
+    \item \textbf{Audio Acquisition Script:} Develop Python scripts to capture real-time audio from the microphone at a 16 kHz sample rate.
+    \item \textbf{Preprocessing Pipeline:} Implement the software-based preprocessing steps (Butterworth filtering and MFCC extraction) on the Raspberry Pi to match the logic used in the ESP32-S3.
+    \item \textbf{Model Deployment:} Convert the trained CNN model to the TensorFlow Lite format and deploy it on the Raspberry Pi for inference.
+\end{itemize}
+
+\section{System Integration and Testing}
+Once both independent modules are functioning, the focus will shift to rigorous testing and refinement.
+\begin{itemize}
+    \item \textbf{Real-Time Inference Testing:} Conduct live tests to verify that the system correctly identifies target sounds (e.g., alarms, glass breaking) in real-time environments.
+    \item \textbf{OLED Display Integration:} Finalize the code to display the recognized sound class and confidence score on the OLED screen for both platforms.
+    \item \textbf{Performance Optimization:} Fine-tune the model quantization (e.g., INT8) to balance accuracy and latency, ensuring smooth operation on the limited hardware.
+\end{itemize}
+
+\section{Comparative Analysis}
+A key objective of this project is to compare the two hardware platforms.
+\begin{itemize}
+    \item \textbf{Metric Evaluation:} Measure and record key performance metrics for both the ESP32-S3 and Raspberry Pi, including:
+    \begin{itemize}
+        \item Inference time (latency).
+        \item Classification accuracy.
+        \item Power consumption (estimated or measured).
+        \item CPU/Memory usage.
+    \end{itemize}
+    \item \textbf{Data Comparison:} Create comparative charts and tables to analyze the trade-offs between the low-power ESP32-S3 and the more powerful Raspberry Pi.
+\end{itemize}

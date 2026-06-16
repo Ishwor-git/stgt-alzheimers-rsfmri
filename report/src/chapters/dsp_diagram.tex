@@ -1,0 +1,69 @@
+\begin{tikzpicture}[
+    node distance=1.6cm,
+    auto,
+    % --- STYLES ---
+    block/.style={
+        rectangle, 
+        draw=black, 
+        fill=white, 
+        text width=2.2cm, 
+        text centered, 
+        rounded corners, 
+        minimum height=1.0cm,
+        font=\small,
+        thick
+    },
+    io/.style={
+        rectangle, 
+        draw=black, 
+        fill=gray!10, 
+        text width=2.2cm, 
+        text centered, 
+        rounded corners, 
+        minimum height=1.0cm,
+        font=\small\bfseries,
+        thick
+    },
+    line/.style={
+        draw=black, 
+        -latex', 
+        thick
+    },
+    info/.style={
+        font=\footnotesize\itshape,
+        color=black
+    }
+]
+
+    % --- TOP ROW (Time Domain) ---
+    \node [io] (input) {Raw Audio};
+    \node [block, right=1.2cm of input] (framing) {Framing};
+    \node [block, right=1.2cm of framing] (window) {Windowing \\ (\textbf{Hann})};
+    \node [block, right=1.2cm of window] (fft) {FFT};
+
+    % --- BOTTOM ROW (Frequency Domain) ---
+    % We align Mel below FFT, then move LEFT to fit the extra DCT block
+    \node [block, below=1.5cm of fft] (mel) {Mel Filterbank};
+    \node [block, left=1.2cm of mel] (log) {Logarithm \\ (dB)};
+    \node [block, left=1.2cm of log] (dct) {Discrete Cosine \\ Transform \\ (\textbf{DCT})};
+    \node [io, left=1.2cm of dct] (output) {MFCC \\ Features};
+
+    % --- CONNECTIONS ---
+    
+    % Top Row Flow
+    \path [line] (input) -- (framing);
+    \path [line] (framing) -- (window);
+    \path [line] (window) -- (fft);
+    
+    % Connector Downwards
+    \path [line] (fft) -- node[info, right] {Spectrum} (mel);
+    
+    % Bottom Row Flow (Right to Left)
+    \path [line] (mel) -- (log);
+    \path [line] (log) -- (dct);
+    \path [line] (dct) -- node[info, above] {Coefficients} (output);
+
+    % --- GROUPING BOX ---
+    \node[draw=black, dashed, inner sep=0.4cm, fit=(framing) (window) (fft) (dct) (mel), label=above:\textbf{MFCC Extraction Pipeline}] {};
+
+\end{tikzpicture}
