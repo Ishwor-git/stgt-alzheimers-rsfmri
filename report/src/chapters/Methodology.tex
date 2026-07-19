@@ -152,7 +152,7 @@ Functional Connectivity Construction step transforms temporal brain signals into
 Functional connectivity refers to the statistical relationship or synchronization between the activity of different brain regions over time. In resting-state fMRI (rs-fMRI), even when the brain is not performing any explicit task, different regions exhibit correlated fluctuations in their Blood Oxygen Level Dependent (BOLD) signals. Each Region of Interest (ROI) represents a node in the brain network. The interaction between the ROI time series defines the edges of the graph. The strength of interaction reflects functional similarity or communication between brain regions. Thus, functional connectivity allows the brain to be modeled as a complex interaction between rather than isolated regions.
 
 \subsection{Spatio-Temporal Graph Attention Network}
-The Graph Attention Network (GAT) is a deep learning architecture designed to operate on graph-structured data. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAT employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
+The Graph Attention Network (GAT) is a deep learning architecture designed to operate on graph-structured data \cite{velickovic2018gat}. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAT employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
 
 \textbf{Feature Transformation}: The input node features $h= \{h_1,\; h_2,\; \ldots,\;h_N\}$ are projected into a higher-level feature space using a shared linear transformation matrix W.
 \[
@@ -190,7 +190,7 @@ GAT solves following architectural issues:
 \subsection{Graph transformer based classification}
 While GATs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
 
-\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns.
+\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns \cite{vaswani2017attention}.
 The node features are projected into Queries(Q), Keys(K), and Values(V) using learnable matrices $W^Q, W^K, W^V$:
 \[
     Attention(Q,K,V) = softmax(\frac{QK^T}{\sqrt{d_k}})V
@@ -358,7 +358,7 @@ The comparison will evaluate whether the proposed framework can improve diagnost
 Both models will be evaluated using identical datasets and train-test splits. Performance will be compared using Accuracy, Precision, Recall, F1-Score, Specificity, and Area Under the ROC Curve (AUC-ROC). In addition to classification performance, the ability of the proposed framework to provide clinically meaningful explanations will be analyzed and compared with the limited interpretability offered by ADMGCN.
 
 \subsection{Evaluation and Benchmarking of Explainability}
-The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation, the quality of explanations will be assessed using multiple criteria.
+The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation \cite{sundararajan2017axiomatic}, the quality of explanations will be assessed using multiple criteria.
 \begin{itemize}
     \item Brain Region Importance Analysis: Evaluate whether the model identifies neurologically significant regions associated with Alzheimer's Disease, such as the hippocampus, posterior cingulate cortex, and regions belonging to the Default Mode Network.
     \item Faithfulness Evaluation: Measure the impact of removing highly important nodes or edges identified by the explanation method. A significant drop in prediction confidence will indicate that the explanations are faithful to the model's decision-making process.

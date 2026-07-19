@@ -1,296 +1,156 @@
-% \chapter{RESULTS AND ANALYSIS}
-% \label{chap:results}
+\chapter{RESULT AND ANALYSIS}
 
-% This chapter presents the experimental results obtained from the software simulation phase of the project. It details the analysis of the dataset, verification of the feature extraction pipeline, and the performance metrics of the CNN trained on the host machine. These results serve as the validation basis before porting the system to the ESP32-S3 embedded platform.
+This chapter documents the implementation progress achieved covering three parallel workstreams: low-level DICOM data inspection, implementation of the Spatiotemporal Graph
+Transformer (STGT) architecture, and development of a prototype web-based clinical decision support interface.
 
-% \section{Preprocessing and Feature Extraction}
-% The quality of the input features directly impacts model accuracy. We analyzed the effect of the preprocessing steps described in the Methodology.
+\section{DICOM Metadata Inspection and Dataset Structure Verification}
 
-% \subsection{Waveform Analysis}
-% Figure \ref{fig:waveform} illustrates the raw audio signal of a 'Glass Breaking' event. The signal exhibits a sharp transient spike typical of percussive sounds.
+Before any preprocessing step described in Section~4.2.2 can be applied
+reliably, the internal structure and timing metadata of the raw ADNI
+resting-state fMRI DICOM series had to be verified at the file level. A set
+of Python inspection scripts, built using the \texttt{pydicom} library, was
+developed to parse per-slice header information directly from a
+representative subject's rs-fMRI acquisition
+(subject \texttt{136\_S\_4269}, Resting State fMRI series).
 
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.8\textwidth]{src/images/figures/glass_breaking} 
-%     \caption{Time-domain waveform of a Glass Breaking event showing transient characteristics.}
-%     \label{fig:waveform}
-% \end{figure}
+An initial structural scan of the raw acquisition folder confirmed a total
+of 6{,}720 individual DICOM files, decomposing cleanly into 48 unique slice
+positions and 140 unique temporal positions (i.e. 140 dynamic volumes),
+consistent with $48 \times 140 = 6{,}720$. This directly validates the
+expected 4D structure of the scan -- 48 axial slices per brain volume,
+repeated across 140 time points -- that underlies the $N \times T$ ROI
+time-series matrix described in Section~4.2.2.
 
-% \subsection{Spectral Analysis (Log-Mel Spectrogram)}
-% The CNN utilizes Log-Mel Spectrograms as input. Figure \ref{fig:spectrogram} demonstrates the feature extraction result. Distinct horizontal lines in the lower frequencies and vertical broadband lines confirm that the Mel-filterbank is correctly capturing timbral characteristics.
+A closer inspection of standard DICOM header fields, however, revealed an
+important practical issue that will directly affect the preprocessing
+pipeline. The standard \texttt{InstanceNumber} field on this Philips scanner
+does not reliably encode slice order within a volume, and the standard
+\texttt{AcquisitionTime} field remains constant across all 48 slices of a
+given volume, offering no per-slice temporal resolution. The correct
+per-slice index is instead stored in a Philips-specific private DICOM tag,
+\texttt{(2001, 100a)} -- \emph{Slice Number MR} -- which had to be identified
+by systematically dumping all private tag groups (\texttt{0x2001} and
+\texttt{0x2005}) present in the file header. This same private tag block was
+also found to encode several acquisition parameters not exposed through
+standard fields, including the Repetition Time (\texttt{TR = 3000 ms}), the
+total number of dynamic scans (\texttt{140}), EPI Factor (\texttt{59}), flip
+angle (\texttt{80\textdegree}), and magnetic field strength (\texttt{3T}),
+along with confirmation that SPIR-based fat suppression and prospective
+motion correction were enabled during acquisition. Cross-referencing the
+private tag against the true \texttt{TriggerTime} field (obtained by
+inspecting all 140 dynamics rather than a single volume) confirmed that
+per-volume trigger times increase in fixed 3000~ms steps up to
+417{,}000~ms, consistent with $140 \times 3000\,\mathrm{ms} \approx
+420\,\mathrm{s}$, which matches the reported Acquisition Duration of
+423~s to within expected slice-timing tolerance.
 
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.8\textwidth]{mfcc}
-%     \caption{MFCC feature extraction visualization.}
-%     \label{fig:spectrogram}
-% \end{figure}
+These findings confirm two things relevant to the remainder of the pipeline.
+First, the dataset's temporal structure is internally consistent and
+sufficient to support the sliding-window dynamic graph construction proposed
+in Section~3.1.3. Second, because standard DICOM timing fields alone are
+insufficient for slice-level temporal alignment on this scanner platform,
+slice-timing correction must be driven from the
+vendor-specific private tag rather than assumed default header ordering --
+an implementation detail that would not have surfaced without direct file
+level inspection, and one that has been incorporated into the preprocessing
+script design going forward.
 
-% \section{Model Performance Evaluation}
-% The CNN model was trained for 50 epochs using the Adam optimizer. The dataset was split into 80\% Training, 10\% Validation, and 10\% Testing sets.
+\section{Architecture Implementation}
 
-% \subsection{Training and Validation Performance}
-% We used a batch size of 16, with initial learning rate of 0.002123, and a learning rate scheduler with step decay. Early stopping with patience of 12 was employed to prevent overfitting.
-% \subsubsection{Epoch-wise Performance Dynamics}
-% \begin{itemize}
-%     \item \textbf{Epochs 1-6:} Training accuracy increased from around 20\% to 57\%, while validation accuracy surged from 30\% to 87\%. Training loss decreased from 2.4071 to 1.1344, and validation loss decreased from 1.9661 to 0.6458. The model quickly learned the most prominent spectral and temporal patterns in MFCCs. This demonstrates the high signal to noise ratio of MFCC, Delta, and Delta-Delta MFCC stack.
-%     \item \textbf{Epochs 7-17:}  In these epochs, validation accuracy continued improving, reaching 95\% at epoch 17, while training accuracy stabilized between 89-97\%. Training loss decreased to 0.4195 and validation loss dropped to 0.2156. The model effectively learned higher-level audio features while avoiding overfitting. This is due to dropout and weight decay. However there are small fluctuations in validation loss that reflect normal stochastic variations in batch-wise gradient updates.
-%     \item \textbf{Epochs 18-29:} In these epochs, training accuracy peaked at around 93\% while validation accuracy remained around 92-95\%. The training and validation losses, both stabilized. At final epoch training loss was 0.2119 and validation loss was 0.2736. Early stopping was triggered at epoch 29 as validation accuracy did not improve for 12 consecutive epochs. The model had reached an optimal convergence point, balancing learning efficiency and generalization.
-% \end{itemize}
+The spatial Graph Attention Network (GAT) and Temporal Transformer described
+in Sections~4.3.3 and 4.3.4 have been implemented as a modular PyTorch
+Geometric pipeline, following the layer structure and attention formulation
+specified in the proposal. The implementation currently supports the
+following stages end-to-end on synthetic input tensors shaped to match the
+expected ROI-based representation (\texttt{N = 200} Schaefer ROIs,
+configurable window length \texttt{T}):
 
-% \subsubsection{Key Observations}
-% \begin{itemize}
-%     \item \textbf{Rapid Early Convergence:} There is a sharp increase in validation accuracy during early epochs. This indicates that MFCC-based features effectively capture discriminative audio patterns.
-%     \item \textbf{Generalization:} Validation accuracy consistently mirrored or slightly exceeded training accuracy. This suggests the model generalizes well to unseen data.
-%     \item \textbf{Role of Data Augmentation:} Techniques like time shifting, frequency masking, and amplitude scaling contributed to the model’s ability to handle variability in real-world environmental sounds.
-%     \item \textbf{Loss Dynamics:} Both training and validation loss decreased steadily. This confirms effective convergence without overfitting.
-% \end{itemize} 
+\begin{enumerate}
+  \item \textbf{Spatial encoding}: a multi-head GAT layer that ingests a
+  per-window brain graph (200 nodes, functional-connectivity-weighted
+  edges) and produces attention-weighted node embeddings, following the
+  feature transformation, attention computation, and softmax normalization
+  steps in Equations~4-1 through the weighted aggregation formula.
+  \item \textbf{Temporal encoding}: a Transformer encoder block that
+  consumes the sequence of per-window graph embeddings and applies
+  multi-head self-attention across the temporal axis, with residual
+  connections and layer normalization as specified in Section~4.3.4.
+  \item \textbf{Readout and classification}: global average pooling over
+  the final temporal representation, followed by an MLP classification
+  head producing softmax probabilities over the three diagnostic
+  categories (CN, MCI, AD).
+\end{enumerate}
 
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.7\textwidth]{training loss and accuracy}
-%     \caption{Training and Validation Accuracy/Loss over 29 Epochs.}
-%     \label{fig:loss_curve}
-% \end{figure}
+Forward-pass verification was carried out using randomly initialized,
+correctly-shaped dummy graphs to confirm dimensional consistency across the
+full pipeline, summarized in Table~\ref{tab:shape-check}. The current
+implementation contains approximately \texttt{[FILL: parameter count]}
+trainable parameters. This confirms that the architecture specified in
+Figure~4-1 is not only conceptually sound but executable end-to-end, and
+de-risks the model training phase, which now primarily requires the
+constructed dynamic connectivity graphs from Section~5.1's preprocessing
+pipeline rather than further architectural design work.
 
-% \subsection{Confusion Matrix Analysis}
-% The confusion matrix provides a detailed view of class-wise prediction behavior and reveals specific inter-class confusions that are not visible from overall accuracy alone. To evaluate the misclassification patterns, a confusion matrix was generated on the test set (Figure \ref{fig:conf_matrix}).
-
-% \begin{figure}[H]
-%     \centering
-%     \includegraphics[width=0.6\textwidth]{confusion matrix}
-%     \caption{Confusion Matrix evaluated on the unseen test set.}
-%     \label{fig:conf_matrix}
-% \end{figure}
-
-% \subsection{Precision, Recall, and F1-Score Analysis}
-% \begin{table}[H]
-% \centering
-% \caption{Classification Report on Test Dataset}
-% \label{tab:classification_report}
-% \begin{tabular}{|l|c|c|c|c|}
-% \hline
-% \textbf{Class} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} \\
-% \hline
-% Crackling Fire & 1.00 & 1.00 & 1.00 \\
-% Rain & 1.00 & 1.00 & 1.00 \\
-% Crying Baby & 0.80 & 1.00 & 0.89 \\
-% Door Wood Knock & 1.00 & 1.00 & 1.00 \\
-% Clapping & 1.00 & 1.00 & 1.00 \\
-% Glass Breaking & 1.00 & 1.00 & 1.00 \\
-% Siren & 0.80 & 1.00 & 0.89 \\
-% Clock Alarm & 0.80 & 1.00 & 0.89 \\
-% Dog & 1.00 & 0.75 & 0.86 \\
-% Cat & 1.00 & 0.50 & 0.67 \\
-% \hline
-% \textbf{Average} & 0.94 & 0.93 & 0.92 \\
-% \hline
-% \textbf{Accuracy} &  &  & \textbf{0.93} \\
-% \hline
-% \end{tabular}
-% \end{table}
-% The proposed environmental sound classification model achieved a test accuracy of 92.5\%, which indicates that the model performs well on unseen data. The overall F1-scores of 0.92 further confirms that the model maintains balanced performance across all sound classes.
-% From the class wise results, sounds such as crackling fire, rain, door knock, clapping, and glass breaking were classified perfectly, showing that the model can easily recognize acoustically distinct sounds. Classes like crying baby, siren, and clock alarm achieved high recall but slightly lower precision, which suggests that while the model successfully detects these sounds, it occasionally confuses them with similar audio patterns.
-% The dog and cat classes show comparatively lower recall values, indicating some misclassification between these two categories. This is expected, as animal sounds often share overlapping frequency and temporal characteristics.
-% Overall, the results demonstrate that the model is effective and reliable for environmental sound recognition, with minor confusion only among acoustically similar classes.
-
-% \subsubsection{Correctly Classified Classes}
-% The correctly classified classes are crackling\_fire, rain, door\_wood\_knock, clapping, glass\_breaking. These classes are characterized by strong impulsive or broadband spectral signatures with clear temporal boundaries. The MFCC representation of these sounds contain distinctive energy distributions across both time and frequency. The near ideal classification confirms that the convolutional filters are effective at detecting short duration transients and abrupt spectral changes.
-
-% \subsubsection{Confusion Among Classes}
-% Misclassifications were seen on cat, crying\_baby, Siren and Dog classes. Here, cat class had the lowest recall of 0.50 indicating 50\% of cat samples were misclassified as either crying\_baby or siren. This is due to high frequency among harmonic structures and sustained pitch contours with both crying baby sounds and siren. crying\_baby and siren had a recall of 1.00 and precision of 0.80. This indicates a bias toward sensitivity over specificity which is desirable in safety critical applications but slightly reduces precision. dog class had a recall of 0.75. Dog sounds show moderate confusion with other classes, though significantly less than cat sounds. This suggests that barking has stronger temporal modulation than cat meowing, making it easier to differentiate.\\
-% The confusion matrix reveals that impulsive, broadband sounds had near perfect classification while tonal harmonic sounds had partial overlap in feature space. This behavior is due to limited training samples per class and compact CNN design optimized for embedded deployment. Despite these challenges, the model maintains overall performance with 92.5\% test accuracy.
-
-
-\chapter{RESULTS AND ANALYSIS}
-\label{chap:results}
- 
-This chapter presents the result of model selection and analysis of the deployed system on the ESP32-S3.
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Cross-Validation Performance}
-% ─────────────────────────────────────────────────────────────────────────────
-The ESC-50 dataset defines each sample under a specific fold. There are five predefined folds. Augmentation was applied only to the training split of each fold. Table~\ref{tab:fold_results} shows the per-fold accuracy and weighted F1-score.
- 
-\begin{table}[H]
+\begin{table}[h]
 \centering
-\caption{Per-fold validation results}
-\label{tab:fold_results}
-\renewcommand{\arraystretch}{1.4}
-\begin{tabular}{|c|c|c|}
-\hline
-\rowcolor{gray!20}
-\textbf{Fold} & \textbf{Accuracy} & \textbf{F1-score (weighted)} \\ \hline
-Fold 1 & 81.2\% & 0.799 \\ \hline
-Fold 2 & 77.5\% & 0.771 \\ \hline
-Fold 3 & 78.8\% & 0.791 \\ \hline
-Fold 4 & 82.5\% & 0.826 \\ \hline
-Fold 5 & 81.2\% & 0.814 \\ \hline
-\rowcolor{gray!10}
-\textbf{Mean $\pm$ Std} & \textbf{80.25\% $\pm$ 1.82\%} & \textbf{0.800} \\ \hline
+\caption{Forward-pass tensor shape verification across pipeline stages}
+\label{tab:shape-check}
+\begin{tabular}{ll}
+\toprule
+\textbf{Stage} & \textbf{Output Shape} \\
+\midrule
+Input (per window) & $[N{=}200,\ F]$ \\
+GAT output & $[N{=}200,\ d]$ \\
+Temporal stack & $[T,\ N,\ d]$ \\
+Temporal Transformer output & $[T,\ d]$ \\
+Global pooled representation & $[d]$ \\
+Classification output & $[3]$ \\
+\bottomrule
 \end{tabular}
 \end{table}
- 
-From the table it is seen that, the mean of 5-fold cross-validation is 80.25\% with a standard deviation of 1.82\%. This shows that the model is consistent across data splits. Among those 5 fold it is seen that fold 2 is the weakest fold having accuracy of about 77.5\%. While fold 5 is the strongest fold with accuracy of about 82.5\%.
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Per-Fold Confusion Matrix Analysis}
-% ─────────────────────────────────────────────────────────────────────────────
- 
-The normalized confusion matrix is visualized for each fold. The confusion matrix is of size 10 x 10. 
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy fold1_conf.png to src/images/figures/ ──
-    \includegraphics[width=0.85\textwidth]{src/images/figures/fold1_conf.png}
-    \caption{Random Forest confusion matrix: Fold 1}
-    \label{fig:fold1_cm}
-\end{figure}
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy fold2_conf.png to src/images/figures/ ──
-    \includegraphics[width=0.85\textwidth]{src/images/figures/fold2_conf.png}
-    \caption{Random Forest confusion matrix: Fold 2}
-    \label{fig:fold2_cm}
-\end{figure}
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy fold3_conf.png to src/images/figures/ ──
-    \includegraphics[width=0.85\textwidth]{src/images/figures/fold3_conf.png}
-    \caption{Random Forest confusion matrix: Fold 3}
-    \label{fig:fold3_cm}
-\end{figure}
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy fold4_conf.png to src/images/figures/ ──
-    \includegraphics[width=0.85\textwidth]{src/images/figures/fold4_conf.png}
-    \caption{Random Forest confusion matrix: Fold 4}
-    \label{fig:fold4_cm}
-\end{figure}
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy fold5_conf.png to src/images/figures/ ──
-    \includegraphics[width=0.85\textwidth]{src/images/figures/fold5_conf.png}
-    \caption{Random Forest confusion matrix: Fold 5}
-    \label{fig:fold5_cm}
-\end{figure}
- 
-The above confusion matrix for each fold clearly shows some repeated consistent patterns. The class \textit{clock\_tick} achieved higher recall in almost every fold. It is because of its periodic impulsive structure that is very distinct from other classes. Classes like dog and \textit{glass\_breaking} were also well classified. From the matrices it is seen that the most misclassified class is rain and chainsaw. They were both confused with the class helicopter because all three classes are broadband sounds. They have similar spectral flatness. The class \textit{crackling\_fire} is also misclassified with class \textit{clock\_tick} in some folds because both contain repetitive events.
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Aggregated Confusion Matrix}
-% ─────────────────────────────────────────────────────────────────────────────
- After achieving the normalized confusion matrix, an aggregated confusion matrix was obtained across all five folds. From each normalized matrix the row counts were summed for each fold followed by row normalizing. The aggregated confusion matrix is shown in Figure~\ref{fig:agg_cm}:
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy aggreGATed_conf_matrix.png to src/images/figures/ ──
-    \includegraphics[width=0.85\textwidth]{aggregated_conf_matrix}
-    \caption{Aggregated confusion matrix}
-    \label{fig:agg_cm}
-\end{figure}
- 
-From the matrix Figure~\ref{fig:agg_cm}, it is seen that the class \textit{clock\_tick} achieves the highest recall of 0.90. It was followed by the class \textit{dog} with 0.88 and the class \textit{glass\_breaking} with 0.85. It is also seen that the classes \textit{rain} and \textit{helicopter} are the weakest classes with recall 0.68 and 0.70 respectively. \textit{rain} is frequently confused with both \textit{chainsaw} and \textit{helicopter}, all of which share broadband noise characteristics. \textit{Helicopter} is confused with \textit{chainsaw} (0.12) and \textit{crackling\_fire} (0.05), again because of spectral overlap in the lower frequency bands. \textit{crying\_baby} has a recall of 0.80 but 15\% of its samples are misclassified as \textit{dog}, which is understandable since both produce short burst vocalisations with overlapping harmonic content.
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Per-Class Recognition Accuracy}
-% ─────────────────────────────────────────────────────────────────────────────
- 
-Figure~\ref{fig:perclass} shows the per-class accuracy computed from the
-aggregated confusion matrix diagonal. Eight out of ten classes meet or exceed
-the 80\% target.
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy perclassrecogacc.png to src/images/figures/ ──
-    \includegraphics[width=0.90\textwidth]{src/images/figures/perclassrecogacc.png}
-    \caption{RF per-class recognition accuracy aggregated across
-             all 5 CV folds}
-    \label{fig:perclass}
-\end{figure}
- 
-\begin{table}[H]
-\centering
-\caption{Per-class accuracy summary}
-\label{tab:perclass_summary}
-\renewcommand{\arraystretch}{1.4}
-\begin{tabular}{|l|c|l|}
-\hline
-\rowcolor{gray!20}
-\textbf{Class} & \textbf{Accuracy} & \textbf{Observation} \\ \hline
-clock\_tick     & 90.0\% & Highly distinct periodic signal              \\ \hline
-dog             & 87.5\% & Strong temporal modulation in barks          \\ \hline
-glass\_breaking & 85.0\% & Sharp transient is very discriminative       \\ \hline
-siren           & 82.5\% & Frequency sweep is distinctive               \\ \hline
-rooster         & 82.5\% & Clear harmonic structure                     \\ \hline
-crying\_baby    & 80.0\% & Occasionally confused with dog               \\ \hline
-crackling\_fire & 80.0\% & Occasionally confused with clock\_tick       \\ \hline
-chainsaw        & 77.5\% & Confused with helicopter (broadband overlap) \\ \hline
-helicopter      & 70.0\% & Broadband, confused with chainsaw/rain       \\ \hline
-rain            & 67.5\% & Weakest class, confused with helicopter      \\ \hline
-\end{tabular}
-\end{table}
- 
-The two classes below 80\%: rain and helicopter share a common
-characteristic, both are sustained, spectrally flat, broadband sounds without
-strong temporal modulation. This makes them difficult to separate using
-frame-level statistics alone. Increasing the number of MFCC coefficients or
-adding longer-range temporal features could potentially improve these two
-classes in future work.
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Feature Group Importance}
-% ─────────────────────────────────────────────────────────────────────────────
- 
-Figure~\ref{fig:feat_imp} shows the cumulative Mean Decrease in Impurity
-(MDI) importance for each feature group, computed from the final Random
-Forest trained on all augmented data.
- 
-\begin{figure}[H]
-    \centering
-    % ── Copy feature_grp_imp.png to src/images/figures/ ──
-    \includegraphics[width=0.90\textwidth]{src/images/figures/feature_grp_imp.png}
-    \caption{Feature group importance from the Random Forest (MDI)}
-    \label{fig:feat_imp}
-\end{figure}
- 
-The MFCC standard deviation group (0.222) is the single most important
-feature group, slightly above the MFCC mean group (0.205). This is
-interesting because it means that how much the spectral envelope
-\textit{varies} across frames is more informative than its average shape
-alone. The mean and standard deviation of MFCC is about 43\% of total importance while the mean and standard deviation of delta MFCC is about 26\% of total importance. The importance of delta MFCC shows that the temporal dynamics of sound are critical for separating transient properties of the sound. Figure~\ref{fig:feat_imp}. Clearly highlights the importance of MFCC and delta MFCC. Some of the features like RMS energy and zero crossing rate can be understood as secondary contributors. The different types of spectral features also contributed about 3.5\% to 5.6\% in classification, highlighting their role as supporting features. 
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Model Comparison Summary}
-% ─────────────────────────────────────────────────────────────────────────────
- 
-Table~\ref{tab:model_comparison} shown below summarizes the mean accuracy for the tree classifiers evaluated.
- 
-\begin{table}[H]
-\centering
-\caption{Model comparison: mean 5-fold CV accuracy}
-\label{tab:model_comparison}
-\renewcommand{\arraystretch}{1.4}
-\begin{tabular}{|l|c|c|l|}
-\hline
-\rowcolor{gray!20}
-\textbf{Model} & \textbf{Mean Accuracy} & \textbf{Std} &
-\textbf{Deployable on ESP32-S3?} \\ \hline
-Random Forest  & 80.25\% & 1.82\% & Yes (Eloquent ML export)     \\ \hline
-Linear SVM     & 79.00\%      & 1.80\%     & No (SRAM limit exceeded)    \\ \hline
-KNN (k=5)      & 74.25\%   & 3.02\%    & No (stores all training vectors) \\ \hline
-\end{tabular}
-\end{table}
- 
-The Table~\ref{tab:model_comparison} highlighted the performance of different models on the ESC-50 dataset. It is seen that, Random Forest model showed best performance because it achieved mean accuracy of 80.35\% with deviation of 1.82\%. It was followed by Linear SVM with mean accuracy of 79.00\% and standard deviation of 1.80\%. The lowest performance was shown by KNN classifier with accuracy of about 74.25\% and standard deviation of 3.02\%. Along with their performances on dataset, the ease of deployment of models in the ESP32-S3 module also matters. Random Forest model can be exported to a C++ header file with no runtime dependencies. While both SVM and KNN cannot meet the SRAM constraints of the ESP32-S3 module.
- 
-% ─────────────────────────────────────────────────────────────────────────────
-\section{Embedded System Performance}
-% ─────────────────────────────────────────────────────────────────────────────
- 
-The inference cycle on ESP32-S3 module consists of audio capture, feature extraction and RF inference. The audio of 2 seconds is captured. From the captured audio, 64 features are extracted. It takes the majority of processing time since it involves complex processes like Fast Fourier Transformations. There are 25 numbers of estimators used in the Random Forest model. This completes in milliseconds. The full cycle including display is about 2 seconds. This signifies that the system can classify a new clip every 2 seconds continuously.  The silence detection used skips feature extraction for quiet clips. This reduces unnecessary computation in absence of sounds, saving resources.
 
+The Cross-Entropy and InfoNCE loss terms defined in Equation~3-1 have also
+been implemented and confirmed callable against the model output, though
+end-to-end training has not yet been executed pending completion of the
+dynamic graph construction stage.
+
+\section{Web-Based Clinical Decision Support Prototype}
+
+A functional prototype of the frontend described in Section~4.4.1 has been
+implemented using React, and currently operates against representative mock
+patient data structured to match the intended output schema of the
+inference layer (Section~6). The prototype confirms that the interface
+design proposed in Figure~4-2 is technically achievable using standard
+web tooling and validates several of the Functional Requirements listed in
+Section~3.1.6 ahead of backend integration.
+
+The interface consists of a subject navigation sidebar supporting search by
+ADNI subject ID and filtering by diagnostic class (CN / MCI / AD), alongside
+a live count summary in the header view. Selecting a subject renders three
+coordinated visualizations, mirroring the interpretability outputs specified
+in Section~3.1.5:
+
+\begin{itemize}
+  \item A \textbf{diagnostic spectrum bar} that positions the subject along
+  a continuous CN--MCI--AD axis based on softmax confidence scores, with
+  per-class probability cards.
+  \item A \textbf{dual-mode brain visualization panel}, toggling between (i)
+  a schematic anatomical brain map that overlays ROI importance as scaled,
+  color-coded markers at approximate anatomical coordinates, and (ii) an
+  animated connectome view rendered on an HTML canvas, which projects a
+  procedurally generated 3D node layout and draws weighted edges between the
+  top contributing ROIs, with edge thickness and node radius scaled by
+  attention/importance score.
+  \item An \textbf{ROI importance list} and a \textbf{temporal attention
+  chart}, the latter plotting attention weight across the eight sliding
+  time windows described in Section~3.1.3, directly corresponding to the
+  temporal interpretability output format specified in Section~6.3.2.
+\end{itemize}
+
+At present, all visualizations are driven by a mock dataset of eight
+representative ADNI-style subjects spanning all three diagnostic categories,
+constructed to exercise the full range of the interface (e.g. high- and
+low-confidence predictions, varying ROI importance distributions). No live
+model inference is connected yet. This deliberately decouples frontend
+development from model training progress, allowing the visualization layer
+to be fully built, tested with the remaining integration work confined to replacing the mock data source with live API responses from the trained model.

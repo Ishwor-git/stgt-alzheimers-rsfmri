@@ -1,35 +1,82 @@
 \chapter{REMAINING TASKS}
 
-% \noindent\textbf{CHAPTER GUIDE:} Purpose: describe unfinished work, risks, and a realistic plan. Must include: What is completed vs pending, Remaining milestones, Risks/blockers + mitiGATion. LaTeX: Use itemize for checklists; enumerate for ordered milestones.
+The following tasks remain to complete the system as specified in the
+proposal, organized according to the project phases defined in the Gantt
+chart (Appendix~D, Figure~D-1). Each task builds directly on the
+implementation groundwork described in Chapter~7.
 
-The following tasks are scheduled to be completed to finalize the "Home Environmental Sound Recognition System":
-
-\section{Raspberry Pi Implementation}
-While the ESP32-S3 implementation is largely complete, the Raspberry Pi module requires full setup and integration.
+\section{Preprocessing Pipeline Completion}
 \begin{itemize}
-    \item \textbf{Hardware Setup:} Interface the I2S MEMS Microphone (INMP441) with the Raspberry Pi using the appropriate GPIO pins.
-    \item \textbf{Audio Acquisition Script:} Develop Python scripts to capture real-time audio from the microphone at a 16 kHz sample rate.
-    \item \textbf{Preprocessing Pipeline:} Implement the software-based preprocessing steps (Butterworth filtering and MFCC extraction) on the Raspberry Pi to match the logic used in the ESP32-S3.
-    \item \textbf{Model Deployment:} Convert the trained CNN model to the TensorFlow Lite format and deploy it on the Raspberry Pi for inference.
+  \item Apply the full preprocessing sequence described in
+  Section~4.2.2: slice-timing correction, head motion correction,
+  spatial normalization to MNI152 space, spatial smoothing, and temporal
+  band-pass filtering across the complete ADNI-2 and ADNI-3 rs-fMRI
+  cohort.
+  \item Perform Schaefer atlas parcellation (200 ROIs) and extract ROI-wise
+  BOLD time series for each subject, producing the $N \times T$ matrix
+  representation required for graph construction.
+  \item Implement sliding-window dynamic functional connectivity graph
+  construction (Section~3.1.3), including selection and justification of
+  window size and step length.
 \end{itemize}
 
-\section{System Integration and Testing}
-Once both independent modules are functioning, the focus will shift to rigorous testing and refinement.
+\section{Model Training}
 \begin{itemize}
-    \item \textbf{Real-Time Inference Testing:} Conduct live tests to verify that the system correctly identifies target sounds (e.g., alarms, glass breaking) in real-time environments.
-    \item \textbf{OLED Display Integration:} Finalize the code to display the recognized sound class and confidence score on the OLED screen for both platforms.
-    \item \textbf{Performance Optimization:} Fine-tune the model quantization (e.g., INT8) to balance accuracy and latency, ensuring smooth operation on the limited hardware.
+  \item Train the implemented GAT + Temporal Transformer architecture
+  (Section~7.2) end-to-end on the constructed dynamic graph dataset.
+  \item Implement and integrate the self-supervised Graph Contrastive
+  Learning module, including node attribute masking and edge perturbation
+  augmentations and the InfoNCE loss term, as specified in
+  Section~4.3.6.
+  \item Conduct hyperparameter tuning, including the contrastive loss
+  weighting term $\lambda$ (Equation~4-1), learning rate, number of
+  attention heads, and sliding-window configuration.
 \end{itemize}
 
-\section{Comparative Analysis}
-A key objective of this project is to compare the two hardware platforms.
+\section{Explainability Module}
 \begin{itemize}
-    \item \textbf{Metric Evaluation:} Measure and record key performance metrics for both the ESP32-S3 and Raspberry Pi, including:
-    \begin{itemize}
-        \item Inference time (latency).
-        \item Classification accuracy.
-        \item Power consumption (estimated or measured).
-        \item CPU/Memory usage.
-    \end{itemize}
-    \item \textbf{Data Comparison:} Create comparative charts and tables to analyze the trade-offs between the low-power ESP32-S3 and the more powerful Raspberry Pi.
+  \item Implement Graph-Based Integrated Gradients (GB-IG) for node- and
+  edge-level attribution across temporal windows, as described in
+  Section~4.3.5.
+  \item Evaluate explanation faithfulness, consistency, and sparsity
+  according to the criteria defined in Section~4.5.3.
+  \item Cross-reference top attributed ROIs and connections against known
+  Alzheimer's disease biomarkers (hippocampus, posterior cingulate cortex,
+  Default Mode Network) to assess clinical plausibility.
 \end{itemize}
+
+\section{Evaluation and Benchmarking}
+\begin{itemize}
+  \item Compute Accuracy, Precision, Recall, Specificity, F1-Score, and
+  AUC-ROC on a held-out test split.
+  \item Benchmark the trained STGT model against the ADMGCN baseline
+  \cite{bioinformatics} under identical dataset splits, as specified in
+  Section~4.5.2.
+  \item Compare the interpretability outputs of the proposed framework
+  against the limited explainability offered by ADMGCN.
+\end{itemize}
+
+\section{System Integration}
+\begin{itemize}
+  \item Connect the trained model's inference API to the existing frontend
+  prototype (Section~7.3), replacing the current mock data source with live
+  prediction, confidence, ROI importance, and temporal attention outputs.
+  \item Implement the backend scan-upload validation, preprocessing
+  coordination, and structured clinical report generation described in
+  Section~4.4.2.
+  \item Implement the database layer for atlas reference data, scan
+  metadata, and prediction history, as specified in Section~4.4.3.
+\end{itemize}
+
+\section{Documentation and Final Defense Preparation}
+\begin{itemize}
+  \item Incorporate final training results, benchmarking outcomes, and
+  explainability findings into the final report.
+  \item Prepare deliverables for the Part~B checkpoint (December 2026) and
+  the final defense (March 2027), per the schedule in Appendix~D.
+\end{itemize}
+
+The team remains on track relative to the timeline established in
+Appendix~D, with the current preprocessing-inspection and architecture
+implementation work corresponding directly to the "Data \& Preprocessing"
+and "Model Development" phases of the original project schedule.

@@ -21,10 +21,6 @@
 \providecommand{\BIBdecl}{\relax}
 \BIBdecl
 
-\bibitem{alzheimers2023facts}
-{Alzheimer's Association}, ``2023 alzheimer's disease facts and figures,''
-  \emph{Alzheimer's \& Dementia}, vol.~19, no.~4, pp. 1598--1695, Apr. 2023.
-
 \bibitem{glover2011fmri}
 G.~H. Glover, ``Overview of functional magnetic resonance imaging,''
   \emph{Neurosurgical Clinics of North America}, vol.~22, no.~2, pp. 133--139,
@@ -34,6 +30,14 @@ G.~H. Glover, ``Overview of functional magnetic resonance imaging,''
 V.~D. Calhoun, R.~Miller, G.~Pearlson, and T.~Adal{\i}, ``The chronnectome:
   Time-varying connectivity networks as the next frontier in {fMRI} data
   discovery,'' \emph{Neuron}, vol.~84, no.~2, pp. 262--274, 2014.
+
+\bibitem{bioinformatics}
+\BIBentryALTinterwordspacing
+X.~Sun, J.~Li, G.~Yan, and R.~Han, ``Admgcn: graph convolutional network for
+  alzheimer’s disease diagnosis with a meta-learning paradigm,''
+  \emph{Bioinformatics}, vol.~41, no.~12, p. btaf580, 12 2025. [Online].
+  Available: \url{https://doi.org/10.1093/bioinformatics/btaf580}
+\BIBentrySTDinterwordspacing
 
 \bibitem{biswal1995functional}
 B.~Biswal, F.~Z. Yetkin, V.~M. Haughton, and J.~S. Hyde, ``Functional
@@ -84,6 +88,42 @@ L.~Liu, Y.~Li, and K.~Yang, ``Dynamically weighted graph neural network for
   detection of early mild cognitive impairment,'' \emph{PLOS ONE}, vol.~20,
   no.~6, p. e0323894, 2025.
 
+\bibitem{sladky2011slicetiming}
+R.~Sladky, K.~J. Friston, J.~Tr{\"o}stl, R.~Cunnington, E.~Moser, and
+  C.~Windischberger, ``Slice-timing effects and their correction in functional
+  {MRI},'' \emph{NeuroImage}, vol.~58, no.~2, pp. 588--594, 2011.
+
+\bibitem{friston1996movement}
+K.~J. Friston, S.~Williams, R.~Howard, R.~S.~J. Frackowiak, and R.~Turner,
+  ``Movement-related effects in {fMRI} time-series,'' \emph{Magnetic Resonance
+  in Medicine}, vol.~35, no.~3, pp. 346--355, 1996.
+
+\bibitem{power2012spurious}
+J.~D. Power, K.~A. Barnes, A.~Z. Snyder, B.~L. Schlaggar, and S.~E. Petersen,
+  ``Spurious but systematic correlations in functional connectivity {MRI}
+  networks arise from subject motion,'' \emph{NeuroImage}, vol.~59, no.~3, pp.
+  2142--2154, 2012.
+
+\bibitem{ashburner2005unified}
+J.~Ashburner and K.~J. Friston, ``Unified segmentation,'' \emph{NeuroImage},
+  vol.~26, no.~3, pp. 839--851, 2005.
+
+\bibitem{worsley1996unified}
+K.~J. Worsley, S.~Marrett, P.~Neelin, A.~C. Vandal, K.~J. Friston, and A.~C.
+  Evans, ``A unified statistical approach for determining significant signals
+  in images of cerebral activation,'' \emph{Human Brain Mapping}, vol.~4,
+  no.~1, pp. 58--73, 1996.
+
+\bibitem{fox2007spontaneous}
+M.~D. Fox and M.~E. Raichle, ``Spontaneous fluctuations in brain activity
+  observed with functional magnetic resonance imaging,'' \emph{Nature Reviews
+  Neuroscience}, vol.~8, no.~9, pp. 700--711, 2007.
+
+\bibitem{yan2010dparsf}
+C.-G. Yan and Y.-F. Zang, ``{DPARSF}: A {MATLAB} toolbox for ``pipeline'' data
+  analysis of resting-state {fMRI},'' \emph{Frontiers in Systems Neuroscience},
+  vol.~4, p.~13, 2010.
+
 \bibitem{schaefer2018local}
 A.~Schaefer, R.~Kong, E.~M. Gordon, T.~O. Laumann, X.-N. Zuo, A.~J. Holmes,
   S.~B. Eickhoff, and B.~T. Yeo, ``Local-global parcellation of the human
@@ -101,5 +141,20 @@ C.~R. Jack, M.~A. Bernstein, N.~C. Fox, P.~Thompson, G.~Alexander, D.~Harvey,
   {Alzheimer's} disease neuroimaging initiative ({ADNI}): {MRI} methods,''
   \emph{Journal of Magnetic Resonance Imaging}, vol.~27, no.~4, pp. 685--691,
   2008.
+
+\bibitem{velickovic2018gat}
+P.~Veli{\v{c}}kovi{\'c}, G.~Cucurull, A.~Casanova, A.~Romero, P.~Li{\`o}, and
+  Y.~Bengio, ``Graph attention networks,'' in \emph{International Conference on
+  Learning Representations (ICLR)}, 2018.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani, N.~Shazeer, N.~Parmar, J.~Uszkoreit, L.~Jones, A.~N. Gomez,
+  {\L}.~Kaiser, and I.~Polosukhin, ``Attention is all you need,'' in
+  \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~30,
+  2017.
+
+\bibitem{sundararajan2017axiomatic}
+M.~Sundararajan, A.~Taly, and Q.~Yan, ``Axiomatic attribution for deep
+  networks,'' pp. 3319--3328, 2017.
 
 \end{thebibliography}
