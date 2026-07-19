@@ -151,7 +151,7 @@ This reduces the number of kernel calls from 32,000 down to about 63 per
 2-second clip, keeping the RTOS scheduler responsive between chunks.
  
 Each 32-bit word from the INMP441 contains a 24-bit sample left-justified
-in bits 31--8. The firmware extracts the sample by right-shifting 8 bits
+in bits 31-8. The firmware extracts the sample by right-shifting 8 bits
 and normalizing to $[-1.0, +1.0]$ by dividing by $2^{23}$:
  
 \begin{equation}
@@ -417,7 +417,7 @@ $\text{mel}(8000\ \text{Hz}) = 45.2456$
 \noindent
 Filter 3 (centre 335 Hz) has by far the highest energy $S_3 = 80.99$ because it captures FFT
 bin 10 ($312.5\ \text{Hz} = f_0$ dog bark) in its pass-band. Filter 6 (centre 670 Hz) $= 17.08$
-captures the $2f_0$ harmonic partially. Filters 13--26 all have energies $< 0.02$ — the dog bark
+captures the $2f_0$ harmonic partially. Filters 13-26 all have energies $< 0.02$  the dog bark
 has almost no energy above 1000 Hz. Filters become wider at higher frequencies because the Mel
 scale compresses high frequencies. This is why filters 1--9 each span only 1--4 FFT bins but
 filters 25--26 span 25+ bins.
