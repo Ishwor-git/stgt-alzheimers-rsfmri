@@ -1,0 +1,85 @@
+\chapter{FEASIBILITY ANALYSIS}
+
+\section{Technical Feasibility}
+
+The proposed system relies on well-established neuroimaging preprocessing tools and 
+state-of-the-art deep learning frameworks. The fMRI preprocessing pipeline can be 
+implemented using SPM12 or DPARSF, both of which are widely used, well-documented, 
+and freely available toolkits in the neuroimaging community. Standard Python libraries, 
+including PyTorch, PyTorch Geometric, and NiBabel, provide robust support for graph 
+neural network development, dynamic graph construction, and neuroimaging data 
+handling.
+
+The core model components Graph Attention Networks (GAT), Temporal Transformers, 
+and InfoNCE-based Graph Contrastive Learning have been individually validated in 
+prior literature and are directly implementable using existing open-source frameworks. 
+The Schaefer atlas parcellation, sliding-window dynamic graph construction, and 
+Graph-Based Integrated Gradients are established methodologies with available 
+reference implementations. The web-based clinical decision support platform can be 
+developed using standard full-stack technologies (e.g., React for the frontend, FastAPI 
+or Flask for the backend, and PostgreSQL or SQLite for the database layer), all of 
+which are within the team's competence.
+
+Compute requirements are manageable within the project scope. Training the 
+spatiotemporal graph model on the ADNI dataset can be performed using Google 
+Colab Pro, which provides GPU-accelerated computation at low cost. Local data storage 
+and backup are addressed through external hardware included in the project budget. 
+Overall, no fundamental technical barrier exists that would prevent the successful 
+implementation of the proposed system.
+
+\section{Operational Feasibility}
+
+The proposed system is operationally feasible within the context of an academic major 
+project. The project team consists of four members with backgrounds in electronics, 
+communication, and information engineering, providing the necessary foundation in 
+signal processing, deep learning, and software development. Supervision is provided 
+by a domain-experienced faculty advisor, ensuring consistent technical guidance 
+throughout the project lifecycle.
+
+The project schedule spans from May 2026 to March 2027, with clearly defined 
+milestones covering proposal submission, data acquisition and preprocessing, model 
+development, evaluation, and final defense. The Gantt chart presented in Appendix~A 
+demonstrates that the timeline is realistic and accounts for iterative development, 
+mid-term reviews, and documentation tasks. The ADNI dataset is publicly accessible 
+to registered academic researchers, and the team has a clear plan for obtaining the 
+required access. The web-based platform is scoped as a prototype suitable for research 
+and demonstration purposes, reducing deployment complexity. The system does not 
+target real-time clinical deployment, which further constrains the operational requirements 
+to levels achievable within the academic setting.
+
+\section{Economic Feasibility}
+
+The total estimated project budget is Rs.~19,800, which remains within the departmental 
+limit of Rs.~20,000. The cost structure is distributed across three categories. Software 
+and compute costs amount to Rs.~4,500, covering two months of Google Colab Pro 
+subscription for GPU-accelerated model training and three months of cloud storage. 
+Hardware costs amount to Rs.~5,500, covering a 1\,TB external hard drive for local 
+dataset backup, a USB flash drive, and thermal maintenance for compute equipment. 
+Documentation and miscellaneous costs amount to Rs.~9,800, covering printed and 
+bound report submissions across Part A and Part B as required by department guidelines, 
+presentation materials, internet access, transport, and photocopying.
+
+All primary software tools used in the project, including SPM12, PyTorch, PyTorch 
+Geometric, and NiBabel, are freely available under open-source or academic licenses, 
+eliminating licensing costs. The ADNI dataset is available at no cost to registered 
+academic researchers. The economic plan is therefore realistic, well-distributed, and 
+comfortably within the stipulated budget, making the project economically feasible.
+
+\section{Schedule Feasibility}
+
+The project spans approximately ten months, from May 2026 to March 2027, and is 
+organized into four sequential phases. The first phase covers proposal preparation, 
+group formation, topic finalization, and the proposal defense scheduled for June 2026. 
+The second phase, running from June to August 2026, covers ADNI dataset access, 
+fMRI preprocessing using SPM12 and DPARSF, and dynamic graph construction. The 
+third phase, from July to December 2026, covers model development including the 
+spatial GAT, Temporal Transformer, Graph Contrastive Learning module, and 
+GB-IG explainability component, followed by model evaluation. The fourth phase covers 
+report writing, mid-term defense, Part B checkpoints, and the final defense in March 
+2027.
+
+The schedule incorporates interim defense and submission milestones at regular 
+intervals, ensuring continuous progress monitoring. Parallel workstreams for 
+documentation and development reduce the risk of timeline overrun. The allocated 
+duration for each phase is proportionate to its technical complexity, making the overall 
+schedule feasible within the academic calendar.

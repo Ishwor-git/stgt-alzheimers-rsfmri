@@ -1,4 +1,4 @@
-\chapter{REQUIREMENTS ANALYSIS}
+\chapter{REQUIREMENT ANALYSIS}
 \label{chap:requirements}
 
 % CHAPTER GUIDE:
@@ -9,7 +9,7 @@
 % This chapter specifies what the system must do (functional requirements) and how well it must do it (non-functional requirements). Hardware and software requirements belong here as \emph{system requirements} (i.e., what platform/environment is needed to build and run the system), while the next chapter (System Architecture and Methodology) should explain \emph{how} you will implement and validate these requirements.
 
 
-\section{Functional Requirement}
+\section{Functional Requirements}
 \subsection{Data Acquisition and Input Handling}
 \begin{itemize}
     \item The system shall accept resting-state fMRI (rs-fMRI) scan files in standard neuroimaging formats (NIfTI, DICOM) as primary input.
@@ -24,7 +24,7 @@
     \item The system shall perform spatial normalization of each subject's brain to the MNI152 standard template to enable cross-subject comparability.
     \item The system shall apply spatial smoothing using a Gaussian kernel with a configurable Full Width at Half Maximum (FWHM) value, typically 6--8\,mm.
     \item The system shall apply temporal band-pass filtering (0.01--0.1\,Hz) to retain neural BOLD signals and suppress scanner drift and high-frequency noise.
-    \item The system shall apply the Schaefer atlas to parcellate the preprocessed brain into 200 Regions of Interest (ROIs) and extract a representative BOLD time series per ROI, producing a compact $N \times T$ matrix representation per subject.
+    \item The system shall apply the Schaefer atlas to parcellate the preprocessed brain into 200 Regions of Interest (ROIs) and extract a representative BOLD time series per ROI, producing a compact $N \times T$ matrix representation per subject~\cite{schaefer2018local}.
 \end{itemize}
 
 \subsection{Dynamic Graph Construction}
@@ -37,7 +37,7 @@
 \subsection{Model Training and Inference}
 \begin{itemize}
     \item The system shall train a Spatiotemporal Graph Transformer (STGT) comprising a spatial Graph Attention Network (GAT) and a Temporal Transformer with multi-head self-attention.
-    \item The model shall be trained using a multi-objective loss function combining Cross-Entropy Loss ($\mathcal{L}_{CE}$) for classification and InfoNCE Contrastive Loss ($\mathcal{L}_{InfoNCE}$) for representation learning, as defined in Equation~\ref{eq:loss}.
+    \item The model shall be trained using a multi-objective loss function combining Cross-Entropy Loss ($\mathcal{L}_{CE}$) for classification and InfoNCE Contrastive Loss ($\mathcal{L}_{InfoNCE}$) for representation learning, as defined in Equation~\ref{eq:loss}~\cite{oord2018representation}.
     \begin{equation}
         \mathcal{L}_{total} = \mathcal{L}_{CE} + \lambda \cdot \mathcal{L}_{InfoNCE}
         \label{eq:loss}
@@ -111,109 +111,6 @@
 \end{itemize}
 
 % ─────────────────────────────────────────────
-\section{Feasibility Analysis}
-
-\subsection{Technical Feasibility}
-
-The proposed system relies on well-established neuroimaging preprocessing tools and 
-state-of-the-art deep learning frameworks. The fMRI preprocessing pipeline can be 
-implemented using SPM12 or DPARSF, both of which are widely used, well-documented, 
-and freely available toolkits in the neuroimaging community. Standard Python libraries, 
-including PyTorch, PyTorch Geometric, and NiBabel, provide robust support for graph 
-neural network development, dynamic graph construction, and neuroimaging data 
-handling.
-
-The core model components — Graph Attention Networks (GAT), Temporal Transformers, 
-and InfoNCE-based Graph Contrastive Learning — have been individually validated in 
-prior literature and are directly implementable using existing open-source frameworks. 
-The Schaefer atlas parcellation, sliding-window dynamic graph construction, and 
-Graph-Based Integrated Gradients are established methodologies with available 
-reference implementations. The web-based clinical decision support platform can be 
-developed using standard full-stack technologies (e.g., React for the frontend, FastAPI 
-or Flask for the backend, and PostgreSQL or SQLite for the database layer), all of 
-which are within the team's competence.
-
-Compute requirements are manageable within the project scope. Training the 
-spatiotemporal graph model on the ADNI dataset can be performed using Google 
-Colab Pro, which provides GPU-accelerated computation at low cost. Local data storage 
-and backup are addressed through external hardware included in the project budget. 
-Overall, no fundamental technical barrier exists that would prevent the successful 
-implementation of the proposed system.
-
-\subsection{Operational Feasibility}
-
-The proposed system is operationally feasible within the context of an academic major 
-project. The project team consists of four members with backgrounds in electronics, 
-communication, and information engineering, providing the necessary foundation in 
-signal processing, deep learning, and software development. Supervision is provided 
-by a domain-experienced faculty advisor, ensuring consistent technical guidance 
-throughout the project lifecycle.
-
-The project schedule spans from May 2026 to March 2027, with clearly defined 
-milestones covering proposal submission, data acquisition and preprocessing, model 
-development, evaluation, and final defense. The Gantt chart presented in Appendix~A 
-demonstrates that the timeline is realistic and accounts for iterative development, 
-mid-term reviews, and documentation tasks. The ADNI dataset is publicly accessible 
-to registered academic researchers, and the team has a clear plan for obtaining the 
-required access. The web-based platform is scoped as a prototype suitable for research 
-and demonstration purposes, reducing deployment complexity. The system does not 
-target real-time clinical deployment, which further constrains the operational requirements 
-to levels achievable within the academic setting.
-
-\subsection{Economic Feasibility}
-
-The total estimated project budget is Rs.~19,800, which remains within the departmental 
-limit of Rs.~20,000. The cost structure is distributed across three categories. Software 
-and compute costs amount to Rs.~4,500, covering two months of Google Colab Pro 
-subscription for GPU-accelerated model training and three months of cloud storage. 
-Hardware costs amount to Rs.~5,500, covering a 1\,TB external hard drive for local 
-dataset backup, a USB flash drive, and thermal maintenance for compute equipment. 
-Documentation and miscellaneous costs amount to Rs.~9,800, covering printed and 
-bound report submissions across Part A and Part B as required by department guidelines, 
-presentation materials, internet access, transport, and photocopying.
-
-All primary software tools used in the project, including SPM12, PyTorch, PyTorch 
-Geometric, and NiBabel, are freely available under open-source or academic licenses, 
-eliminating licensing costs. The ADNI dataset is available at no cost to registered 
-academic researchers. The economic plan is therefore realistic, well-distributed, and 
-comfortably within the stipulated budget, making the project economically feasible.
-
-\subsection{Schedule Feasibility}
-
-The project spans approximately ten months, from May 2026 to March 2027, and is 
-organized into four sequential phases. The first phase covers proposal preparation, 
-group formation, topic finalization, and the proposal defense scheduled for June 2026. 
-The second phase, running from June to August 2026, covers ADNI dataset access, 
-fMRI preprocessing using SPM12 and DPARSF, and dynamic graph construction. The 
-third phase, from July to December 2026, covers model development including the 
-spatial GAT, Temporal Transformer, Graph Contrastive Learning module, and 
-GB-IG explainability component, followed by model evaluation. The fourth phase covers 
-report writing, mid-term defense, Part B checkpoints, and the final defense in March 
-2027.
-
-The schedule incorporates interim defense and submission milestones at regular 
-intervals, ensuring continuous progress monitoring. Parallel workstreams for 
-documentation and development reduce the risk of timeline overrun. The allocated 
-duration for each phase is proportionate to its technical complexity, making the overall 
-schedule feasible within the academic calendar.
-
-\subsection{Legal and Ethical Feasibility}
-
-The ADNI dataset is governed by a data use agreement (DUA) administered by the 
-Laboratory of Neuro Imaging (LONI). Academic researchers are permitted to access 
-and use the dataset for non-commercial research purposes upon registration and approval. 
-The project team will comply with all terms of the ADNI data use agreement, including 
-restrictions on data redistribution and requirements for citation and acknowledgement 
-in publications and reports.
-
-All deep learning models, neuroimaging tools, and software libraries used in the project 
-are either open-source or available under academic use licenses, and no proprietary 
-software requiring commercial licensing is required. The proposed system is designed 
-for research and prototype purposes only and is not intended for clinical diagnosis or 
-patient-facing deployment in its current form, which further limits regulatory obligations. 
-No human subject recruitment or primary data collection is involved, as the project 
-relies entirely on the existing ADNI dataset. The project is therefore legally and 
-ethically feasible within the scope of an academic research project.
 
 
 % \section{Functional Requirements}
@@ -249,77 +146,3 @@ ethically feasible within the scope of an academic research project.
 %     \item Project runtime/development stack: \emph{[e.g., Python 3.x + required libraries, database, web framework]}.\newline
 %           (Replace this line with the exact stack used in your implementation.)
 % \end{itemize}
-\chapter{REQUIREMENTS ANALYSIS}
-\label{chap:requirements}
-
-There are different functional, non-functional requirements and software requirements for the Home Environmental Sound Recognition System.
- 
-\section{Functional Requirements}
-The function requirements define the problem statement into modules that are achievable. It describes the core behaviors of the system. The functional requirements are:
- 
-\begin{enumerate}
-    \item \textbf{Audio Acquisition:} An INMP441 MEMS microphone shall capture real-time audio from the environment. The captured audio is sampled at a sampling rate of 16~kHz. The size of stored audio is 2 seconds per inference cycle.
- 
-    \item \textbf{Silence Detection:} The silence shall be detected in order to bypass unnecessary computation. For this, the system shall compute the RMS of each clip and should skip feature extraction if RMS is below 0.008 threshold. After skipping the feature extraction, the system shall display a listening state on the LCD.
- 
-    \item \textbf{Feature Extraction:} From the captured sample, the system should compute a feature vector of 64 dimensions. The feature vector should include MFCC mean and standard deviation, delta MFCC mean and standard deviation, zero-crossing rate, RMS energy, spectral centroid, spectral rolloff, spectral flatness, tempo, and onset strength.
-
- 
-    \item \textbf{Inference:} The system shall feed these feature vectors to a classifier to predict class along with a confidence score computed. The confidence score should be computed from the tree vote fractions.
- 
-    \item \textbf{Output:} The system displays the predicted sound class and a confidence bar on a 16$\times$2 LCD after every inference cycle.
-\end{enumerate}
- 
-\section{Non-Functional Requirements}
-The different performance metrics and constraints are defined to ensure the system is practical for real-world embedded usage. The different types of non-functional requirements are:
- 
-\begin{enumerate}
-    \item \textbf{Inference Latency:} The total time of one inference cycle shall be short enough for real time operation. During this cycle, audio should be captured, features should be extracted, machine learning models should predict and LCD should display.
- 
-    \item \textbf{Model Size:} The trained model and scalar parameter shall fit within the flash memory of the ESP32-S3. If it does not fit the flash of the module, it may lead to memory overflow.ㅤ
- 
-    \item \textbf{Accuracy:} The machine learning model shall achieve higher mean accuracy. The best model will be selected for deployment.
- 
-    \item \textbf{Robustness:} The machine learning model and the system shall be robust to the real time environment. They should perform well in presence of all variations on environmental conditions.
-\end{enumerate}
- 
-\section{System Requirements}
-This section defines hardware and software environments required for both the Model Development phase and the Edge Deployment phase.
- 
-\subsection{Development Environment (Model Training)}
-The specifications required to preprocess the dataset and train the machine learning model are: 
-\begin{itemize}
-    \item \textbf{Hardware:}
-    \begin{itemize}
-        \item Processor: Minimum Intel Core i5/Ryzen 5.ㅤ
-        \item RAM: Minimum 8 GB.
-        \item Storage: Minimum 2 GB free space.ㅤ
-    \end{itemize}
-    \item \textbf{Software Stack:}
-    \begin{itemize}
-        \item OS: Windows 10/11 or Linux (Ubuntu 20.04+).
-        \item Language: Python 3.8+.
-        \item Libraries: Librosa, NumPy, Pandas, Scikit-Learn, Matplotlib, joblib, EloquentML.
-    \end{itemize}
-\end{itemize}
- 
-\subsection{Deployment Environment (Edge Device)}
-The specifications required to run the trained model on the devices are:
-
-\begin{itemize}
-    \item \textbf{Hardware:}
-    \begin{itemize}
-        \item Microcontroller: Espressif ESP32-S3 (Xtensa 32-bit LX7
-        dual-core, 240 MHz).
-        \item Microphone: INMP441 Omnidirectional I2S MEMS microphone.
-        \item Display: 16$\times$2 parallel LCD (HD44780 compatible).
-        \item Power Supply: 5C DC.ㅤ
-    \end{itemize}
-    \item \textbf{Software Stack:}
-    \begin{itemize}
-        \item Development Platform: PlatformIO.
-        \item Audio Driver: ESP-IDF I2S driver.ㅤ
-        \item Model Inference: C++ header (\texttt{model.h})
-        generated by Eloquent ML.
-    \end{itemize}
-\end{itemize}

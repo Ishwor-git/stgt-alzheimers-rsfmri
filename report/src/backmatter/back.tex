@@ -5,6 +5,72 @@
 \chapter*{APPENDICES}
 \vspace{2em}
 \appendix
+
+\chapter{ADNI PHASE-WISE DATASET DISTRIBUTION}
+\begin{table}[H]
+    \centering
+    \caption{ADNI Phase-wise Dataset Distribution}
+    \renewcommand{\arraystretch}{1.8} % Increases row height for readability
+    \begin{tabularx}{\textwidth}{@{} l l X X X @{}}
+        \toprule
+        \textbf{Phase} & \textbf{Time Period} & \textbf{Participant Coverage} & \textbf{Key Focus} & \textbf{Data Modalities Included} \\
+        \midrule
+        ADNI-1 & 2004--2009 & Initial cohort (hundreds of subjects across CN, MCI, AD groups) & Baseline study for Alzheimer's progression & MRI, PET, CSF biomarkers, clinical tests \\
+        \midrule
+        ADNI-GO & 2009--2011 & Added early MCI and at-risk individuals & Focus on early disease detection & MRI, PET, cognitive assessments \\
+        \midrule
+        ADNI-2 & 2011--2016 & Expanded cohort (new + follow-up subjects) & Improved longitudinal tracking & MRI, rs-fMRI, PET, genetics, CSF \\
+        \midrule
+        ADNI-3 & 2016--present & Largest and most diverse cohort & Advanced biomarker and AI research & High-resolution MRI, rs-fMRI, PET, omics data \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\endgroup
+
+\chapter{DIAGNOSTIC GROUP DISTRIBUTION}
+\begin{table}[H]
+    \centering
+    % Aligning caption left to match the image style
+    \caption{Diagnostic Group Distribution (Typical Structure)}
+    \renewcommand{\arraystretch}{2}
+    \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{4.5cm} X X @{}}
+        \toprule
+        \textbf{Diagnostic Group} & \textbf{Description} & \textbf{Purpose in Research} \\
+        \midrule
+        CN (Cognitively Normal) & Healthy control subjects & Baseline comparison group \\
+        \midrule
+        MCI (Mild Cognitive \newline Impairment) & Early stage cognitive decline & Key group for early prediction models \\
+        \midrule
+        AD (Alzheimer's Disease) & Diagnosed Alzheimer's patients & Used for disease classification and severity modeling \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+
+\chapter{MODALITY DISTRIBUTION OVERVIEW}
+\begin{table}[H]
+    \centering
+    \caption{Modality Distribution Overview}
+    \renewcommand{\arraystretch}{2} % Increased padding for readability
+    \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{3.5cm} X X @{}}
+        \toprule
+        \textbf{Data Type} & \textbf{Description} & \textbf{Usage in ML/AI Models} \\
+        \midrule
+        Structural MRI & Brain anatomy (gray/white matter structure) & Atrophy detection, structural biomarkers \\
+        \midrule
+        rs-fMRI & Resting-state functional connectivity & Graph neural networks, brain connectivity modeling \\
+        \midrule
+        PET Scans & Amyloid and glucose metabolism imaging & Disease pathology detection \\
+        \midrule
+        CSF Biomarkers & Protein levels (A$\beta$, tau) & Biochemical diagnosis support \\
+        \midrule
+        Clinical Data & Cognitive tests, scores & Labeling and progression tracking \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+
 \chapter{PROJECT SCHEDULE}
 
 The project spans from May 2026 to March 2027, covering all milestones
@@ -101,7 +167,6 @@ and defense windows.
 \label{fig:project_gantt}
 \end{figure}
 
-\endgroup
 
 \chapter{PROJECT BUDGET}
 
@@ -142,11 +207,3 @@ Internet, transport \& photocopying               & Misc     & -- &   --  & 3,00
 \bottomrule
 \end{tabularx}
 \end{table}
-
-\vspace{0.5em}
-\noindent The largest single expense is GPU compute via Google Colab Pro,
-required for training the spatiotemporal graph model on the ADNI dataset.
-Hardware costs cover local data backup. Documentation costs account for all
-mandatory printed submissions across Part~A and Part~B as per department
-guidelines. The total of Rs.~19{,}800 remains within the stipulated limit of
-Rs.~20{,}000.

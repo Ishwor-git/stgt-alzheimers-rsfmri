@@ -4,9 +4,9 @@ The proposed system has several important applications in healthcare and researc
 In neuroscience research, the model can help in understanding how brain connectivity changes over time and contribute to the study of the chronnectome. It can also aid in identifying important neurobiological biomarkers such as the hippocampus and default mode network that are associated with Alzheimer's disease progression. Additionally, the system contributes to the field of explainable artificial intelligence in healthcare by making deep learning decisions more transparent and interpretable for clinicians and researchers.
 
 
-\begin{figure}
+\begin{figure}[H]
 \centering
-\includegraphics[scale=1.1]{src/images/figures/sysarch.png}
+\includegraphics[scale=0.9]{src/images/figures/sysarch.png}
 \caption{System Architecture}
 \end{figure}
 
@@ -30,7 +30,7 @@ In addition to rs-fMRI, the following auxiliary data types are used:
 Among these, rs-fMRI is used as the primary modality for constructing spatio-temporal brain graphs.
 
 \textbf{Dataset Phases}\\
-The ADNI dataset is organized into ADNI-1 (2004-2009), ADNI-GO (2009-2011), ADNI-2 (2011-2016), and ADNI-3 (2016-present) phases. Among those phases, not all phases are equally suitable for rs-fMRI based deep learning tasks. Various selection strategies are used to select the phase. ADNI-1 is not used due limited and non-standardized rs-fMRI data. ADNI-GO is partially relevant but it has limited rs-fMRI. ADNI-2 is the core dataset used for our model training. ADNI-3 is the primary dataset used for training, validation, and testing due to high quality imaging and improved protocols. 
+The ADNI dataset is organized into ADNI-1 (2004-2009), ADNI-GO (2009-2011), ADNI-2 (2011-2016), and ADNI-3 (2016-present) phases~\cite{jack2008alzheimer}. Among those phases, not all phases are equally suitable for rs-fMRI based deep learning tasks. Various selection strategies are used to select the phase. ADNI-1 is not used due limited and non-standardized rs-fMRI data. ADNI-GO is partially relevant but it has limited rs-fMRI. ADNI-2 is the core dataset used for our model training. ADNI-3 is the primary dataset used for training, validation, and testing due to high quality imaging and improved protocols. 
 Thus, ADNI-2 and ADNI-3 form the main data sources for the study.
 
 \textbf{Subject Groups and Labels}\\
@@ -111,7 +111,7 @@ The dataset includes subjects categorized into following three defined groups:
 \subsubsection{Atlas-Based Brain Parcellation and ROI Time-Series Extraction}
 Atlas-based brain parcellation is a fundamental preprocessing step in rs-fMRI analysis. It  converts the continuous 3D brain volume into a structured set of discrete and anatomically and functionally meaningful regions called Regions of Interest (ROIs). Raw rs-fMRI data consists of voxel level signals. These signals are high-dimensional and noisy. So, parcellation simplifies the brain representation by grouping voxels into predefined regions and enables efficient analysis of brain connectivity and graph-based modeling.
 The system proposes to replace millions of individual voxels with a smaller number of representative brain regions. Each ROI aggregates the activity of multiple voxels and serves as a node in a brain network graph. This makes it possible to model the brain as a structured system rather than a complex, unorganized voxel grid.
-In this study, the Schaefer atlas is used as the primary parcellation strategy because it provides a functionally informed division of the brain based on resting state connectivity patterns. The Schaefer atlas ensures that each region is functionally homogeneous and it makes it more suitable for capturing subtle changes in brain connectivity associated with Alzheimer’s disease progression. A configuration such as 200 ROIs is typically used to balance spatial resolution and computational efficiency.
+In this study, the Schaefer atlas is used as the primary parcellation strategy because it provides a functionally informed division of the brain based on resting state connectivity patterns. The Schaefer atlas ensures that each region is functionally homogeneous and it makes it more suitable for capturing subtle changes in brain connectivity associated with Alzheimer’s disease progression~\cite{schaefer2018local}. A configuration such as 200 ROIs is typically used to balance spatial resolution and computational efficiency. 
 Before applying atlas mapping, rs-fMRI data is preprocessed and aligned to a standard brain template (such as MNI space) to ensure consistency across subjects. For improved spatial accuracy, structural MRI is used as an anatomical reference for registration and normalization, allowing precise alignment of functional data across individuals. 
 Once alignment is completed, the Schaefer atlas is overlaid onto the normalized brain volume, and each voxel is assigned to a specific ROI based on its spatial location. After this step, voxel-level signals are no longer analyzed individually but they are aggregated within each ROI.For each region, the Blood Oxygen Level Dependent (BOLD) signal is averaged across all voxels at each time point. This produces a representative time-series signal for that ROI. This time series captures the temporal dynamics of neural activity in that specific functional brain region during the resting state. 
 Thus each subject’s rs-fMRI is transformed from a 4D voxel space into a compact matrix representation of size N x T, where N is the number of ROIs and T is the number of time points in the scan. In the final representation, nodes correspond to Schaefer defined ROIs and node features correspond to ROI wise BOLD time series signals, capturing temporal brain activity patterns. 
@@ -152,7 +152,7 @@ Functional Connectivity Construction step transforms temporal brain signals into
 Functional connectivity refers to the statistical relationship or synchronization between the activity of different brain regions over time. In resting-state fMRI (rs-fMRI), even when the brain is not performing any explicit task, different regions exhibit correlated fluctuations in their Blood Oxygen Level Dependent (BOLD) signals. Each Region of Interest (ROI) represents a node in the brain network. The interaction between the ROI time series defines the edges of the graph. The strength of interaction reflects functional similarity or communication between brain regions. Thus, functional connectivity allows the brain to be modeled as a complex interaction between rather than isolated regions.
 
 \subsection{Spatio-Temporal Graph Attention Network}
-The Graph Attention Network (GAN) is a deep learning architecture designed to operate on graph-structured data. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAN employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
+The Graph Attention Network (GAT) is a deep learning architecture designed to operate on graph-structured data \cite{velickovic2018gat}. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAT employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
 
 \textbf{Feature Transformation}: The input node features $h= \{h_1,\; h_2,\; \ldots,\;h_N\}$ are projected into a higher-level feature space using a shared linear transformation matrix W.
 \[
@@ -178,9 +178,9 @@ The output feature $h_i'$ for node i is generated by:
 \]
 where \gls{symb:alpha} is a non-linear activation function (e.g., ReLU or ELU).
 
-GAN solves following architectural issues:
+GAT solves following architectural issues:
 \begin{itemize}
-    \item Captures Topological Complexity: Traditional classifiers struggle with the non-Euclidean structure of the brain. GAN naturally treats the brain as a graph, preserving the connectivity patterns essential for diagnosing AD.
+    \item Captures Topological Complexity: Traditional classifiers struggle with the non-Euclidean structure of the brain. GAT naturally treats the brain as a graph, preserving the connectivity patterns essential for diagnosing AD.
     \item Biological Interpretability: By extracting the learned attention weights ($\alpha_(ij)$), our system can generate "Connectivity Heatmaps." These maps highlight the specific brain pathways that the model relies on for prediction, providing clinicians with evidence-based insights into where the neurodegeneration is most prominent.
     \item Adaptive Feature Selection: In the MCI stage, connectivity changes can be subtle. The attention mechanism acts as a filter, automatically prioritizing connections that show the most statistically significant variance between classes while suppressing noisy or redundant edges.
 \end{itemize}
@@ -188,9 +188,9 @@ GAN solves following architectural issues:
 
 
 \subsection{Graph transformer based classification}
-While GANs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
+While GATs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
 
-\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns.
+\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns \cite{vaswani2017attention}.
 The node features are projected into Queries(Q), Keys(K), and Values(V) using learnable matrices $W^Q, W^K, W^V$:
 \[
     Attention(Q,K,V) = softmax(\frac{QK^T}{\sqrt{d_k}})V
@@ -230,7 +230,7 @@ where $\tau$ is a temperature hyperparameter, and $\text{sim}(u,v)$ is the cosin
 The joint multi-task objective function is formulated as:
 
 $$\mathcal{L}_{total}=\mathcal{L}_{CE}+\lambda\mathcal{L}_{InfoNCE}$$
-where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and $\lambda$ is a regularization hyperparameter scaling the contrastive objective to control the trade-off between task-specific classification and generalized feature learning~\cite{you2020graphcontrastive}~\cite{velickovic2019dgi}.
+where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and $\lambda$ is a regularization hyperparameter scaling the contrastive objective to control the trade-off between task-specific classification and generalized feature learning~\cite{you2020graph}~\cite{velickovic2019deep}.
 
 
 
@@ -239,10 +239,84 @@ where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and 
 The proposed system incorporates a web-based clinical decision support and visualization platform. This enables clinicians and researchers to interact with the Alzheimer's disease detection framework through a user-friendly interface. The platform serves as the bridge between the end user and the underlying deep learning model, facilitating scan submission, prediction retrieval, visualization, and report generation.
 
 The primary components of the architecture are the Frontend Layer, Backend Layer, AI Inference Layer, and Database Layer.
-\begin{figure}
+\begin{figure}[H]
 \centering
-\
-\includegraphics[scale=0.58]{src/images/figures/webarch.png}
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, minimum width=3cm, minimum height=1cm, align=center},
+    groupbox/.style={rectangle, draw, inner sep=12pt},
+    arrow/.style={-{Stealth}, thick},
+    darrow/.style={-{Stealth}, dashed, thick},
+    node distance=1.4cm and 4cm
+]
+
+% Database
+\node[block, minimum width=2.8cm] (db) at (5, 0) {\textbf{Database}};
+
+% Backend nodes
+\node[block] (preproc) at (9.5, -3) {Preprocessing};
+\node[block, below=1.4cm of preproc] (reportgen) {Report generation};
+
+\node[groupbox, fit=(preproc)(reportgen)] (backend) {};
+\node[font=\bfseries] at (backend.center) {Backend};
+
+
+% Frontend nodes
+\node[block] (displayreport) at (2, -3) {display report};
+\node[block, below=1.4cm of displayreport] (brain3d) {3D brain render};
+
+\node[groupbox, fit=(displayreport)(brain3d),
+      label={[font=\bfseries]center:Frontend}] (frontend) {};
+
+% Model Inference nodes
+\node[block] (gan) at (9.5, -9.6) {GAT model};
+\node[block, below=1.4cm of gan] (transformer) {Transformer model};
+
+% Group box
+\node[groupbox, fit=(gan)(transformer)] (modelinf) {};
+
+% Title placed slightly ABOVE the top edge (no overlap)
+\node[font=\bfseries, anchor=south] 
+at ([yshift=2mm]modelinf.north) {Model Inference};
+
+% Arrow 1 (dashed): Frontend displayreport -> Backend preproc (upper dashed, going right)
+\draw[darrow] ([yshift=20pt]frontend.east) -- node[above, font=\small]{req(report)+post(img)} ([yshift=20pt]backend.west);
+
+% Arrow 2 (solid): Backend preproc -> Frontend displayreport (upper solid, going left)
+\draw[arrow] ([yshift=15pt]backend.west) -- node[below, font=\small]{image + report} ([yshift=15pt]frontend.east);
+
+% Arrow 3 (dashed): Frontend brain3d -> Backend reportgen (lower dashed, going right)
+\draw[darrow] ([yshift=-15pt]frontend.east) -- node[above, font=\small]{req (atlas data)} ([yshift=-15pt]backend.west);
+
+% Arrow 4 (solid): Backend reportgen -> Frontend brain3d (lower solid, going left)
+\draw[arrow] ([yshift=-20pt]backend.west) -- node[below, font=\small]{Response + Atlas Data} ([yshift=-20pt]frontend.east);
+
+% ---- Database connections ----
+
+% Backend to Database: dashed arrow going up-right
+\draw[darrow]
+    (backend.north) ++(0.5,0)
+    -- ++(0,2.05)
+    -- (db.east)
+    node[pos=0.25, above, font=\small]{Query req (atlas data)};
+
+% Database to Backend: solid arrow going down
+\draw[arrow] (db.south) -- ++(0,-0.6) -| 
+    node[above, font=\small, pos=0.3]{req(atlas data)} ($(backend.north) + (-0.3,0)$);
+
+% ---- Model Inference connections ----
+
+% Preprocessing to GAT (right side vertical connection)
+\draw[arrow] (preproc.east) -- ++(1,0) -- ++(0,-6.6) -- (gan.east);
+
+
+
+% Transformer to GAT
+\draw[arrow] (gan.south) -- (transformer.north);
+
+\draw[arrow]
+(transformer.west) -- ++(-1.5,0) |- (reportgen.west);
+
+\end{tikzpicture}
 \caption{Web-Based Clinical Decision Support and Visualization Platform Architecture}
 \end{figure}
 
@@ -284,7 +358,7 @@ The comparison will evaluate whether the proposed framework can improve diagnost
 Both models will be evaluated using identical datasets and train-test splits. Performance will be compared using Accuracy, Precision, Recall, F1-Score, Specificity, and Area Under the ROC Curve (AUC-ROC). In addition to classification performance, the ability of the proposed framework to provide clinically meaningful explanations will be analyzed and compared with the limited interpretability offered by ADMGCN.
 
 \subsection{Evaluation and Benchmarking of Explainability}
-The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation, the quality of explanations will be assessed using multiple criteria.
+The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation \cite{sundararajan2017axiomatic}, the quality of explanations will be assessed using multiple criteria.
 \begin{itemize}
     \item Brain Region Importance Analysis: Evaluate whether the model identifies neurologically significant regions associated with Alzheimer's Disease, such as the hippocampus, posterior cingulate cortex, and regions belonging to the Default Mode Network.
     \item Faithfulness Evaluation: Measure the impact of removing highly important nodes or edges identified by the explanation method. A significant drop in prediction confidence will indicate that the explanations are faithful to the model's decision-making process.
