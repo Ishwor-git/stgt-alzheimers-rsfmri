@@ -3,3 +3,16 @@ data/
 
 __temp__/
 **/build/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Nextflow
+work/
+.nextflow/
+.nextflow.log
+results/
