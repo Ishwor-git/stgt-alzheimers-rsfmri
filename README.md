@@ -9,23 +9,25 @@ prototype only, not a diagnostic tool.
 Ankoor Mahendru, Biraj Rijal, Ishwor Raj Pokhrel, Rohan Chauhan
 
 ## Repository layout
-- `src/preprocessing/` — DICOM→NIfTI conversion script and slice-time inspection tools
-- `pipeline/` — Nextflow pipeline wrapping the preprocessing (currently conversion only)
+- `src/preprocessing/` — DICOM→NIfTI conversion, slice-time inspection tools, and the Nextflow pipeline
+- `src/model/` — dynamic graph construction, STGT model, explainability, training
 - `report/` — project reports and documentation
 
 ## Preprocessing
 DICOM data (under `data/ADNI`) is converted to NIfTI with `dcm2niix`
-(`-z y -b y -ba y`, output `{subject}_rest.nii.gz` + `.json`) per scan,
-either via the original script or the Nextflow pipeline.
+(`-z y -b y -ba y`, output `{subject}_rest.nii.gz` + `.json`) per scan, then
+slice-time corrected with SPM12 (slice acquisition order auto-detected from the
+DICOM headers).
 
-## Run the conversion pipeline
+## Run the preprocessing pipeline
 ```
-nextflow run pipeline/main.nf -resume
+nextflow run src/preprocessing/pipeline/main.nf -resume
 ```
 Input: `data/ADNI`  ·  Output: `data/ADNI_NIFTI/{subject}/`
-(Docker with `nipy/dcm2niix` is required; `-resume` skips completed scans.)
+(Docker images `nipy/dcm2niix`, `nipy/nipype`, `spm/spm12:standalone` are
+required; `-resume` skips completed scans.)
 
 ## Status
-DICOM→NIfTI conversion is implemented. Remaining stages — slice-time
-correction, functional-connectivity graph construction, STGT model,
-explainability, benchmarking, and the web platform — are pending.
+DICOM→NIfTI conversion and slice-time correction are implemented. Remaining
+stages — motion correction, functional-connectivity graph construction, STGT
+model, explainability, benchmarking, and the web platform — are pending.
