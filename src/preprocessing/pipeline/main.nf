@@ -1,23 +1,31 @@
 #!/usr/bin/env nextflow
 
-// STGT preprocessing pipeline (DICOM -> NIfTI conversion only).
-// Source of truth for conversion logic: src/preprocessing/conversion/conversion2nii.bash
+// STGT preprocessing pipeline (DICOM -> NIfTI conversion + slice-time correction).
+// Conversion logic: src/preprocessing/conversion/conversion2nii.bash
+// Slice-order detection: src/preprocessing/slice_time/inspection/
 
 nextflow.enable.dsl = 2
 
-params.input_dir  = "$projectDir/../data/ADNI"
-params.output_dir = "$projectDir/../data/ADNI_NIFTI"
+params.input_dir  = "$projectDir/../../../data/ADNI"
+params.output_dir = "$projectDir/../../../data/ADNI_NIFTI"
 
 include { CONVERT_DICOM } from './modules/convert_dicom'
+include { DETECT_SLICE_ORDER; SLICE_TIMING } from './modules/slice_timing'
 
 workflow {
 
-    Channel.fromPath("${params.input_dir}/**/*.dcm", checkIfExists: true)
+    reads = Channel.fromPath("${params.input_dir}/**/*.dcm", checkIfExists: true)
         | map { it.parent }
         | unique
         | map { dcm_dir ->
             def subject_id = dcm_dir.parent.parent.parent.name
             [ dcm_dir, subject_id ]
         }
-        | CONVERT_DICOM
+
+    reads | CONVERT_DICOM
+    reads | DETECT_SLICE_ORDER
+
+    CONVERT_DICOM.out.nifti
+        | join(DETECT_SLICE_ORDER.out.timing, by: [1, 2])
+        | SLICE_TIMING
 }
