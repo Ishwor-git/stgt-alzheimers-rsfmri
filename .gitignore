@@ -1,4 +1,5 @@
 data/
+!docs/data/
 **/test.py
 
 __temp__/
