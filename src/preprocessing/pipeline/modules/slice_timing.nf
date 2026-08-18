@@ -79,7 +79,7 @@ process SLICE_TIMING {
     tuple path(nii), path(slice_order), path(tr), val(subject_id)
 
     output:
-    path "a${subject_id}_rest.nii", emit: nii
+    tuple val(subject_id), path("a${subject_id}_rest.nii"), emit: nii
 
     script:
     """
@@ -96,6 +96,8 @@ process SLICE_TIMING {
     refslice = floor(nslices / 2) + 1;
     spm_slice_timing(P, so, refslice, timing, 'a');
     EOF
+
+    export MCR_CACHE_ROOT=/tmp/.mcr
 
     /opt/spm12/spm12 script slice_timing.m
     """
