@@ -7,15 +7,15 @@ process CONVERT_DICOM {
 
     tag { subject_id }
 
+    publishDir "$params.output_dir", mode: 'copy', overwrite: true,
+        saveAs: { "${subject_id}/${it}" }
+
     input:
-    path dcm_dir
-    val  subject_id
+    tuple path(dcm_dir), val(subject_id)
 
     output:
-    path "${subject_id}_rest.nii.gz", emit: nifti
+    tuple val(subject_id), path("${subject_id}_rest.nii.gz"), emit: nifti
     path "${subject_id}_rest.json",   emit: json,  optional: true
-
-    publishDir "$params.output_dir/${subject_id}", mode: 'copy', overwrite: true
 
     script:
     """
