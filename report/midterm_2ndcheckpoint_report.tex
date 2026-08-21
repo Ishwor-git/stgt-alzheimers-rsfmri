@@ -1,0 +1,114 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+
+\title{Midterm 2nd Checkpoint Report \\ Preprocessing Pipeline Execution (STGT / rs-fMRI)}
+\author{STGT Project Team}
+\date{August 2026}
+
+\begin{document}
+\maketitle
+
+\section{Scope}
+This checkpoint verifies the STGT rs-fMRI preprocessing pipeline
+(\texttt{src/preprocessing/pipeline/}) end-to-end and documents the methodology,
+execution environment, results, and fixes applied. A 3-subject smoke test was run
+to validate the full 8-stage chain on this host before any larger cohort run.
+
+\section{Methodology -- Pipeline Stages}
+The pipeline is orchestrated by Nextflow (DSL2) and wraps SPM12 and supporting
+tools in Docker containers. The chain is:
+\begin{center}
+\texttt{CONVERT\_DICOM $\to$ DETECT\_SLICE\_ORDER $\to$ SLICE\_TIMING $\to$ REALIGN
+$\to$ NORMALIZE $\to$ SMOOTH $\to$ PARCELLATE $\to$ BANDPASS}
+\end{center}
+
+\begin{tabular}{llp{7.5cm}}
+\toprule
+Stage & Tool / Image & Key parameters \\
+\midrule
+DICOM$\to$NIfTI & dcm2niix (\texttt{xnat/dcm2niix}) & \texttt{-z y -b y -ba y}, output \texttt{<subj>\_rest} \\
+Slice-order detect & \texttt{stgt/slice-detect} (pydicom) & order from DICOM TriggerTime; TR in s \\
+Slice-time corr. & SPM12 \texttt{spm\_slice\_timing} & ref = mid-slice; \texttt{timing=[TA/(ns-1), TR-TA]} \\
+Motion corr. & SPM12 \texttt{spm\_realign}+\texttt{spm\_reslice} & q=0.9, fwhm=5, rtm=1, writes \texttt{rp\_*.txt}, mean img \\
+MNI norm. & SPM12 \texttt{spm\_normalise} (EPI.nii) + \texttt{spm\_write\_sn} & 4th-order interp, writes \texttt{sn\_*.mat} \\
+Smoothing & SPM12 \texttt{spm\_smooth} & \textbf{6 mm FWHM} (Gaussian) \\
+Parcellation & \texttt{stgt/parcellate} (nibabel) & Schaefer-200 (FSLMNI152\_2mm), mean BOLD/ROI $\to$ (200,T) \\
+Band-pass & \texttt{stgt/parcellate} (scipy) & 0.01--0.1 Hz Butterworth ord-2, \texttt{filtfilt}; high cutoff capped at 0.95$\times$Nyquist \\
+\bottomrule
+\end{tabular}
+
+Output contract: \texttt{data/ADNI\_NIFTI/<subj>/roi\_timeseries\_filtered.npz}
+with key \texttt{roi\_timeseries} of shape \texttt{(200, T)} (200 ROIs $\times$ T volumes).
+
+\section{Execution Environment}
+\begin{itemize}
+  \item Host: CachyOS (Arch), AMD Ryzen 7 6800HS (16 cores), 14 GB RAM, 282 GB free.
+  \item Nextflow 26.04.6; OpenJDK 26; Docker (user in \texttt{docker} group).
+  \item Images: \texttt{xnat/dcm2niix:latest}, \texttt{ghcr.io/spm/spm-docker:docker-matlab},
+        \texttt{stgt/slice-detect:latest}, \texttt{stgt/parcellate:latest} (built locally).
+  \item Run command:
+\begin{verbatim}
+nextflow run src/preprocessing/pipeline/main.nf \
+  --input_dir data/ADNI_smoke --output_dir data/ADNI_NIFTI -resume
+\end{verbatim}
+  \item Concurrency limited to 1 heavy SPM task at a time (\texttt{executor.queueSize=1},
+        SPM memory 6 GB) to avoid OOM on 14 GB RAM.
+\end{itemize}
+
+\section{Results -- Smoke Test (3 subjects)}
+Subjects: \texttt{002\_S\_0295}, \texttt{002\_S\_0413}, \texttt{002\_S\_0685}.
+Nextflow outcome: \textbf{completed=15, failed=0, cached=9}. All stages produced
+their expected outputs including the final \texttt{roi\_timeseries\_filtered.npz}.
+
+\begin{tabular}{llllll}
+\toprule
+Subject & Shape & T & TR (s) & Nyquist (Hz) & mean FD (mm) \\
+\midrule
+002\_S\_0295 & (200,140) & 140 & 6.0216 & 0.0831 & 0.294 \\
+002\_S\_0413 & (200,140) & 140 & 6.0216 & 0.0831 & 0.225 \\
+002\_S\_0685 & (200,140) & 140 & 6.0216 & 0.0831 & 0.291 \\
+\bottomrule
+\end{tabular}
+
+All subjects yield the expected \texttt{(200, T)} matrix with T=140 volumes,
+matching the ROI time-series contract. Mean framewise displacement (FD, rotation
+radius 50 mm) is 0.22--0.29 mm -- well below the 0.5 mm scrub/exclusion
+threshold, i.e. low motion, no subjects flagged.
+
+\section{Issues Resolved During Execution}
+\begin{enumerate}
+  \item \textbf{Smoothing FWHM}: changed \texttt{smooth.nf} from 8 mm to \textbf{6 mm}
+        to match the project spec (remaining.md / AGENTS.md).
+  \item \textbf{SPM smoothing crash} (\texttt{Index exceeds the number of array
+        elements (1)}): \texttt{smooth.m} iterated per-volume vol structs while
+        indexing a 1-element file list. Fixed to smooth each 4D input as a whole.
+  \item \textbf{Band-pass invalid cutoff} (\texttt{Wn must be 0<Wn<1}): for TR$\approx$6 s
+        the nominal 0.1 Hz high cutoff exceeds Nyquist ($\approx$0.083 Hz). High cutoff
+        is now capped at 0.95$\times$Nyquist; effective band 0.01--0.079 Hz for these subjects.
+  \item \textbf{Motion params not exported}: \texttt{rp\_*\_rest.txt} was produced but
+        not declared as a REALIGN output, so Nextflow did not publish it. Added
+        \texttt{path("rp\_*\_rest.txt")} to REALIGN outputs (needed for QC / scrubbing).
+  \item \textbf{Resource limits}: per-process \texttt{queueSize} directive is ignored
+        on the local executor in Nextflow 26; replaced with global
+        \texttt{executor.queueSize=1} and SPM memory 8$\to$6 GB to prevent OOM.
+  \item \textbf{Input path}: default \texttt{input\_dir} (\texttt{data/ADNI}) does not
+        exist; real data is at \texttt{data/ADNI\_data} (passed via \texttt{--input\_dir}).
+\end{enumerate}
+
+\section{Limitations / Next Steps}
+\begin{itemize}
+  \item This is a 3-subject smoke test, not the planned 10-subject (or full 50)
+        cohort; results confirm the chain is correct, not population statistics.
+  \item ADNI rs-fMRI in this subset has TR$\approx$6 s, so the high-frequency end of
+        the 0.01--0.1 Hz band cannot be physically reached; downstream modeling and
+        any cross-cohort comparison must account for this TR-dependent band narrowing.
+  \item Before a full cohort run: confirm diagnosis labels (AD/MCI/NC) are mapped from
+        \texttt{data/ADNI\_metadata} for stratified reporting and identical train/test
+        splits vs the ADMGCN baseline.
+  \item Docs (\texttt{docs/preprocessing/*.md}, \texttt{remaining.md}) still reference
+        stale image names and "not verified" status and should be refreshed.
+\end{itemize}
+
+\end{document}
