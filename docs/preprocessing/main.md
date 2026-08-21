@@ -40,9 +40,14 @@ SLICE_TIMING (SPM12) ──────► data/ADNI_NIFTI/<subject>/a<subject>_
 
 - Window/stride/filtering etc. apply to the *later* connectivity stage; this
   stage's fixed params are the dcm2niix flags and SPM `refslice` = mid-slice.
-- `input_dir = data/ADNI`, `output_dir = data/ADNI_NIFTI`.
-- Docker images: `nipy/dcm2niix:latest`, `nipy/nipype:latest`,
-  `spm/spm12:standalone`.
+- `input_dir = data/ADNI` (real data lives at `data/ADNI_data`; pass
+  `--input_dir data/ADNI_data`), `output_dir = data/ADNI_NIFTI`.
+- Docker images: `xnat/dcm2niix:latest` (conversion),
+  `stgt/slice-detect:latest` (slice-order detection; python:3.12-slim +
+  pydicom), `ghcr.io/spm/spm-docker:docker-matlab` (SPM12 r7771 standalone,
+  via `--entrypoint /usr/bin/env` + `/opt/spm12/spm12 script`),
+  `stgt/parcellate:latest` (Schaefer parcellation + band-pass; python:3.12-slim
+  + nibabel + scipy + numpy).
 
 ## Run
 
@@ -55,7 +60,20 @@ whole cohort.
 
 ## Status
 
-Conversion and slice-time correction are implemented but **not yet verified
-end-to-end** (no ADNI data on this host). See `../../remaining.md` for the ASAP
-verification checklist. Motion correction, MNI normalization, spatial smoothing,
-band-pass filtering, and Schaefer-200 ROI extraction are not yet implemented.
+All eight stages are implemented and **verified end-to-end** on a 3-subject smoke
+test (`002_S_0295`, `002_S_0413`, `002_S_0685`): `CONVERT_DICOM →
+DETECT_SLICE_ORDER → SLICE_TIMING → REALIGN → NORMALIZE → SMOOTH → PARCELLATE →
+BANDPASS`, 0 failed tasks, final `roi_timeseries_filtered.npz` of shape
+`(200, 140)` for every subject. Motion parameters (`rp_*.txt`) are published for
+QC. See `../../report/midterm_2ndcheckpoint_report.tex` for the checkpoint write-up
+and `../../remaining.md` for the run history.
+
+Key verification fixes applied:
+- Smoothing FWHM set to **6 mm** (was 8 mm).
+- `smooth.m` fixed to smooth the 4D normalized volume as a whole (SPM writes a
+  single 4D `wra*_rest.nii`; the old per-volume indexing crashed).
+- Band-pass high cutoff capped at `0.95 × Nyquist` (TR≈6 s subjects have Nyquist
+  ≈0.083 Hz, below the nominal 0.1 Hz ceiling).
+- `REALIGN` now declares/exports `rp_*_rest.txt` (was produced but not published).
+- Local executor concurrency limited to 1 SPM task (`executor.queueSize = 1`,
+  SPM memory 6 GB) to avoid OOM on the 14 GB build host.
