@@ -1,0 +1,40 @@
+\chapter*{ABSTRACT}
+\phantomsection
+\addcontentsline{toc}{chapter}{ABSTRACT}
+
+\bigskip
+
+Alzheimer's Disease (\gls{ad}) is a progressive neurodegenerative disorder that
+gradually destroys memory and cognition, while Mild Cognitive Impairment
+(\gls{mci}) represents a prodromal and clinically critical stage. Both are
+difficult to diagnose early and remain a major public-health challenge. Most
+existing neuroimaging classifiers rely on Static Functional Connectivity
+(\gls{sfc}) computed from resting-state \gls{fmri} (\gls{rsfmri}), which averages
+brain signals over the entire scan and therefore misses the time-varying
+connectivity patterns of the \emph{chronnectome}.
+
+This midterm report presents progress on a Spatiotemporal Graph Transformer
+(\gls{stgt}) for clinically interpretable early \gls{ad} detection. The brain is
+modelled as a dynamic graph over time: a spatial Graph Attention Network
+(\gls{gat}) learns region-to-region relationships within each sliding time
+window, a Temporal Transformer captures how regions evolve across windows, and
+delayed global pooling feeds a classifier trained with a joint
+Cross-Entropy~+~$\lambda\!\cdot$\gls{infonce} objective. Graph-Based Integrated
+Gradients (\gls{gbig}) provides region- and time-level explanations.
+
+\textbf{Progress to date (Part~A).} The rs-fMRI preprocessing pipeline has been
+implemented and \emph{verified end-to-end}: a Nextflow workflow wrapping
+dcm2niix and SPM12 converts DICOM to NIfTI, performs slice-time and motion
+correction, MNI152 normalization, 6\,mm smoothing, Schaefer-200 (200-ROI)
+parcellation, and 0.01--0.1\,Hz band-pass filtering. A 3-subject smoke test ran
+with \textbf{zero failed tasks}, producing the required
+\texttt{roi\_timeseries\_filtered.npz} of shape \texttt{(200,\,140)} for every
+subject, with mean framewise displacement of 0.22--0.29\,mm (well below the
+0.5\,mm scrub threshold). The STGT architecture (GAT + Temporal Transformer +
+readout) is implemented and forward-pass verified on synthetic inputs, and a
+React-based clinical decision-support prototype is functional against mock data.
+The remaining work is model training on the full cohort, explainability
+evaluation, benchmarking against ADMGCN, and system integration.
+
+\vspace{1em}
+\noindent\textit{\textbf{Keywords}}: \textit{Alzheimer, MCI, RS-FMRI, Graph Attention Network, Temporal Transformer, Graph Contrastive Learning, Integrated Gradients, Explainable AI}

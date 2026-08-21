@@ -1,0 +1,205 @@
+\chapter{METHODOLOGY}
+\label{chap:methodology}
+
+\section{System Overview}
+\label{sec:overview}
+The proposed system assists early diagnosis of Alzheimer's Disease (\gls{ad}) and
+Mild Cognitive Impairment (\gls{mci}) by treating the brain as a \emph{dynamic
+graph over time} rather than a single static connectivity matrix
+\cite{calhoun2014chronnectome,hutchison2013dynamic}. A spatial Graph Attention
+Network (\gls{gat}) learns inter-region relationships within each sliding time
+window; a Temporal Transformer models how regions evolve across windows.
+Graph-Based Integrated Gradients (\gls{gbig}) then explain every prediction in
+region- and time-level terms for clinicians
+\cite{sundararajan2017axiomatic}. Self-supervised Graph Contrastive Learning
+(\gls{gcl}) improves generalisation under limited labelled data.
+
+\begin{figure}[H]
+\centering
+\includegraphics[scale=0.9]{src/images/figures/sysarch.png}
+\caption{Overall system architecture: preprocessing $\to$ dynamic graph construction $\to$ STGT $\to$ explainability $\to$ clinical decision support.}
+\label{fig:sysarch}
+\end{figure}
+
+\section{Data Acquisition and Neuroimaging Preprocessing Pipeline}
+\label{sec:preproc}
+
+\subsection{Dataset}
+The Alzheimer's Disease Neuroimaging Initiative (ADNI) is a longitudinal,
+multicentre study providing standardised rs-fMRI, structural MRI, and clinical
+labels \cite{jack2008alzheimer}. We use ADNI-2 and ADNI-3 rs-fMRI (the phases
+with the most consistent resting-state protocols) and classify subjects into
+Cognitively Normal (\gls{cn}), \gls{mci} (sub-divided into E/EMCI and L/LMCI),
+and \gls{ad}. Auxiliary sMRI supports normalisation, and clinical labels drive
+supervised training.
+
+\subsection{Preprocessing}
+\label{sec:preproc-stages}
+The pipeline is orchestrated by a Nextflow workflow that wraps proven tools in
+Docker containers; it was verified end-to-end on a 3-subject smoke test (see
+Chapter~\ref{chap:results}). The stages are:
+
+\begin{enumerate}
+    \item \textbf{DICOM $\to$ NIfTI conversion.} \texttt{dcm2niix}
+    (\texttt{-z y -b y -ba y}) converts each rs-fMRI series to a 4D NIfTI.
+    \item \textbf{Slice-order detection.} Per-slice acquisition order is read
+    from DICOM headers (vendor private tags / \texttt{TriggerTime}) rather than
+    assumed, because standard fields are unreliable on some scanners
+    \cite{sladky2011slicetiming}.
+    \item \textbf{Slice-time correction.} SPM12 \texttt{spm\_slice\_timing}
+    aligns slices to a mid-slice reference using a sinc/Fourier interpolation,
+    with \texttt{timing = [TA/(nslices-1), TR-TA]}.
+    \item \textbf{Motion correction (realignment).} SPM12 \texttt{spm\_realign}
+    \texttt{spm\_reslice} estimates a rigid-body transform (6 parameters:
+    $x,y,z$ translation; pitch, roll, yaw) per volume and reslices to a
+    reference, writing \texttt{rp\_*\_rest.txt} motion parameters
+    \cite{friston1996movement,power2012spurious}.
+    \item \textbf{Spatial normalisation.} SPM12 \texttt{spm\_normalise} +
+    \texttt{spm\_write\_sn} maps each subject to the MNI152 template (via the
+    SPM EPI template), enabling cross-subject comparison
+    \cite{ashburner2005unified}.
+    \item \textbf{Spatial smoothing.} SPM12 \texttt{spm\_smooth} applies a
+    \textbf{6\,mm FWHM} Gaussian kernel to increase SNR and satisfy random-field
+    assumptions for inference:
+    \begin{equation}
+        G(x,y,z)=\frac{1}{(2\pi\sigma^{2})^{3/2}}
+        e^{-\frac{x^{2}+y^{2}+z^{2}}{2\sigma^{2}}},\qquad
+        \text{FWHM}=2\sqrt{2\ln 2}\,\sigma\approx 2.355\,\sigma .
+    \end{equation}
+    \item \textbf{Atlas parcellation \& ROI extraction.} The Schaefer-200 atlas
+    (200 functionally homogeneous ROIs) is overlaid on the normalised brain; the
+    BOLD signal is averaged per ROI, yielding an $N{\times}T$ matrix ($N{=}200$)
+    per subject \cite{schaefer2018local}.
+    \item \textbf{Band-pass temporal filtering.} A 2nd-order Butterworth filter
+    (zero-phase \texttt{filtfilt}) retains $0.01$--$0.1$\,Hz. Because the
+    high cutoff cannot exceed the Nyquist frequency, it     is capped at
+    $0.95\times$\text{Nyquist} (e.g.\ for TR$\approx$6\,s, the band becomes
+    0.01--0.079\,Hz).
+\end{enumerate}
+
+\section{Dynamic Graph Construction}
+\label{sec:graph}
+Each subject's $N{\times}T$ ROI matrix is segmented with a sliding window
+(step/window chosen to balance temporal resolution and sample size), and Pearson
+correlation between ROI time series within each window forms a graph snapshot:
+nodes are ROIs, edge weights are connectivity strengths. The sequence of snapshots
+is the spatio-temporal input to the model \cite{hutchison2013dynamic}.
+
+\section{Spatiotemporal Graph Transformer}
+\label{sec:stgt}
+
+\subsection{Objective Function}
+The model minimises a joint loss combining classification accuracy with
+contrastive regularisation:
+\begin{equation}
+    \mathcal{L}_{\text{total}}
+    = \mathcal{L}_{\text{CE}} + \lambda\cdot\mathcal{L}_{\text{contrastive}}
+    \label{eq:total}
+\end{equation}
+where $\lambda$ balances the two terms. The cross-entropy term is
+\begin{equation}
+    \mathcal{L}_{\text{CE}} = -\sum_{i} y_i \log(\hat{y}_i),
+    \label{eq:ce}
+\end{equation}
+and the InfoNCE contrastive term pulls augmented views of the same subject
+together while pushing different subjects apart:
+\begin{equation}
+    \mathcal{L}_{\text{infoNCE}}
+    = -\log\frac{\exp(\mathrm{sim}(z_i,z_i^{+})/\tau)}
+                 {\sum_{k\neq i}\exp(\mathrm{sim}(z_i,z_k)/\tau)}.
+    \label{eq:infonce}
+\end{equation}
+
+\subsection{Spatial Graph Attention Network (GAT)}
+\label{sec:gat}
+For each windowed graph, node features $h=\{h_1,\dots,h_N\}$ are linearly
+transformed ($h_i' = W h_i$). An attention coefficient $e_{ij}$ scores the
+importance of neighbour $j$ to node $i$; softmax normalises it to
+$\alpha_{ij}$, and the node is updated as a weighted neighbour sum:
+\begin{equation}
+    e_{ij}=a(Wh_i,Wh_j),\qquad
+    \alpha_{ij}=\frac{\exp(e_{ij})}{\sum_{k\in\mathcal{N}_i}\exp(e_{ik})},\qquad
+    h_i'=\sigma\!\left(\sum_{j\in\mathcal{N}_i}\alpha_{ij}Wh_j\right).
+    \label{eq:gat}
+\end{equation}
+Attention weights $\alpha_{ij}$ later drive spatial interpretability
+\cite{velickovic2018gat}.
+
+\subsection{Temporal Transformer}
+\label{sec:transformer}
+The sequence of per-window embeddings is fed to a Transformer encoder with global
+self-attention, letting every ROI attend to every other across time:
+\begin{equation}
+    \mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\left(
+    \frac{QK^{\top}}{\sqrt{d_k}}\right)V,
+    \label{eq:attn}
+\end{equation}
+with residual connections and layer normalisation. A readout (global average
+pooling, applied \emph{delayed} to preserve detail) yields the graph
+representation $z_G$, passed to an MLP+softmax head
+\cite{vaswani2017attention,cui2022brainnettf,he2024stgtn}.
+
+\subsection{Explainability: Graph-Based Integrated Gradients}
+\label{sec:explain}
+GB-IG attributes the prediction to input features by integrating gradients along
+a path from a baseline to the input, producing node-, edge-, and time-window-level
+importance maps that can be cross-referenced with known AD biomarkers (hippocampus,
+posterior cingulate, \gls{dmn}) \cite{sundararajan2017axiomatic}.
+
+\subsection{Training and Contrastive Learning}
+Each dynamic graph sequence receives two stochastic augmentations (node-attribute
+masking, edge perturbation) to form a positive pair; the InfoNCE loss
+(\cref{eq:infonce}) maximises mutual information of positives while minimising
+that of in-batch negatives \cite{you2020graph,velickovic2019deep}.
+
+\section{Evaluation and Benchmarking}
+\label{sec:eval}
+Performance is measured with Accuracy, Precision, Recall, Specificity, F1-Score,
+AUC-ROC, and a confusion matrix. The trained \gls{stgt} is benchmarked against
+ADMGCN (a GCN + meta-learning AD baseline) on \emph{identical} splits
+\cite{bioinformatics}; explanation faithfulness, consistency, sparsity, and
+clinical relevance are compared against ADMGCN's limited interpretability.
+
+\section{Web-Based Clinical Decision Support Platform}
+\label{sec:web}
+The framework is delivered through a web interface (upload, diagnostic dashboard,
+3D brain / attention visualisation, downloadable PDF report) backed by a
+preprocessing orchestration, inference, atlas, and report-generation service
+with a database for atlas data, scan metadata, predictions, and history.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    block/.style={rectangle, draw, minimum width=3cm, minimum height=1cm, align=center},
+    groupbox/.style={rectangle, draw, inner sep=12pt},
+    arrow/.style={-{Stealth}, thick},
+    darrow/.style={-{Stealth}, dashed, thick},
+    node distance=1.4cm and 4cm
+]
+\node[block, minimum width=2.8cm] (db) at (5, 0) {\textbf{Database}};
+\node[block] (preproc) at (9.5, -3) {Preprocessing};
+\node[block, below=1.4cm of preproc] (reportgen) {Report generation};
+\node[groupbox, fit=(preproc)(reportgen)] (backend) {};
+\node[font=\bfseries] at (backend.center) {Backend};
+\node[block] (displayreport) at (2, -3) {display report};
+\node[block, below=1.4cm of displayreport] (brain3d) {3D brain render};
+\node[groupbox, fit=(displayreport)(brain3d),
+      label={[font=\bfseries]center:Frontend}] (frontend) {};
+\node[block] (gan) at (9.5, -9.6) {GAT model};
+\node[block, below=1.4cm of gan] (transformer) {Transformer model};
+\node[groupbox, fit=(gan)(transformer)] (modelinf) {};
+\node[font=\bfseries, anchor=south]
+at ([yshift=2mm]modelinf.north) {Model Inference};
+\draw[darrow] ([yshift=20pt]frontend.east) -- node[above, font=\small]{req(report)+post(img)} ([yshift=20pt]backend.west);
+\draw[arrow] ([yshift=15pt]backend.west) -- node[below, font=\small]{image + report} ([yshift=15pt]frontend.east);
+\draw[darrow] ([yshift=-15pt]frontend.east) -- node[above, font=\small]{req (atlas data)} ([yshift=-15pt]backend.west);
+\draw[arrow] ([yshift=-20pt]backend.west) -- node[below, font=\small]{Response + Atlas Data} ([yshift=-20pt]frontend.east);
+\draw[darrow] (backend.north) ++(0.5,0) -- ++(0,2.05) -- (db.east) node[pos=0.25, above, font=\small]{Query req (atlas data)};
+\draw[arrow] (db.south) -- ++(0,-0.6) -| node[above, font=\small, pos=0.3]{req(atlas data)} ($(backend.north) + (-0.3,0)$);
+\draw[arrow] (preproc.east) -- ++(1,0) -- ++(0,-6.6) -- (gan.east);
+\draw[arrow] (gan.south) -- (transformer.north);
+\draw[arrow] (transformer.west) -- ++(-1.5,0) |- (reportgen.west);
+\end{tikzpicture}
+\caption{Web-based clinical decision support and visualisation platform architecture.}
+\label{fig:webarch}
+\end{figure}

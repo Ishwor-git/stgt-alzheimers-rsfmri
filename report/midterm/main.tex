@@ -1,0 +1,62 @@
+\documentclass[12pt]{thapathaliece}
+\errorcontextlines=999
+\DeclareUnicodeCharacter{3164}{}
+\input{vars.tex}
+
+% =====================
+% PACKAGES
+% =====================
+\usepackage{tcolorbox}
+\usepackage[table]{xcolor}
+\usepackage{graphicx}
+\graphicspath{{./src/images/figures/}{./src/images/}}
+\usepackage{glossaries}
+\usepackage{float}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{pgfgantt}
+\usepackage{pdfpages}
+\usepackage{lipsum}
+
+\input{src/frontmatter/abbreviations}
+\input{src/frontmatter/symbols}
+
+\begin{document}
+% =====================
+% FRONTMATTER
+% =====================
+\input{src/frontmatter/_coverBase}
+\clearpage
+\pagenumbering{roman}
+
+\input{src/frontmatter/abstract}
+\input{src/frontmatter/toc}
+
+% =====================
+% MAINMATTER
+% =====================
+\clearpage
+\pagenumbering{arabic}
+
+% Objectives
+\input{src/chapters/objectives}
+
+% Methodology (full: briefly includes everything)
+\input{src/chapters/methodology}
+
+% Results and Analysis (main emphasis: preprocessing execution)
+\input{src/chapters/results}
+
+% Remaining Work
+\input{src/chapters/remaining}
+
+% =====================
+% REFERENCES
+% =====================
+\renewcommand{\bibname}{REFERENCES}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
