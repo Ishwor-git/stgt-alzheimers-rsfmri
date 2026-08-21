@@ -26,11 +26,18 @@ process BANDPASS {
         tr = float(fh.read())
     fs = 1.0 / tr
     nyq = fs / 2.0
-    b, a = butter(2, [0.01 / nyq, 0.1 / nyq], btype='band')
-    padlen = min(3 * max(len(b), len(a)), ts.shape[1] - 1)
-    filtered = np.stack([
-        filtfilt(b, a, ts[i], padlen=padlen) for i in range(ts.shape[0])
-    ])
+    # The high cutoff cannot exceed the Nyquist frequency. ADNI rs-fMRI has
+    # mixed TRs; for TR ~6 s the Nyquist (~0.083 Hz) is below the nominal
+    # 0.1 Hz ceiling, so cap at 0.95*nyq to keep the band physically valid.
+    hi = min(0.1, 0.95 * nyq)
+    if hi <= 0.01:
+        filtered = ts
+    else:
+        b, a = butter(2, [0.01 / nyq, hi / nyq], btype='band')
+        padlen = min(3 * max(len(b), len(a)), ts.shape[1] - 1)
+        filtered = np.stack([
+            filtfilt(b, a, ts[i], padlen=padlen) for i in range(ts.shape[0])
+        ])
     np.savez_compressed('roi_timeseries_filtered.npz', roi_timeseries=filtered)
     EOF
     """

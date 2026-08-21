@@ -16,6 +16,7 @@ process REALIGN {
     output:
     tuple val(subject_id), path("ra*_rest*.nii", arity: '1..*'),
         path("mean*_rest.nii"), emit: realigned
+    path("rp_*_rest.txt"), emit: rp, optional: true
 
     script:
     """

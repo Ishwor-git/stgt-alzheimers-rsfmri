@@ -1,4 +1,4 @@
-// Spatial smoothing (SPM12 spm_smooth, 8mm FWHM Gaussian).
+// Spatial smoothing (SPM12 spm_smooth, 6mm FWHM Gaussian).
 // Input is the normalized 4D NIfTI (or its per-volume 3D files); smoothing
 // is applied volume-by-volume so a 4D output is produced either way.
 
@@ -26,9 +26,12 @@ process SMOOTH {
     end
     fclose(fid);
 
-    P = spm_vol(char(names));
-    for i = 1:numel(P)
-        spm_smooth(P(i), spm_file(deblank(names{i}), 'prefix', 's'), [8 8 8]);
+    % Smooth each (4D or 3D) input volume as a whole. SPM writes the
+    % normalized output as a single 4D file, so index the file list (not the
+    % per-volume vol array) to avoid an out-of-bounds names{i} lookup.
+    for i = 1:numel(names)
+        fn = names{i};
+        spm_smooth(char(fn), spm_file(deblank(fn), 'prefix', 's'), [6 6 6]);
     end
     EOF
 
