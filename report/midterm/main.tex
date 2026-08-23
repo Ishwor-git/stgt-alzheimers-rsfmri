@@ -13,13 +13,15 @@
 \usepackage{glossaries}
 \usepackage{float}
 \usepackage{tikz}
-\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc, arrows.meta}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{pgfgantt}
 \usepackage{pdfpages}
 \usepackage{lipsum}
 
+
+\makeglossaries     
 \input{src/frontmatter/abbreviations}
 \input{src/frontmatter/symbols}
 
@@ -33,6 +35,7 @@
 
 \input{src/frontmatter/abstract}
 \input{src/frontmatter/toc}
+% \printglossary[type=\acronymtype, title={ABBREVIATIONS}]
 
 % =====================
 % MAINMATTER
@@ -41,7 +44,7 @@
 \pagenumbering{arabic}
 
 % Objectives
-\input{src/chapters/objectives}
+\input{src/chapters/introduction}
 
 % Methodology (full: briefly includes everything)
 \input{src/chapters/methodology}
