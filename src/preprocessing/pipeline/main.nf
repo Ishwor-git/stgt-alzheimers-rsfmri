@@ -11,6 +11,11 @@ params.output_dir = "$projectDir/../../../data/ADNI_NIFTI"
 
 include { CONVERT_DICOM } from './modules/convert_dicom'
 include { DETECT_SLICE_ORDER; SLICE_TIMING } from './modules/slice_timing'
+include { REALIGN } from './modules/realign'
+include { NORMALIZE } from './modules/normalize'
+include { SMOOTH } from './modules/smooth'
+include { PARCELLATE } from './modules/parcellate'
+include { BANDPASS } from './modules/bandpass'
 
 workflow {
 
@@ -19,13 +24,23 @@ workflow {
         | unique
         | map { dcm_dir ->
             def subject_id = dcm_dir.parent.parent.parent.name
-            [ dcm_dir, subject_id ]
+            tuple(dcm_dir, subject_id)
         }
 
     reads | CONVERT_DICOM
     reads | DETECT_SLICE_ORDER
 
-    CONVERT_DICOM.out.nifti
-        | join(DETECT_SLICE_ORDER.out.timing, by: [1, 2])
-        | SLICE_TIMING
+    slice_timed  = SLICE_TIMING(
+        CONVERT_DICOM.out.nifti
+            | join(DETECT_SLICE_ORDER.out.timing)
+            | map { sid, nii, so, tr -> tuple(nii, so, tr, sid) }
+    )
+
+    realigned    = REALIGN(slice_timed.nii)
+    normalized   = NORMALIZE(realigned.realigned, Channel.value(params.spm_template))
+    smoothed     = SMOOTH(normalized.normalized)
+    parcellated  = PARCELLATE(smoothed.smoothed, Channel.value(params.atlas))
+    filtered     = BANDPASS(parcellated.parcellated)
+
+    filtered.filtered.view { sid, npz -> "BANDPASS complete: ${sid} -> ${npz.name}" }
 }

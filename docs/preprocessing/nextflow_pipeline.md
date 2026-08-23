@@ -54,11 +54,13 @@ CONVERT_DICOM.out.nifti
 |---|---|
 | `params` | `input_dir`, `output_dir` (see above) |
 | `docker.enabled` | `true` |
-| `process.container` | `nipy/dcm2niix:latest` (default for all) |
+| `process.container` | `xnat/dcm2niix:latest` (default for all) |
 | `errorStrategy` / `maxRetries` | `retry` / `3` |
+| `executor.queueSize` | `1` (limit SPM concurrency on the 14 GB build host) |
 | `CONVERT_DICOM` | cpus 1, memory 2 GB |
-| `DETECT_SLICE_ORDER` | container `nipy/nipype:latest`, cpus 1, memory 1 GB |
-| `SLICE_TIMING` | container `spm/spm12:standalone`, cpus 2, memory 4 GB |
+| `DETECT_SLICE_ORDER` | container `stgt/slice-detect:latest`, cpus 1, memory 1 GB |
+| `SLICE_TIMING` | container `ghcr.io/spm/spm-docker:docker-matlab`, cpus 2, memory 4 GB |
+| `REALIGN` / `NORMALIZE` / `SMOOTH` | container `ghcr.io/spm/spm-docker:docker-matlab`, cpus 4, memory 6 GB |
 
 ## Run
 
@@ -69,5 +71,8 @@ nextflow run src/preprocessing/pipeline/main.nf -resume
 ## Caveats
 
 - Requires Docker; first run pulls three images (the SPM one is multi-GB).
-- Pipeline written but **not yet verified** against real data — see
-  `../../remaining.md` for the verification checklist.
+- The per-process `queueSize` directive is ignored on the Nextflow 26 local
+  executor; concurrency is controlled globally via `executor.queueSize`.
+- Verified end-to-end on a 3-subject smoke test (0 failed tasks); see
+  `../../report/midterm_2ndcheckpoint_report.tex`. Update the default
+  `input_dir` (`data/ADNI`) to `data/ADNI_data` for the real cohort.

@@ -8,15 +8,14 @@ process DETECT_SLICE_ORDER {
     tag { subject_id }
 
     input:
-    path dcm_dir
-    val  subject_id
+    tuple path(dcm_dir), val(subject_id)
 
     output:
-    tuple path "slice_order.txt", path "tr.txt", val subject_id, emit: timing
+    tuple val(subject_id), path("slice_order.txt"), path("tr.txt"), emit: timing
 
     script:
     """
-    python - <<'EOF'
+    python3 - <<'EOF'
     import glob
     import os
 
@@ -73,16 +72,14 @@ process SLICE_TIMING {
 
     tag { subject_id }
 
+    publishDir "$params.output_dir", mode: 'copy', overwrite: true,
+        saveAs: { "${subject_id}/${it}" }
+
     input:
-    path nii
-    path slice_order
-    path tr
-    val  subject_id
+    tuple path(nii), path(slice_order), path(tr), val(subject_id)
 
     output:
-    path "a${subject_id}_rest.nii", emit: nii
-
-    publishDir "$params.output_dir/${subject_id}", mode: 'copy', overwrite: true
+    tuple val(subject_id), path("a${subject_id}_rest.nii"), emit: nii
 
     script:
     """
@@ -93,10 +90,15 @@ process SLICE_TIMING {
     so = load('${slice_order}');
     so = so(:)';
     tr = load('${tr}');
-    refslice = floor(numel(so) / 2) + 1;
-    spm_slice_timing(P, so, refslice, 'a');
+    nslices = numel(so);
+    TA = tr - tr / nslices;
+    timing = [TA / (nslices - 1), tr - TA];
+    refslice = floor(nslices / 2) + 1;
+    spm_slice_timing(P, so, refslice, timing, 'a');
     EOF
 
-    run_spm12.sh slice_timing.m
+    export MCR_CACHE_ROOT=/tmp/.mcr
+
+    /opt/spm12/spm12 script slice_timing.m
     """
 }

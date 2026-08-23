@@ -1,0 +1,119 @@
+\chapter{RESULT AND ANALYSIS}
+\label{chap:results}
+
+This chapter documents the progress achieved in Part~A, with primary emphasis
+on the \textbf{preprocessing pipeline}, which has been implemented and verified
+end-to-end. Brief status of the model-architecture and web-prototype
+workstreams is also given.
+
+\section{Preprocessing Pipeline Execution}
+\label{sec:res-preproc}
+
+\subsection{Execution Environment}
+The pipeline (\cref{sec:preproc}) was executed on a CachyOS (Arch Linux) host
+(AMD Ryzen~7 6800HS, 16 cores, 14\,GB RAM) using Nextflow~26, OpenJDK~26, and
+Docker. Four images were used: \texttt{xnat/dcm2niix:latest},
+\texttt{stgt/slice-detect:latest} (pydicom),
+\texttt{ghcr.io/spm/spm-docker:docker-matlab} (SPM12 r7771), and
+\texttt{stgt/parcellate:latest} (nibabel+scipy). Because the build host has
+limited RAM, SPM-stage concurrency was limited to one task at a time
+(\texttt{executor.queueSize=1}, SPM memory 6\,GB) to avoid out-of-memory
+failure.
+
+\subsection{Verification Result}
+A 3-subject smoke test (\texttt{002\_S\_0295}, \texttt{002\_S\_0413},
+\texttt{002\_S\_0685}) ran all eight stages
+(convert $\to$ slice-order $\to$ slice-time $\to$ realign $\to$ normalise $\to$
+smooth $\to$ parcellate $\to$ band-pass) with \textbf{0 failed tasks}
+(\texttt{completed=15, failed=0}). Every subject produced the required
+\texttt{roi\_timeseries\_filtered.npz} of shape \texttt{(200,\,T)}.
+
+\begin{table}[h]
+\centering
+\caption{Smoke-test preprocessing results (3 subjects).}
+\label{tab:preproc-results}
+\begin{tabular}{llrrrrrl}
+\toprule
+Subject & Shape & $T$ & TR (s) & Nyquist (Hz) & mean FD (mm) & Status \\
+\midrule
+002\_S\_0295 & (200,140) & 140 & 6.0216 & 0.0831 & 0.294 & pass \\
+002\_S\_0413 & (200,140) & 140 & 6.0216 & 0.0831 & 0.225 & pass \\
+002\_S\_0685 & (200,140) & 140 & 6.0216 & 0.0831 & 0.291 & pass \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All subjects yield the expected \texttt{(200,\,140)} ROI$\times$time matrix.
+The repetition time is TR$\approx$6.02\,s, giving a Nyquist frequency of
+$\approx$0.083\,Hz; consequently the band-pass high cutoff is automatically
+narrowed to 0.01--0.079\,Hz (see \cref{sec:preproc-stages}). Head motion is low:
+mean framewise displacement (FD, rotation radius 50\,mm) is
+0.22--0.29\,mm, well below the 0.5\,mm scrub/exclusion threshold, so no subjects
+are flagged for motion.
+
+\subsection{Issues Resolved During Execution}
+\label{sec:res-fixes}
+Several defects were found and fixed while verifying the chain:
+\begin{enumerate}
+    \item \textbf{Smoothing FWHM} changed from 8\,mm to \textbf{6\,mm} to match
+    the project specification.
+    \item \textbf{SPM smoothing crash} (\texttt{Index exceeds the number of array
+    elements (1)}): SPM writes a single 4D normalised volume, but the smoothing
+    script iterated per-volume while indexing a one-element file list. Fixed to
+    smooth the whole 4D volume.
+    \item \textbf{Band-pass invalid cutoff} (\texttt{Wn must be 0<Wn<1}): for
+    TR$\approx$6\,s the nominal 0.1\,Hz ceiling exceeds Nyquist; the high cutoff
+    is now capped at $0.95\times$\text{Nyquist}.
+    \item \textbf{Motion parameters not exported}: \texttt{rp\_*\_rest.txt} was
+    produced but not declared as a REALIGN output, so Nextflow did not publish
+    it; now declared and published for QC / scrubbing.
+    \item \textbf{Resource limits}: the per-process \texttt{queueSize} directive
+    is ignored on the Nextflow~26 local executor; replaced by a global
+    \texttt{executor.queueSize=1} and SPM memory 8$\to$6\,GB to prevent OOM.
+\end{enumerate}
+
+\section{Status of Other Workstreams}
+\label{sec:res-other}
+
+\subsection{Model Architecture Implementation}
+The spatial GAT and Temporal Transformer described in
+\cref{sec:gat,sec:transformer} are implemented as a modular PyTorch Geometric
+pipeline. Forward-pass verification on randomly initialised, correctly shaped
+dummy graphs confirms dimensional consistency end-to-end
+(\cref{tab:shape-check}); the InfoNCE and cross-entropy losses
+(\cref{eq:total,eq:ce,eq:infonce}) are callable. End-to-end training awaits the
+constructed dynamic graphs from the full preprocessing run.
+
+\begin{table}[h]
+\centering
+\caption{Forward-pass tensor-shape verification across pipeline stages.}
+\label{tab:shape-check}
+\begin{tabular}{ll}
+\toprule
+\textbf{Stage} & \textbf{Output Shape} \\
+\midrule
+Input (per window) & $[N{=}200,\ F]$ \\
+GAT output & $[N{=}200,\ d]$ \\
+Temporal stack & $[T,\ N,\ d]$ \\
+Temporal Transformer output & $[T,\ d]$ \\
+Global pooled representation & $[d]$ \\
+Classification output & $[3]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Web-Based Prototype}
+A functional React frontend has been built against representative mock ADNI-style
+data matching the intended inference schema. It renders a diagnostic spectrum
+bar, a dual-mode brain visualisation (ROI-importance map and animated connectome),
+an ROI-importance list, and a temporal-attention chart. No live model inference is
+connected yet; the prototype deliberately decouples frontend development from
+model training.
+
+\section{Discussion}
+The preprocessing chain is now correct and reproducible: it converts raw ADNI
+DICOM into the exact \texttt{(200,\,T)} ROI-time-series contract the downstream
+graph model consumes, with motion parameters and QC metadata exported. The
+remaining gap is scale -- the verification covers three subjects, not the full
+cohort -- and the model/explainability stages, which are implemented but not yet
+trained or evaluated. These are addressed in \cref{chap:remaining}.

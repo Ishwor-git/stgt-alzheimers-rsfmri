@@ -1,0 +1,100 @@
+\chapter{REMAINING WORK}
+\label{chap:remaining}
+
+This chapter lists the work remaining after Part~A, building directly on the
+verified preprocessing pipeline and the implemented architecture.
+
+\section{Preprocessing Scale-Up and QC}
+\label{sec:rem-preproc}
+\begin{itemize}
+    \item Run the full ADNI-2/3 rs-fMRI cohort (target 50 subjects) through the
+    verified pipeline, reusing cached stages via \texttt{-resume}.
+    \item Export a cohort QC table: per-subject shape, TR, volumes, and mean
+    framewise displacement (\texttt{qc\_motion.csv}); flag subjects exceeding the
+    0.5\,mm FD threshold for exclusion or scrubbing.
+    \item Map AD/MCI/NC diagnosis labels from \texttt{data/ADNI\_metadata} to
+    enable stratified reporting and identical train/test splits versus ADMGCN.
+\end{itemize}
+
+\section{Dynamic Graph Construction}
+\begin{itemize}
+    \item Implement sliding-window Pearson dynamic functional connectivity from
+    the $(200\times T)$ ROI series, selecting and justifying window size and step
+    (see \cref{sec:graph}).
+    \item Implement graph augmentations (node-attribute masking, edge
+    perturbation) for contrastive pairs.
+\end{itemize}
+
+\section{Model Training}
+\begin{itemize}
+    \item Train the GAT + Temporal Transformer end-to-end on the constructed
+    dynamic-graph dataset (forward-pass verified in \cref{tab:shape-check}).
+    \item Integrate the self-supervised GCL/InfoNCE module and tune
+    $\lambda$ (\cref{eq:total}), learning rate, attention heads, and window
+    configuration.
+\end{itemize}
+
+\section{Explainability Module}
+\begin{itemize}
+    \item Implement Graph-Based Integrated Gradients (\gls{gbig}) for node-,
+    edge-, and time-window attributions (\cref{sec:explain}).
+    \item Evaluate faithfulness, consistency, sparsity, and clinical relevance,
+    cross-referencing top ROIs (hippocampus, posterior cingulate, \gls{dmn})
+    against known AD biomarkers.
+\end{itemize}
+
+\section{Evaluation and Benchmarking}
+\begin{itemize}
+    \item Compute Accuracy, Precision, Recall, Specificity, F1, AUC-ROC, and
+    confusion matrices on a held-out split.
+    \item Benchmark STGT against ADMGCN on identical splits and compare
+    explanation quality \cite{bioinformatics}.
+\end{itemize}
+
+\section{System Integration}
+\begin{itemize}
+    \item Connect the trained model's inference API to the React prototype,
+    replacing mock data with live predictions, ROI importance, and temporal
+    attention.
+    \item Implement backend upload validation, preprocessing coordination,
+    report generation, and the database layer (\cref{sec:web}).
+\end{itemize}
+
+\section{Documentation and Final Defense}
+\begin{itemize}
+    \item Incorporate training, benchmarking, and explainability results into the
+    final report; prepare the Part~B checkpoint (December 2026) and final
+    defense (March 2027).
+\end{itemize}
+
+\section{Proposed Timeline}
+\begin{figure}[H]
+\centering
+\begin{ganttchart}[
+    vgrid, hgrid,
+    x unit=1.5cm, y unit chart=0.7cm,
+    title/.style={draw=none, fill=none},
+    title label font=\small,
+    bar/.style={draw, fill=black!15},
+    bar label font=\small,
+    group/.style={draw=none, fill=none},
+    group label font=\small\bfseries,
+    time slot format=integer
+]{1}{8}
+    \gantttitlelist{1/Aug,2/Sep,3/Oct,4/Nov,5/Dec,6/Jan,7/Feb,8/Mar}{1} \\
+    \ganttgroup{Part A (done)}{1}{2} \\
+    \ganttbar{Preproc full cohort + QC}{2}{3} \\
+    \ganttbar{Dynamic graph construction}{3}{4} \\
+    \ganttbar{Model training}{4}{5} \\
+    \ganttbar{Explainability eval}{5}{5} \\
+    \ganttbar{Benchmarking (ADMGCN)}{5}{6} \\
+    \ganttbar{Web integration}{6}{7} \\
+    \ganttbar{Docs + defense prep}{7}{8}
+\end{ganttchart}
+\caption{Remaining-work timeline (August 2026 -- March 2027).}
+\label{fig:timeline}
+\end{figure}
+
+The team remains on track against the established schedule, with the current
+preprocessing verification and architecture implementation corresponding
+directly to the ``Data \& Preprocessing'' and ``Model Development'' phases.
