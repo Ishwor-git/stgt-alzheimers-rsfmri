@@ -8,9 +8,8 @@ Mild Cognitive Impairment (\gls{mci}) by treating the brain as a \emph{dynamic
 graph over time} rather than a single static connectivity matrix
 \cite{calhoun2014chronnectome,hutchison2013dynamic}. A spatial Graph Attention
 Network (\gls{gat}) learns inter-region relationships within each sliding time
-window.Graph-Based Integrated Gradients (\gls{gbig}) then explain every prediction in clinical terms.
-\cite{sundararajan2017axiomatic}. Self-supervised Graph Contrastive Learning
-(\gls{gcl}) improves generalisation under limited labelled data.
+window. Graph-Based Integrated Gradients (\gls{gbig}) then explain every prediction in clinical terms
+\cite{sundararajan2017axiomatic}. \gls{gcl} improves generalisation under limited labelled data.
 
 \begin{figure}[H]
 \centering
@@ -22,57 +21,54 @@ window.Graph-Based Integrated Gradients (\gls{gbig}) then explain every predicti
 \label{sec:preproc}
 \subsection{Dataset}
 The Alzheimer's Disease Neuroimaging Initiative (ADNI) is a longitudinal,
-multicentre study that has become the de facto benchmark for neuroimaging-based
+multicentre study that has become the de-facto benchmark for neuroimaging based
 AD research, providing standardised rs-fMRI, structural MRI, and clinical
 labels collected under a common protocol across dozens of sites
-\cite{jack2008alzheimer}. This standardisation is important for our purposes:
-because acquisition parameters (scanner type, TR, sequence) are documented and
+\cite{jack2008alzheimer}. This standardisation is important for our purposes 
+because acquisition parameters are documented and
 relatively consistent within a phase, cross-subject comparison is more
 reliable than it would be with data pooled from heterogeneous, uncurated
 sources. We use ADNI-2 and ADNI-3 rs-fMRI specifically because these are the
 phases with the most consistent resting-state protocols, which reduces the
 amount of harmonisation needed downstream. Subjects are classified into three
-diagnostic groups: Cognitively Normal (\gls{cn}), \gls{mci} (further
-sub-divided into Early and Late MCI, denoted E/EMCI and L/LMCI, to capture the
-progressive nature of the prodromal stage), and \gls{ad}. Auxiliary structural
+diagnostic groups: \gls{cn}, \gls{mci} and \gls{ad}. Auxiliary structural
 MRI (sMRI) is used to support anatomical normalisation of the functional data,
 while the clinical diagnostic labels provided by ADNI drive supervised
 training of the classifier.
 
 \subsection{Preprocessing}
 \label{sec:preproc-stages}
-Raw rs-fMRI data cannot be fed directly into a graph-based model: it must
-first be corrected for scanner and subject-specific artifacts, brought into a
+Raw rs-fMRI data cannot be fed directly into a graph-based model as it must
+first be corrected for scanner and subject specific artefacts, brought into a
 common anatomical space, and reduced from voxel-level signal to a
 region-level time series that a graph can meaningfully represent. To make
 this process reproducible and portable across machines, the entire pipeline
 is orchestrated by a Nextflow workflow that wraps each processing tool in its
 own Docker container, so that results do not depend on the local software
 environment. The pipeline was verified end-to-end on a 3-subject smoke test
-before being scaled to the full cohort (see Chapter~\ref{chap:results}).
+before being scaled to the full cohort.
 
 \begin{enumerate}
-\item \textbf{DICOM $\to$ NIfTI conversion.} Clinical scanners export data in
+\item \textbf{DICOM to NIfTI conversion} Clinical scanners export data in
     DICOM format, which is not directly usable by neuroimaging analysis tools.
-\texttt{dcm2niix} (\texttt{-z y -b y -ba y}) converts each rs-fMRI series
+\texttt{dcm2niix} converts each rs-fMRI series
     into a single compressed 4D NIfTI volume, alongside a JSON sidecar of
-    acquisition metadata (e.g.\ TR, slice timing) needed by later stages.
-\item \textbf{Slice-order detection.} Because rs-fMRI is acquired one 2D
+    acquisition metadata needed by later stages.
+\item \textbf{Slice-order detection} Because rs-fMRI is acquired one 2D
     slice at a time rather than as an instantaneous 3D volume, each slice
     within a volume is technically sampled at a slightly different moment,
     which introduces a source of temporal misalignment if left uncorrected.
-    Per-slice acquisition order is read directly from DICOM headers (vendor
-    private tags / \texttt{TriggerTime}) rather than assumed from a standard
+    Per-slice acquisition order is read directly from DICOM headers rather than assumed from a standard
     field, because such fields are known to be unreliable on some scanners
 \cite{sladky2011slicetiming}.
-\item \textbf{Slice-time correction.} Using the acquisition order recovered
+\item \textbf{Slice-time correction} Using the acquisition order recovered
     above, SPM12's \texttt{spm\_slice\_timing} temporally aligns all slices
     to a common mid-slice reference point via sinc/Fourier interpolation,
     with timing parameters \texttt{[TA/(nslices-1), TR-TA]}. This ensures
     that every voxel's time series reflects the same instant, which matters
     for any subsequent analysis of dynamic (time-varying) connectivity.
-\item \textbf{Motion correction (realignment).} Even small head movements
-    during scanning (on the order of a millimetre) can introduce spurious
+\item \textbf{Motion correction (realignment)} Even small head movements
+    during scanning can introduce spurious
     signal changes that masquerade as functional connectivity, so this step
     is critical for data quality. SPM12's \texttt{spm\_realign} and
 \texttt{spm\_reslice} estimate a rigid-body transform (6 parameters: $x,y,z$
@@ -81,46 +77,43 @@ before being scaled to the full cohort (see Chapter~\ref{chap:results}).
     per-volume motion parameters are written to \texttt{rp\_*\_rest.txt} and
     later used for quality control (framewise displacement) and as motion
     regressors \cite{friston1996movement,power2012spurious}.
-\item \textbf{Spatial normalisation.} Individual brains differ substantially
-    in size and shape, so functional data cannot be compared voxel-for-voxel
+\item \textbf{Spatial normalisation} Individual brains differ substantially
+    in size and shape, so functional data cannot be compared voxel-voxel
     across subjects until it is mapped into a shared coordinate space.
     SPM12's \texttt{spm\_normalise} combined with \texttt{spm\_write\_sn}
     warps each subject's motion-corrected data into the MNI152 template space
     (via the SPM EPI template), which is the standard reference space used
     throughout the field and is what makes the subsequent atlas-based
     parcellation valid across the whole cohort \cite{ashburner2005unified}.
-\item \textbf{Spatial smoothing.} SPM12's \texttt{spm\_smooth} convolves the
-    normalised data with a \textbf{6\,mm FWHM} isotropic Gaussian kernel.
+\item \textbf{Spatial smoothing} SPM12's \texttt{spm\_smooth} convolves the
+    normalised data with a 6\,mm FWHM isotropic Gaussian kernel.
     This step increases the signal-to-noise ratio, partially compensates for
     residual inter-subject anatomical variability left after normalisation,
     and satisfies the random-field assumptions required for valid statistical
-    inference in later analyses:
+    inference in later analyses. 
 \begin{equation}
         G(x,y,z)=\frac{1}{(2\pi\sigma^{2})^{3/2}}
         e^{-\frac{x^{2}+y^{2}+z^{2}}{2\sigma^{2}}},\qquad
         \text{FWHM}=2\sqrt{2\ln 2}\,\sigma\approx 2.355\,\sigma .
 \end{equation}
-\item \textbf{Atlas parcellation \& ROI extraction.} Rather than model
+\item \textbf{Atlas-based parcellation \& ROI extraction.} Rather than model
     connectivity at the level of individual voxels, which would be
-    computationally prohibitive and highly noise-sensitive, we reduce the
+    computationally prohibitive and highly noise sensitive, we reduce the
     brain to a manageable set of functionally meaningful units. The
-    Schaefer-200 atlas (200 functionally homogeneous regions of interest,
-    or ROIs) is overlaid on each subject's normalised brain, and the BOLD
+    Schaefer-200 atlas is overlaid on each subject's normalised brain, and the BOLD
     signal is spatially averaged within each ROI at every timepoint. This
     yields a compact $N{\times}T$ matrix ($N{=}200$ regions, $T$ timepoints)
     per subject, which forms the node feature basis for the graph model
 \cite{schaefer2018local}.
-\item \textbf{Band-pass temporal filtering.} The neuronally-relevant BOLD
-    signal of interest predominantly occupies a low-frequency band; higher
+\item \textbf{Band-pass temporal filtering} The BOLD
+    signal of interest predominantly occupies a low-frequency band as higher
     frequencies are dominated by physiological noise (cardiac and
     respiratory cycles) and lower frequencies by scanner drift. A 2nd-order
-    Butterworth filter, applied in zero-phase mode via \texttt{filtfilt} to
+    Butterworth filter, applied in zero-phase mode to
     avoid introducing temporal lag, retains the $0.01$--$0.1$\,Hz band
     conventionally associated with resting-state functional connectivity.
-    Because the achievable high cutoff cannot exceed the Nyquist frequency
-    (half the sampling rate, itself set by the repetition time TR), it is
-    capped at $0.95\times$\text{Nyquist} whenever necessary; for example, at
-    TR$\approx$6\,s the effective band becomes 0.01--0.079\,Hz.
+    Because the achievable high cutoff cannot exceed the Nyquist frequency, it is
+    capped at $0.95\times$\text{Nyquist} whenever necessary.
 \end{enumerate}
 
 \section{Dynamic Graph Construction}
@@ -182,28 +175,28 @@ self-attention, letting every ROI attend to every other across time:
 \end{equation}
 with residual connections and layer normalisation. A readout (global average
 pooling, applied \emph{delayed} to preserve detail) yields the graph
-representation $z_G$, passed to an MLP+softmax head
+representation $z_G$, passed to an MLP + softmax head
 \cite{vaswani2017attention,cui2022brainnettf,he2024stgtn}.
 
 \subsection{Explainability: Graph-Based Integrated Gradients}
 \label{sec:explain}
 GB-IG attributes the prediction to input features by integrating gradients along
-a path from a baseline to the input, producing node-, edge-, and time-window-level
+a path from a baseline to the input, producing node, edge, and time-window-level
 importance maps that can be cross-referenced with known AD biomarkers (hippocampus,
 posterior cingulate, \gls{dmn}) \cite{sundararajan2017axiomatic}.
 
 \subsection{Training and Contrastive Learning}
 Each dynamic graph sequence receives two stochastic augmentations (node-attribute
-masking, edge perturbation) to form a positive pair; the InfoNCE loss
+masking, edge perturbation) to form a positive pair as the InfoNCE loss
 (\cref{eq:infonce}) maximises mutual information of positives while minimising
 that of in-batch negatives \cite{you2020graph,velickovic2019deep}.
 
 \section{Evaluation and Benchmarking}
 \label{sec:eval}
 Performance is measured with Accuracy, Precision, Recall, Specificity, F1-Score,
-AUC-ROC, and a confusion matrix. The trained \gls{stgt} is benchmarked against
-ADMGCN (a GCN + meta-learning AD baseline) on \emph{identical} splits
-\cite{bioinformatics}; explanation faithfulness, consistency, sparsity, and
+AUC-ROC, and a Confusion Matrix. The trained \gls{stgt} is benchmarked against
+ADMGCN (a GCN + meta-learning AD baseline) on identical splits
+\cite{bioinformatics} as explanation faithfulness, consistency, sparsity, and
 clinical relevance are compared against ADMGCN's limited interpretability.
 
 \section{Web-Based Clinical Decision Support Platform}

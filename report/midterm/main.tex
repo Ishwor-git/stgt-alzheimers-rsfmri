@@ -1,4 +1,5 @@
 \documentclass[12pt]{thapathaliece}
+\PassOptionsToPackage{nocompress}{cite} 
 \errorcontextlines=999
 \DeclareUnicodeCharacter{3164}{}
 \input{vars.tex}
@@ -30,12 +31,11 @@
 % FRONTMATTER
 % =====================
 \input{src/frontmatter/_coverBase}
-\clearpage
+% \clearpage
 \pagenumbering{roman}
 
 \input{src/frontmatter/abstract}
 \input{src/frontmatter/toc}
-% \printglossary[type=\acronymtype, title={ABBREVIATIONS}]
 
 % =====================
 % MAINMATTER
