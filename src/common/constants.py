@@ -1,5 +1,10 @@
-"""Shared constants for the STGT model package."""
+"""Shared constants for the STGT project."""
 
+import re
+
+# ---------------------------------------------------------------------
+# Classes
+# ---------------------------------------------------------------------
 CLASS_NAMES = ["NC", "MCI", "AD"]
 NUM_CLASSES = len(CLASS_NAMES)
 
@@ -9,3 +14,23 @@ DISCLAIMER = (
     "Research prototype output for academic study only. This is NOT a medical "
     "diagnosis and must not be used for clinical decision-making."
 )
+
+# ---------------------------------------------------------------------
+# Atlas labels (Schaefer-200 7-network cortex + Tian S1 subcortex)
+# ---------------------------------------------------------------------
+NETWORK_FULL_NAMES = {
+    "Vis": "Visual",
+    "SomMot": "Somatomotor",
+    "DorsAttn": "Dorsal Attention",
+    "SalVentAttn": "Salience / Ventral Attention",
+    "Limbic": "Limbic",
+    "Cont": "Frontoparietal Control",
+    "Default": "Default Mode",
+    "Subcortex": "Subcortex",
+}
+
+# e.g. 7Networks_LH_Default_pCunPCC_1 -> (LH, Default, pCunPCC)
+SCHAEFER_LABEL_RE = re.compile(r"^\d+Networks_(LH|RH)_([A-Za-z]+)(?:_([A-Za-z]+))?_\d+$")
+
+# e.g. HIP-rh -> (HIP, rh)
+TIAN_LABEL_RE = re.compile(r"^([A-Za-z]+(?:-[A-Za-z]+)*)-(lh|rh)$")
