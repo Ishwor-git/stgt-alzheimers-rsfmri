@@ -8,6 +8,10 @@ import re
 CLASS_NAMES = ["NC", "MCI", "AD"]
 NUM_CLASSES = len(CLASS_NAMES)
 
+# ADNI diagnosis strings -> class index
+# (ADNIMERGE uses CN / MCI / Dementia; older tables EMCI / LMCI / AD)
+LABEL_MAP = {"CN": 0, "NC": 0, "MCI": 1, "EMCI": 1, "LMCI": 1, "AD": 2, "Dementia": 2}
+
 # Attached to every prediction / explanation output (AGENTS.md guardrail:
 # outputs must never be presented as a medical diagnosis).
 DISCLAIMER = (
