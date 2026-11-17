@@ -10,7 +10,9 @@ DISCLAIMER and never uses diagnostic wording (AGENTS.md guardrail).
 import numpy as np
 import torch
 
-from ..common.constants import CLASS_NAMES, DISCLAIMER
+from stgt_common.constants.classes import CLASS_NAMES
+from stgt_common.constants.disclaimer import DISCLAIMER
+
 from .atlas import RoiAtlas
 
 

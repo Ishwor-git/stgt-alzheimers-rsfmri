@@ -12,7 +12,7 @@ import nibabel as nib
 import numpy as np
 from sqlalchemy import select
 
-from src.common.constants import (
+from stgt_common.constants.atlas import (
     ATLAS_CORTEX_LABELS,
     ATLAS_CORTEX_NIFTI,
     ATLAS_SUBCORTEX_LABELS,

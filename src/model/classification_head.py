@@ -8,7 +8,7 @@ receive these logits directly.
 
 import torch.nn as nn
 
-from ..common.constants import NUM_CLASSES
+from stgt_common.constants.classes import NUM_CLASSES
 
 
 class ClassificationHead(nn.Module):

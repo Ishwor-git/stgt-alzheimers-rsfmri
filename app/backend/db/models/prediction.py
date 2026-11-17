@@ -6,7 +6,7 @@ from typing import Optional
 from sqlalchemy import JSON, CheckConstraint, DateTime, Float, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from src.common.constants import PREDICTION_STATUS_QUEUED, PREDICTION_STATUSES
+from app.common.constants.prediction_status import PREDICTION_STATUS_QUEUED, PREDICTION_STATUSES
 
 from ..base import Base, utc_now
 

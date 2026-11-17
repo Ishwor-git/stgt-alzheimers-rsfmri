@@ -15,7 +15,7 @@ from pathlib import Path
 
 import torch
 
-from ..common.constants import MODEL_CONFIG_KEYS
+from ..common.constants.model_config import MODEL_CONFIG_KEYS
 from ..model.stgt_model import STGTModel
 
 REQUIRED_KEYS = ("model_state", "config", "window_size")

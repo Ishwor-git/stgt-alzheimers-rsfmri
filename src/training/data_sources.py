@@ -19,7 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-from ..common.constants import LABEL_MAP, NUM_CLASSES
+from stgt_common.constants.classes import NUM_CLASSES
+
+from ..common.constants.diagnosis_labels import LABEL_MAP
 from .scan_record import ScanRecord
 
 

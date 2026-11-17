@@ -5,7 +5,7 @@ Metadata for one ROI of the atlas (see atlas.py).
 from dataclasses import dataclass
 from typing import Optional
 
-from ..common.constants import NETWORK_FULL_NAMES
+from stgt_common.constants.atlas import NETWORK_FULL_NAMES
 
 
 @dataclass(frozen=True)

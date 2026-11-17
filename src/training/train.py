@@ -18,7 +18,8 @@ import torch
 import torch.nn.functional as F
 from torch_geometric.data import Data
 
-from ..common.constants import NUM_CLASSES
+from stgt_common.constants.classes import NUM_CLASSES
+
 from ..evaluation.metrics import compute_classification_metrics
 from ..graph.timeseries import window_params
 from ..model.stgt_model import STGTModel

@@ -16,7 +16,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from ..common.constants import CLASS_NAMES, NUM_CLASSES
+from stgt_common.constants.classes import CLASS_NAMES, NUM_CLASSES
 
 LABELS = list(range(NUM_CLASSES))
 

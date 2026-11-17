@@ -4,7 +4,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, computed_field
 
-from src.common.constants import NETWORK_FULL_NAMES
+from stgt_common.constants.atlas import NETWORK_FULL_NAMES
 
 
 class AtlasRoiOut(BaseModel):
