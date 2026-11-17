@@ -85,3 +85,19 @@ def test_history_newest_first(client, make_npz):
     assert second != first
     history = client.get(f"/api/scans/{sid}/predictions").json()
     assert [p["id"] for p in history] == [second, first]
+
+
+def test_report_pdf(client, make_npz):
+    sid = upload(client, make_npz)
+    pid = client.post(f"/api/scans/{sid}/predictions").json()["id"]
+    resp = client.get(f"/api/predictions/{pid}/report.pdf")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/pdf"
+    assert f"stgt_prediction_{pid}.pdf" in resp.headers["content-disposition"]
+    assert resp.content.startswith(b"%PDF")
+
+
+def test_report_pdf_errors(client, make_npz):
+    pid = _insert_queued(client, upload(client, make_npz))
+    assert client.get(f"/api/predictions/{pid}/report.pdf").status_code == 409
+    assert client.get("/api/predictions/999/report.pdf").status_code == 404
