@@ -1,6 +1,9 @@
+from pathlib import Path
+
 import pytest
 
 from src.explainability.atlas import RoiAtlas, parse_label
+from src.training.config import TrainConfig
 
 
 def test_parse_schaefer_label_with_region():
@@ -38,6 +41,18 @@ def test_from_files_orders_cortex_then_subcortex(tmp_path):
     assert atlas[2].label == "HIP-rh"
     assert atlas.networks() == ["Vis", "Default", "Subcortex", "Subcortex"]
     assert not atlas.is_placeholder
+
+
+def test_real_label_files_give_216_rois():
+    root = Path(__file__).resolve().parents[1]
+    cfg = TrainConfig()
+    atlas = RoiAtlas.from_files(root / cfg.cortex_labels, root / cfg.subcortex_labels)
+    assert len(atlas) == cfg.n_rois == 216
+    assert atlas[0].label == "7Networks_LH_Vis_1"
+    assert atlas[199].label == "7Networks_RH_Default_pCunPCC_3"
+    assert (atlas[200].region, atlas[200].hemisphere) == ("HIP", "RH")
+    assert (atlas[208].region, atlas[208].hemisphere) == ("HIP", "LH")
+    assert "Unknown" not in atlas.networks()
 
 
 def test_placeholder_warns_and_is_flagged():
