@@ -1,6 +1,6 @@
 """
-Backend fixtures: a minimal FastAPI app on a temporary SQLite DB with the
-atlas seeded. Replaced by app.backend.main.create_app once it exists (round 8).
+Backend fixtures: the real app (create_app) on a temporary storage folder,
+with the tiny model injected instead of a trained checkpoint.
 """
 
 import io
@@ -9,15 +9,11 @@ from dataclasses import asdict
 import numpy as np
 import pytest
 import torch
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.backend.db.session import init_db
-from app.backend.routers import atlas, predictions, scans
-from app.backend.services.atlas_seed import seed_atlas
+from app.backend.main import create_app
 from app.backend.services.model_service import ModelService
-from app.backend.settings import Settings, get_settings
-from src.inference.checkpoint import graph_settings
+from app.backend.settings import Settings
 from src.training.config import TrainConfig
 
 
@@ -46,27 +42,19 @@ def tiny_service(tiny_checkpoint, backend_settings):
 
 @pytest.fixture
 def make_client(backend_settings):
-    """make_client(model_service) -> TestClient; model_service=None means no checkpoint."""
+    """make_client(model_service) -> started TestClient of the real app; None = no checkpoint."""
     clients = []
 
     def _make(model_service):
-        app = FastAPI()
-        app.state.session_factory = init_db(backend_settings)
-        app.state.model_service = model_service
-        app.state.graph_settings = (model_service.graph_settings if model_service
-                                    else graph_settings(asdict(TrainConfig())))
-        with app.state.session_factory() as session:
-            seed_atlas(session, backend_settings.resources_dir)
-        app.dependency_overrides[get_settings] = lambda: backend_settings
-        for module in (atlas, scans, predictions):
-            app.include_router(module.router, prefix="/api")
+        app = create_app(backend_settings, model_service_loader=lambda _settings: model_service)
         client = TestClient(app)
+        client.__enter__()            # runs the lifespan startup (DB, atlas, model)
         clients.append(client)
         return client
 
     yield _make
     for c in clients:
-        c.close()
+        c.__exit__(None, None, None)
 
 
 @pytest.fixture
