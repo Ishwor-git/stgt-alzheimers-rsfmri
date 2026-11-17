@@ -16,7 +16,7 @@ from pathlib import Path
 import torch
 
 from ..graph.graph_construction import build_graph_sequence_from_scan
-from .data_sources import load_roi_timeseries
+from .data_sources import load_scan
 
 
 class ADNISubjectDataset:
@@ -38,10 +38,10 @@ class ADNISubjectDataset:
 
     def _build(self, record):
         cfg = self.cfg
-        ts = load_roi_timeseries(record, cfg)
+        ts, tr = load_scan(record, cfg)
         return build_graph_sequence_from_scan(
             ts,
-            record.tr,
+            tr,
             window_seconds=cfg.window_seconds,
             stride_seconds=cfg.stride_seconds,
             target_tr=cfg.target_tr,

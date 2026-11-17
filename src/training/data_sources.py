@@ -3,9 +3,11 @@ Data sources
 -------------
 Where scans and their ROI time series come from:
 
-  * Real ADNI data: a manifest CSV (scan_id, rid, label, tr) built
+  * Real ADNI data: a manifest CSV (scan_id, rid, label[, tr]) built
     separately from ADNIMERGE, plus each scan's preprocessing output
-    <data_dir>/<scan_id>/roi_timeseries_filtered.npz (key 'roi_timeseries').
+    <data_dir>/<scan_id>/roi_timeseries_filtered.npz with keys
+    'roi_timeseries' (N x T) and 'tr' (seconds, from the DICOM headers).
+    The npz TR is authoritative; a manifest TR, if given, must agree.
   * Synthetic data (tests / smoke runs): balanced classes, several visits
     per participant, mixed TRs, and a weak planted class signal so a
     working pipeline should beat chance.
@@ -22,30 +24,46 @@ from .scan_record import ScanRecord
 
 
 def load_manifest(path) -> list:
-    """CSV with columns scan_id, rid, label, tr. `label` may be a class index or an ADNI DX string."""
+    """
+    CSV with columns scan_id, rid, label and optionally tr.
+    `label` may be a class index or an ADNI DX string.
+    """
     records = []
     with open(path, newline="") as fh:
         for row in csv.DictReader(fh):
             raw = row["label"].strip()
             label = int(raw) if raw.isdigit() else LABEL_MAP[raw]
+            tr_raw = (row.get("tr") or "").strip()
             records.append(ScanRecord(
                 scan_id=row["scan_id"].strip(),
                 rid=row["rid"].strip(),
                 label=label,
-                tr=float(row["tr"]),
+                tr=float(tr_raw) if tr_raw else None,
             ))
     return records
 
 
-def load_roi_timeseries(record, cfg) -> np.ndarray:
-    """(N, T) band-passed ROI series for one scan."""
+def load_scan(record, cfg):
+    """
+    Returns (roi_timeseries (N, T), tr in seconds) for one scan.
+    For real data the TR stored in the npz is used; a manifest TR that
+    disagrees by more than 10 ms raises an error.
+    """
     if cfg.synthetic:
-        return synthetic_roi_timeseries(record, cfg)
+        return synthetic_roi_timeseries(record, cfg), record.tr
+
     path = Path(cfg.data_dir) / record.scan_id / "roi_timeseries_filtered.npz"
-    ts = np.load(path)["roi_timeseries"]
+    with np.load(path) as npz:
+        ts = npz["roi_timeseries"]
+        npz_tr = float(npz["tr"]) if "tr" in npz.files else None
     if ts.shape[0] != cfg.n_rois:
         raise ValueError(f"{path}: expected {cfg.n_rois} ROIs, found {ts.shape[0]}")
-    return ts
+
+    if npz_tr is None and record.tr is None:
+        raise ValueError(f"{path}: no TR in the npz and none in the manifest")
+    if npz_tr is not None and record.tr is not None and abs(npz_tr - record.tr) > 0.01:
+        raise ValueError(f"{path}: npz TR {npz_tr} != manifest TR {record.tr}")
+    return ts, (npz_tr if npz_tr is not None else record.tr)
 
 
 def synthetic_records(cfg) -> list:
