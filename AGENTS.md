@@ -21,7 +21,8 @@ data-efficient, and clinically interpretable.
 ## High level Core Pipeline (reference only)
 1. Preprocess rs-fMRI (slice-time correction, motion correction, MNI152
    normalization, spatial smoothing, 0.01–0.1 Hz band-pass filtering).
-2. Parcellate with Schaefer atlas (200 ROIs) → per-ROI BOLD time series.
+2. Parcellate with Schaefer-200 (cortex) + Tian S1 (subcortex, incl. hippocampus)
+   → 216 per-ROI BOLD time series.
 3. Build dynamic functional connectivity graphs via sliding-window correlation.
 4. Spatial GAT → Temporal Transformer → delayed global pooling → classifier.
 5. Train with joint loss: Cross-Entropy + λ·InfoNCE (contrastive).
@@ -40,7 +41,8 @@ data-efficient, and clinically interpretable.
 - **Data scarcity discipline**: prefer contrastive pretraining / regularization
   over architectures likely to overfit small clinical cohorts; report faithfulness,
   consistency, sparsity, and clinical relevance of explanations, not just accuracy.
-- **Reproducibility**: fixed atlas (Schaefer-200), documented window size/step,
+- **Reproducibility**: fixed atlas (Schaefer-200 + Tian S1 = 216 ROIs), window
+  size/step documented in seconds (scans resampled to a common TR),
   identical splits when benchmarking against ADMGCN.
 - **Stack constraints**: open-source only — SPM12/DPARSF, PyTorch, PyTorch
   Geometric, NiBabel; web stack (React / FastAPI-Flask / PostgreSQL-SQLite).

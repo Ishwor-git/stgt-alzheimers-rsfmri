@@ -7,8 +7,8 @@ and constraints.
 - Obtain registered access to ADNI-2 / ADNI-3 rs-fMRI (+ sMRI, labels, metadata).
 - Build the preprocessing pipeline: slice-time correction, motion correction,
   MNI152 normalization, spatial smoothing, band-pass temporal filtering.
-- Apply Schaefer-200 atlas parcellation and extract per-ROI BOLD time series
-  (N × T matrix per subject).
+- Apply Schaefer-200 (cortex) + Tian S1 (subcortex) parcellation and extract
+  per-ROI BOLD time series (216 × T matrix per scan, plus the DICOM TR).
 
 ## 2. Dynamic Graph Construction
 - Implement sliding-window Pearson-correlation functional connectivity.
