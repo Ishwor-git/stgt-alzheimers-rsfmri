@@ -1,4 +1,5 @@
 \documentclass[12pt]{thapathaliece}
+\PassOptionsToPackage{nocompress}{cite} 
 \errorcontextlines=999
 \DeclareUnicodeCharacter{3164}{}
 \input{vars.tex}
@@ -13,13 +14,15 @@
 \usepackage{glossaries}
 \usepackage{float}
 \usepackage{tikz}
-\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc, arrows.meta}
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{pgfgantt}
 \usepackage{pdfpages}
 \usepackage{lipsum}
 
+
+\makeglossaries     
 \input{src/frontmatter/abbreviations}
 \input{src/frontmatter/symbols}
 
@@ -28,7 +31,7 @@
 % FRONTMATTER
 % =====================
 \input{src/frontmatter/_coverBase}
-\clearpage
+% \clearpage
 \pagenumbering{roman}
 
 \input{src/frontmatter/abstract}
@@ -41,7 +44,7 @@
 \pagenumbering{arabic}
 
 % Objectives
-\input{src/chapters/objectives}
+\input{src/chapters/introduction}
 
 % Methodology (full: briefly includes everything)
 \input{src/chapters/methodology}

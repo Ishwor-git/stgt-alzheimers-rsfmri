@@ -20,7 +20,7 @@ verified preprocessing pipeline and the implemented architecture.
 \begin{itemize}
     \item Implement sliding-window Pearson dynamic functional connectivity from
     the $(200\times T)$ ROI series, selecting and justifying window size and step
-    (see \cref{sec:graph}).
+    (\cref{sec:graph}).
     \item Implement graph augmentations (node-attribute masking, edge
     perturbation) for contrastive pairs.
 \end{itemize}
@@ -46,7 +46,7 @@ verified preprocessing pipeline and the implemented architecture.
 \section{Evaluation and Benchmarking}
 \begin{itemize}
     \item Compute Accuracy, Precision, Recall, Specificity, F1, AUC-ROC, and
-    confusion matrices on a held-out split.
+    Confusion Matrices on a held-out split.
     \item Benchmark STGT against ADMGCN on identical splits and compare
     explanation quality \cite{bioinformatics}.
 \end{itemize}
@@ -66,35 +66,6 @@ verified preprocessing pipeline and the implemented architecture.
     final report; prepare the Part~B checkpoint (December 2026) and final
     defense (March 2027).
 \end{itemize}
-
-\section{Proposed Timeline}
-\begin{figure}[H]
-\centering
-\begin{ganttchart}[
-    vgrid, hgrid,
-    x unit=1.5cm, y unit chart=0.7cm,
-    title/.style={draw=none, fill=none},
-    title label font=\small,
-    bar/.style={draw, fill=black!15},
-    bar label font=\small,
-    group/.style={draw=none, fill=none},
-    group label font=\small\bfseries,
-    time slot format=integer
-]{1}{8}
-    \gantttitlelist{1/Aug,2/Sep,3/Oct,4/Nov,5/Dec,6/Jan,7/Feb,8/Mar}{1} \\
-    \ganttgroup{Part A (done)}{1}{2} \\
-    \ganttbar{Preproc full cohort + QC}{2}{3} \\
-    \ganttbar{Dynamic graph construction}{3}{4} \\
-    \ganttbar{Model training}{4}{5} \\
-    \ganttbar{Explainability eval}{5}{5} \\
-    \ganttbar{Benchmarking (ADMGCN)}{5}{6} \\
-    \ganttbar{Web integration}{6}{7} \\
-    \ganttbar{Docs + defense prep}{7}{8}
-\end{ganttchart}
-\caption{Remaining-work timeline (August 2026 -- March 2027).}
-\label{fig:timeline}
-\end{figure}
-
 The team remains on track against the established schedule, with the current
 preprocessing verification and architecture implementation corresponding
 directly to the ``Data \& Preprocessing'' and ``Model Development'' phases.

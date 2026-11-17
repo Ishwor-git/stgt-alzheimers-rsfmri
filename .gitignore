@@ -12,6 +12,10 @@ __pycache__/
 venv/
 *.egg-info/
 
+# Training outputs: keep the fixed benchmark split, ignore caches and checkpoints
+outputs/graph_cache/
+outputs/*.pt
+
 # Nextflow
 work/
 .nextflow/
