@@ -22,3 +22,4 @@ reportlab==5.1.0           # PDF reports (BSD licence)
 # Tests
 pytest==9.2.0
 httpx==0.28.1              # required by FastAPI's TestClient
+pypdf==7.1.0               # PDF text extraction in report tests (BSD)
