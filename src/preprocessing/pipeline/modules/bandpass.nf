@@ -1,6 +1,7 @@
 // Band-pass filtering of the ROI time series (0.01-0.1 Hz, 2nd-order
 // Butterworth applied with filtfilt for zero phase). Written as an npz with
-// the 'roi_timeseries' key (N x T) consumed by the model pipeline.
+// the 'roi_timeseries' key (N x T) and the 'tr' key (seconds), consumed by the
+// model pipeline.
 
 process BANDPASS {
 
@@ -38,7 +39,9 @@ process BANDPASS {
         filtered = np.stack([
             filtfilt(b, a, ts[i], padlen=padlen) for i in range(ts.shape[0])
         ])
-    np.savez_compressed('roi_timeseries_filtered.npz', roi_timeseries=filtered)
+    # TR (seconds, from the DICOM headers) is saved alongside the series: the
+    # model resamples every scan to a common TR before windowing.
+    np.savez_compressed('roi_timeseries_filtered.npz', roi_timeseries=filtered, tr=tr)
     EOF
     """
 }
