@@ -16,7 +16,7 @@ warns; it never invents clinical names.
 import warnings
 from pathlib import Path
 
-from ..common.constants import SCHAEFER_LABEL_RE, TIAN_LABEL_RE
+from ..common.constants.atlas_labels import SCHAEFER_LABEL_RE, TIAN_LABEL_RE
 from .roi_info import RoiInfo
 
 

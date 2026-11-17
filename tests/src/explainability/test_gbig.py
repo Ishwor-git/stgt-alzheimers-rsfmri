@@ -1,6 +1,6 @@
 import numpy as np
 
-from conftest import N_ROIS
+from tests.shared import N_ROIS
 from src.explainability.gbig import graph_integrated_gradients
 
 
@@ -26,3 +26,11 @@ def test_output_shapes(tiny_model, make_seq):
 def test_explicit_target_class(tiny_model, make_seq):
     res = graph_integrated_gradients(tiny_model, make_seq(40, 3), target_class=2, steps=4)
     assert res.target_class == 2
+
+
+def test_probabilities_match_forward_pass(tiny_model, make_seq):
+    res = graph_integrated_gradients(tiny_model, make_seq(40, 4), steps=4)
+    assert res.probabilities.shape == (3,)
+    assert abs(res.probabilities.sum() - 1.0) < 1e-5
+    assert abs(res.probabilities[res.target_class] - res.f_input) < 1e-6
+    assert res.target_class == int(res.probabilities.argmax())

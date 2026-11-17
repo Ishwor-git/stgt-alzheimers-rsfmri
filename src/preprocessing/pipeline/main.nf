@@ -39,7 +39,14 @@ workflow {
     realigned    = REALIGN(slice_timed.nii)
     normalized   = NORMALIZE(realigned.realigned, Channel.value(params.spm_template))
     smoothed     = SMOOTH(normalized.normalized)
-    parcellated  = PARCELLATE(smoothed.smoothed, Channel.value(params.atlas))
+    // TR from the DICOM headers (DETECT_SLICE_ORDER), joined back in by subject_id
+    parcellated  = PARCELLATE(
+        smoothed.smoothed
+            | join(DETECT_SLICE_ORDER.out.timing)
+            | map { sid, files, so, tr -> tuple(sid, files, tr) },
+        Channel.value(params.atlas),
+        Channel.value(params.subcortex_atlas)
+    )
     filtered     = BANDPASS(parcellated.parcellated)
 
     filtered.filtered.view { sid, npz -> "BANDPASS complete: ${sid} -> ${npz.name}" }

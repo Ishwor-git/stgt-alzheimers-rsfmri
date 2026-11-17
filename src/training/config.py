@@ -13,10 +13,12 @@ from typing import Optional
 class TrainConfig:
     # --- data ---
     data_dir: str = "data/ADNI_NIFTI"          # pipeline output: <scan_id>/roi_timeseries_filtered.npz
-    manifest_path: str = "data/manifest.csv"   # columns: scan_id, rid, label, tr
-    n_rois: int = 200                          # 216 once Tian S1 is added
-    cortex_labels: Optional[str] = None        # Schaefer label .txt (for reports)
-    subcortex_labels: Optional[str] = None     # Tian label .txt
+    manifest_path: str = "data/manifest.csv"   # columns: scan_id, rid, label[, tr]
+    n_rois: int = 216                          # Schaefer-200 cortex + Tian S1 subcortex
+    cortex_labels: Optional[str] = (
+        "src/preprocessing/pipeline/resources/Schaefer2018_200Parcels_7Networks_order.txt")
+    subcortex_labels: Optional[str] = (
+        "src/preprocessing/pipeline/resources/Tian_Subcortex_S1_3T_label.txt")
 
     # --- graph construction ---
     window_seconds: float = 90.0

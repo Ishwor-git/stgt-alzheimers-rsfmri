@@ -10,7 +10,9 @@ DISCLAIMER and never uses diagnostic wording (AGENTS.md guardrail).
 import numpy as np
 import torch
 
-from ..common.constants import CLASS_NAMES, DISCLAIMER
+from stgt_common.constants.classes import CLASS_NAMES
+from stgt_common.constants.disclaimer import DISCLAIMER
+
 from .atlas import RoiAtlas
 
 
@@ -82,7 +84,8 @@ def build_explanation_report(
     win_norm = win_scores / (win_scores.max() + 1e-12)
     top_windows = []
     for w in sorted(np.argsort(win_norm)[::-1][:top_k_windows]):
-        entry = {"window": int(w), "score": round(float(win_norm[w]), 4)}
+        w = int(w)  # numpy int64 is not JSON-serialisable
+        entry = {"window": w, "score": round(float(win_norm[w]), 4)}
         if window_seconds is not None and stride_seconds is not None:
             entry["start_s"] = round(w * stride_seconds, 1)
             entry["end_s"] = round(w * stride_seconds + window_seconds, 1)

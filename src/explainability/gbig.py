@@ -120,4 +120,5 @@ def graph_integrated_gradients(model, graph_sequence, target_class=None,
         f_input=f_input,
         f_baseline=f_baseline,
         attribution_sum=attribution_sum,
+        probabilities=probs.cpu().numpy(),
     )

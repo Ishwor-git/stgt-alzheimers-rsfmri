@@ -1,24 +1,12 @@
 """Shared pytest fixtures. Tiny sizes so every test runs in seconds on CPU."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import pytest
 import torch
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from src.graph.graph_construction import build_dynamic_graph_sequence  # noqa: E402
-from src.model.stgt_model import STGTModel  # noqa: E402
-
-N_ROIS = 20
-WINDOW = 10   # volumes -> T=60 gives 11 windows, T=40 gives 7
-STRIDE = 5
-TOP_K = 4
-D_MODEL = 8
+from src.graph.graph_construction import build_dynamic_graph_sequence
+from src.model.stgt_model import STGTModel
+from tests.shared import D_MODEL, N_ROIS, STRIDE, TOP_K, WINDOW
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ import pytest
 import torch
 import torch.nn.functional as F
 
-from src.common.constants import DISCLAIMER
+from stgt_common.constants.disclaimer import DISCLAIMER
 from src.explainability.gbig import graph_integrated_gradients
 from src.explainability.report import build_explanation_report, format_prediction
 

@@ -56,7 +56,9 @@ process DETECT_SLICE_ORDER {
 
     tr = _to_float(records[0]['repetition_time'])
     if tr is None:
-        tr = 2.0  # fallback only; verified on real data in remaining.md
+        # No silent fallback: a guessed TR would corrupt slice timing,
+        # band-pass filtering and the model's time windows.
+        raise SystemExit("RepetitionTime (0018,0080) missing from DICOM headers in ${dcm_dir}")
     elif tr > 100:
         tr = tr / 1000.0  # milliseconds -> seconds
 

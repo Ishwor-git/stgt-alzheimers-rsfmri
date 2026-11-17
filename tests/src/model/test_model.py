@@ -1,7 +1,7 @@
 import torch
 import torch.nn.functional as F
 
-from conftest import D_MODEL, N_ROIS
+from tests.shared import D_MODEL, N_ROIS
 
 
 def test_forward_shapes_and_masked_pooling(tiny_model, make_seq):
