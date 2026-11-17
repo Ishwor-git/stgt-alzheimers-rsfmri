@@ -4,9 +4,11 @@ atlas seeded. Replaced by app.backend.main.create_app once it exists (round 8).
 """
 
 import io
+from dataclasses import asdict
 
 import numpy as np
 import pytest
+import torch
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -48,3 +50,15 @@ def make_npz():
         np.savez(buf, roi_timeseries=rng.standard_normal((n_rois, n_vols)), tr=np.float64(tr))
         return buf.getvalue()
     return _make
+
+
+@pytest.fixture
+def tiny_checkpoint(tmp_path, tiny_model):
+    """tiny_model saved like train.main does; 30 s windows at TR 3 s = its 10-volume input."""
+    cfg = TrainConfig(gat_hidden=8, d_model=8, gat_heads=2, transformer_heads=2,
+                      transformer_layers=1, transformer_ff=16, classifier_hidden=8, proj_dim=8,
+                      window_seconds=30.0, stride_seconds=15.0, target_tr=3.0, top_k_edges=4)
+    path = tmp_path / "tiny_ckpt.pt"
+    torch.save({"model_state": tiny_model.state_dict(), "config": asdict(cfg), "window_size": 10,
+                "best_epoch": 1, "val_metrics": {}, "test_metrics": {}}, path)
+    return path

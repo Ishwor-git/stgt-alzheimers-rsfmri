@@ -5,9 +5,9 @@ from dataclasses import asdict, replace
 import pytest
 import torch
 
-from tests.shared import D_MODEL, WINDOW
-from src.inference.checkpoint import load_checkpoint
+from src.inference.checkpoint import graph_settings, load_checkpoint
 from src.training.config import TrainConfig
+from tests.shared import D_MODEL, WINDOW
 
 # Matches the tiny_model fixture in conftest.py
 TINY_CFG = TrainConfig(
@@ -75,3 +75,9 @@ def test_config_weight_mismatch_raises(tmp_path, tiny_model):
     _save(path, tiny_model, replace(TINY_CFG, d_model=2 * D_MODEL))
     with pytest.raises(RuntimeError):
         load_checkpoint(path)
+
+
+def test_graph_settings_from_config():
+    g = graph_settings(asdict(TINY_CFG))
+    assert g == {"n_rois": 216, "window_seconds": 90.0, "stride_seconds": 15.0,
+                 "target_tr": 3.0, "top_k_edges": 10}
