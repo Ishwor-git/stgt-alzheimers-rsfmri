@@ -1,6 +1,7 @@
-"""Queue predictions, poll their status, fetch full explanations."""
+"""Queue predictions, poll their status, fetch full explanations and PDF reports."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -14,6 +15,7 @@ from ..db.models import Prediction, Scan
 from ..db.session import get_db
 from ..schemas.explanation_out import ExplanationOut
 from ..schemas.prediction_out import PredictionOut
+from ..services.pdf_report import get_or_create_report
 from ..services.prediction_runner import queue_prediction, run_prediction
 from ..settings import Settings, get_settings
 
@@ -83,3 +85,16 @@ def get_explanation(prediction_id: int, db: Session = Depends(get_db)):
         raise HTTPException(409, f"Prediction {prediction_id} is {pred.status}; "
                                  "explanation is available once it is done")
     return ExplanationOut.from_row(pred)
+
+
+@router.get("/predictions/{prediction_id}/report.pdf", response_class=FileResponse)
+def get_report_pdf(prediction_id: int, db: Session = Depends(get_db),
+                   settings: Settings = Depends(get_settings)):
+    """PDF report (generated on first request, then served from storage)."""
+    pred = _prediction_or_404(db, prediction_id)
+    if pred.status != PREDICTION_STATUS_DONE:
+        raise HTTPException(409, f"Prediction {prediction_id} is {pred.status}; "
+                                 "the report is available once it is done")
+    path = get_or_create_report(db, settings, pred)
+    return FileResponse(path, media_type="application/pdf",
+                        filename=f"stgt_prediction_{prediction_id}.pdf")
