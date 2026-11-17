@@ -1,0 +1,24 @@
+# Exact versions of the `stgt` conda environment (Python 3.11) the code is tested with.
+#
+# torch: CPU wheels  -> pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+#        Colab GPU   -> keep Colab's preinstalled CUDA torch
+
+# Core (model, graph, explainability)
+torch==2.15.0
+torch-geometric==2.8.1
+numpy==2.4.6
+scikit-learn==1.9.1
+nibabel==5.5.0
+
+# Backend
+fastapi==0.163.1
+uvicorn[standard]==0.54.0
+SQLAlchemy==2.1.9
+pydantic==2.14.3
+pydantic-settings==2.16.3
+python-multipart==0.0.34   # required by FastAPI for file uploads
+reportlab==5.1.0           # PDF reports (BSD licence)
+
+# Tests
+pytest==9.2.0
+httpx==0.28.1              # required by FastAPI's TestClient

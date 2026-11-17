@@ -21,3 +21,7 @@ work/
 .nextflow/
 .nextflow.log*
 results/
+
+# Backend runtime data (uploads, generated reports, SQLite DB) and local env
+app/backend/storage/
+.env
