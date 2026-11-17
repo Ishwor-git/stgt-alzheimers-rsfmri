@@ -5,7 +5,7 @@ from dataclasses import asdict, replace
 import pytest
 import torch
 
-from conftest import D_MODEL, WINDOW
+from tests.shared import D_MODEL, WINDOW
 from src.inference.checkpoint import load_checkpoint
 from src.training.config import TrainConfig
 

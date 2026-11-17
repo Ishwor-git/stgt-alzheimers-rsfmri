@@ -1,9 +1,8 @@
-from pathlib import Path
-
 import pytest
 
 from src.explainability.atlas import RoiAtlas, parse_label
 from src.training.config import TrainConfig
+from tests.shared import REPO_ROOT
 
 
 def test_parse_schaefer_label_with_region():
@@ -44,9 +43,8 @@ def test_from_files_orders_cortex_then_subcortex(tmp_path):
 
 
 def test_real_label_files_give_216_rois():
-    root = Path(__file__).resolve().parents[1]
     cfg = TrainConfig()
-    atlas = RoiAtlas.from_files(root / cfg.cortex_labels, root / cfg.subcortex_labels)
+    atlas = RoiAtlas.from_files(REPO_ROOT / cfg.cortex_labels, REPO_ROOT / cfg.subcortex_labels)
     assert len(atlas) == cfg.n_rois == 216
     assert atlas[0].label == "7Networks_LH_Vis_1"
     assert atlas[199].label == "7Networks_RH_Default_pCunPCC_3"

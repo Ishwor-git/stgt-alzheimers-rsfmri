@@ -1,6 +1,6 @@
 import numpy as np
 
-from conftest import N_ROIS
+from tests.shared import N_ROIS
 from src.explainability.gbig import graph_integrated_gradients
 
 
