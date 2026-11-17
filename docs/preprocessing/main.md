@@ -46,8 +46,20 @@ SLICE_TIMING (SPM12) ──────► data/ADNI_NIFTI/<subject>/a<subject>_
   `stgt/slice-detect:latest` (slice-order detection; python:3.12-slim +
   pydicom), `ghcr.io/spm/spm-docker:docker-matlab` (SPM12 r7771 standalone,
   via `--entrypoint /usr/bin/env` + `/opt/spm12/spm12 script`),
-  `stgt/parcellate:latest` (Schaefer parcellation + band-pass; python:3.12-slim
+  `stgt/parcellate:latest` (parcellation + band-pass; python:3.12-slim
   + nibabel + scipy + numpy).
+- Atlas: Schaefer-200 7-network (`atlas`) + Tian S1 3T subcortex
+  (`subcortex_atlas`), both FSL MNI152 2 mm (91×109×91), merged in `PARCELLATE`
+  into **216 ROIs** (Schaefer → ROI 0–199, Tian → ROI 200–215; cortex wins on
+  the 74 overlapping voxels). Label files for reports:
+  `resources/Schaefer2018_200Parcels_7Networks_order.txt`,
+  `resources/Tian_Subcortex_S1_3T_label.txt`.
+- TR: read **only from the DICOM headers** (`DETECT_SLICE_ORDER` → `tr.txt`,
+  hard error if missing), joined into `PARCELLATE` (warns if the NIfTI header
+  disagrees) and saved by `BANDPASS` into the npz as `tr`.
+
+Final output per scan: `data/ADNI_NIFTI/<subject>/roi_timeseries_filtered.npz`
+with keys `roi_timeseries` (216 × T) and `tr` (seconds).
 
 ## Run
 
@@ -64,7 +76,9 @@ All eight stages are implemented and **verified end-to-end** on a 3-subject smok
 test (`002_S_0295`, `002_S_0413`, `002_S_0685`): `CONVERT_DICOM →
 DETECT_SLICE_ORDER → SLICE_TIMING → REALIGN → NORMALIZE → SMOOTH → PARCELLATE →
 BANDPASS`, 0 failed tasks, final `roi_timeseries_filtered.npz` of shape
-`(200, 140)` for every subject. Motion parameters (`rp_*.txt`) are published for
+`(200, 140)` for every subject. *(Before the Tian S1 / DICOM-TR change; outputs
+must be regenerated with `-resume`, which re-runs only PARCELLATE and BANDPASS,
+to get the 216-ROI npz with `tr`.)* Motion parameters (`rp_*.txt`) are published for
 QC. See `../../report/midterm_2ndcheckpoint_report.tex` for the checkpoint write-up
 and `../../remaining.md` for the run history.
 

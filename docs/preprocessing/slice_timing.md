@@ -55,8 +55,9 @@ Logic:
 2. Sort them by `trigger_time` (acquired-earliest first).
 3. `slice_order.txt` = the `slice_number_mr` values in that order; fallback to
    `1..num_slices` if the private tag is absent.
-4. `tr.txt` = `RepetitionTime` converted ms→s; fallback `2.0` if absent
-   (fallbacks flagged for verification in `remaining.md`).
+4. `tr.txt` = `RepetitionTime` converted ms→s; the scan **fails** if the tag is
+   absent (no guessed TR). This TR is also used downstream by `PARCELLATE`,
+   `BANDPASS` and the model.
 
 ## SLICE_TIMING
 

@@ -11,8 +11,8 @@ of the pipeline expects.
   from ADNI as needed.
 - **Subjects**: three diagnostic groups — **NC** (normal control), **MCI** (mild
   cognitive impairment), **AD** (Alzheimer's disease).
-- **Atlas**: Schaefer-200 parcellation (200 ROIs) is the fixed reference atlas
-  for all ROI-level analysis.
+- **Atlas**: Schaefer-200 (cortex) + Tian S1 (subcortex, incl. hippocampus and
+  amygdala) = 216 ROIs is the fixed reference atlas for all ROI-level analysis.
 - **Constraints**: research prototype only; no PHI beyond what ADNI provides; no
   re-identification attempts; ADNI data-use agreements respected.
 
