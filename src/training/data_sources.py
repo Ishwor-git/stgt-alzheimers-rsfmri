@@ -20,6 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from stgt_common.constants.classes import NUM_CLASSES
+from stgt_common.constants.scan_file import NPZ_TIMESERIES_KEY, NPZ_TR_KEY, SCAN_FILENAME
 
 from ..common.constants.diagnosis_labels import LABEL_MAP
 from .scan_record import ScanRecord
@@ -54,10 +55,10 @@ def load_scan(record, cfg):
     if cfg.synthetic:
         return synthetic_roi_timeseries(record, cfg), record.tr
 
-    path = Path(cfg.data_dir) / record.scan_id / "roi_timeseries_filtered.npz"
+    path = Path(cfg.data_dir) / record.scan_id / SCAN_FILENAME
     with np.load(path) as npz:
-        ts = npz["roi_timeseries"]
-        npz_tr = float(npz["tr"]) if "tr" in npz.files else None
+        ts = npz[NPZ_TIMESERIES_KEY]
+        npz_tr = float(npz[NPZ_TR_KEY]) if NPZ_TR_KEY in npz.files else None
     if ts.shape[0] != cfg.n_rois:
         raise ValueError(f"{path}: expected {cfg.n_rois} ROIs, found {ts.shape[0]}")
 
