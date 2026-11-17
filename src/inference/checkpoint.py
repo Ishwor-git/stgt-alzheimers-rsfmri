@@ -15,7 +15,7 @@ from pathlib import Path
 
 import torch
 
-from ..common.constants.model_config import MODEL_CONFIG_KEYS
+from ..common.constants.model_config import GRAPH_CONFIG_KEYS, MODEL_CONFIG_KEYS
 from ..model.stgt_model import STGTModel
 
 REQUIRED_KEYS = ("model_state", "config", "window_size")
@@ -44,3 +44,8 @@ def load_checkpoint(path, device="cpu"):
     model.load_state_dict(ckpt["model_state"])  # strict: fails on any mismatch
     model.to(device).eval()
     return model, config, window_size
+
+
+def graph_settings(config):
+    """Graph-construction settings a checkpoint was trained with (dict)."""
+    return {k: config[k] for k in GRAPH_CONFIG_KEYS}

@@ -12,3 +12,6 @@ MODEL_CONFIG_KEYS = (
     "dropout",
     "proj_dim",
 )
+
+# TrainConfig fields that define graph construction; inference must reuse them unchanged
+GRAPH_CONFIG_KEYS = ("n_rois", "window_seconds", "stride_seconds", "target_tr", "top_k_edges")

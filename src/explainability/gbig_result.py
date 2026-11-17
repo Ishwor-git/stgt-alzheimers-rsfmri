@@ -17,6 +17,7 @@ class GBIGResult:
     f_input: float               # p(target | input)
     f_baseline: float            # p(target | baseline)
     attribution_sum: float       # sum of all signed IG (nodes + edges)
+    probabilities: np.ndarray    # (C,) softmax of the input (same forward pass as f_input)
 
     @property
     def completeness_error(self) -> float:
