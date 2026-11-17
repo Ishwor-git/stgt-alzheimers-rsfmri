@@ -63,5 +63,5 @@ class ModelService:
             "explained_class": CLASS_NAMES[result.target_class],
             "completeness_error": float(result.completeness_error),
             "explanation": {"report": report, "maps": importance_maps(result),
-                            "n_windows": len(seq)},
+                            "n_windows": len(seq), "graph_settings": dict(g)},
         }
