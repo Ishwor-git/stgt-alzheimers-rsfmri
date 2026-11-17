@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from app.backend.db.session import init_db
 from app.backend.routers import atlas, scans
 from app.backend.services.atlas_seed import seed_atlas
+from app.backend.services.model_service import ModelService
 from app.backend.settings import Settings, get_settings
 from src.training.config import TrainConfig
 
@@ -62,3 +63,9 @@ def tiny_checkpoint(tmp_path, tiny_model):
     torch.save({"model_state": tiny_model.state_dict(), "config": asdict(cfg), "window_size": 10,
                 "best_epoch": 1, "val_metrics": {}, "test_metrics": {}}, path)
     return path
+
+
+@pytest.fixture
+def tiny_service(tiny_checkpoint, backend_settings):
+    return ModelService(tiny_checkpoint, backend_settings.resources_dir, device="cpu",
+                        gbig_steps=4, gbig_batch_steps=4)
