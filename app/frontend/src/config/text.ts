@@ -1,0 +1,18 @@
+/**
+ * All UI copy. Guardrail (AGENTS.md): outputs are research results, never a
+ * medical diagnosis, so no string here may use that wording; the only
+ * exception is the disclaimer itself (enforced by tests).
+ */
+export const text = {
+  appName: "STGT Research Dashboard",
+  theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
+  status: { queued: "Queued", running: "Running", done: "Done", failed: "Failed" },
+  errors: {
+    network: "Cannot reach the backend. Is the server running?",
+    unknown: "Something went wrong.",
+  },
+  /** Shown only if the backend is unreachable; must equal stgt_common DISCLAIMER. */
+  disclaimerFallback:
+    "Research prototype output for academic study only. This is NOT a medical " +
+    "diagnosis and must not be used for clinical decision-making.",
+} as const;
