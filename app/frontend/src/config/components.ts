@@ -111,7 +111,16 @@ export const components = {
     fontSize: "xs",
     fontWeight: "semibold",
     borderWidth: "thin",
-    tones: { queued: "info", running: "accent", done: "success", failed: "danger", neutral: "neutral" },
+    tones: {
+      queued: "info",
+      running: "accent",
+      done: "success",
+      failed: "danger",
+      neutral: "neutral",
+      modelReady: "success",
+      modelMissing: "warning",
+      offline: "danger",
+    },
   },
   table: {
     fontSize: "sm",
@@ -137,6 +146,8 @@ export const components = {
     period: "slow",
     sizes: { sm: { size: "lg" }, md: { size: "xxl" } },
   },
+  pageHeader: { gap: "md", titleSize: "xxl" },
+  keyValue: { gapX: "xl", gapY: "sm", fontSize: "sm", labelText: "textMuted", labelWeight: "medium" },
   emptyState: {
     pad: "xxxl",
     gap: "sm",

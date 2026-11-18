@@ -86,6 +86,9 @@ const KEY_KIND: Record<string, keyof typeof SCALES | "color" | "shadow" | "raw">
   period: "duration",
   titleSize: "font-size",
   labelWeight: "font-weight",
+  labelText: "color",
+  gapX: "space",
+  gapY: "space",
 };
 
 /** Slots every tone (badge/banner tones) provides: --<component>-<tone>-<slot>. */

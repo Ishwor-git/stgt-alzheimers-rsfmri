@@ -1,11 +1,9 @@
 import type { ComponentProps } from "react";
 
-import { type ButtonSize, type ButtonVariant, components } from "@/config/components";
+import type { ButtonSize, ButtonVariant } from "@/config/components";
 
-import { cx } from "../cx";
-import { entrySlots, slotStyle } from "../slots";
 import { Spinner } from "../Spinner/Spinner";
-import styles from "./Button.module.css";
+import { buttonLook } from "./buttonLook";
 
 type ButtonProps = ComponentProps<"button"> & {
   variant?: ButtonVariant;
@@ -25,19 +23,14 @@ export function Button({
   children,
   ...rest
 }: ButtonProps) {
+  const look = buttonLook(variant, size, className);
   return (
     <button
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={cx(styles.button, className)}
-      style={{
-        ...slotStyle(
-          entrySlots(`--button-${variant}`, components.button.variants[variant]),
-          entrySlots(`--button-${size}`, components.button.sizes[size]),
-        ),
-        ...style,
-      }}
+      className={look.className}
+      style={{ ...look.style, ...style }}
       {...rest}
     >
       {loading && <Spinner size="sm" inheritColor />}

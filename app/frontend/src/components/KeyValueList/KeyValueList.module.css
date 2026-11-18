@@ -1,0 +1,22 @@
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--layout-col-min), 100%), 1fr));
+  gap: var(--key-value-gap-y) var(--key-value-gap-x);
+  margin: 0;
+  font-size: var(--key-value-font-size);
+}
+
+.item {
+  display: grid;
+  gap: var(--space-xxs);
+}
+
+.label {
+  font-weight: var(--key-value-label-weight);
+  color: var(--key-value-label-text);
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

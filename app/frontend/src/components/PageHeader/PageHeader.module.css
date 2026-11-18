@@ -1,0 +1,25 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--page-header-gap);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--page-header-gap);
+  align-items: center;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--page-header-title-size);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--page-header-gap);
+}

@@ -1,0 +1,35 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { appConfig } from "@/config/app";
+import { text } from "@/config/text";
+
+import { health, scan } from "./apiFixtures";
+import { mockApi, renderApp } from "./renderApp";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const page = (n: number) => `GET /scans?limit=${appConfig.pageSize}&offset=${n * appConfig.pageSize}`;
+const full = Array.from({ length: appConfig.pageSize }, (_, i) => scan(500 - i));
+
+describe("ScansPage", () => {
+  it("pages through the history with Previous/Next", async () => {
+    mockApi({ "GET /health": health(), [page(0)]: full, [page(1)]: [scan(1, null)] });
+    renderApp("/scans");
+    expect(await screen.findByRole("link", { name: "#500" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.common.previous })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("button", { name: text.common.next }));
+    expect(await screen.findByRole("link", { name: "#1" })).toBeInTheDocument();
+    expect(screen.getByText(`${text.common.page} 2`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: text.common.next })).toBeDisabled();
+    expect(screen.getByRole("cell", { name: text.common.none })).toBeInTheDocument();
+  });
+
+  it("starts from ?page= in the URL", async () => {
+    const api = mockApi({ "GET /health": health(), [page(1)]: [scan(1)] });
+    renderApp("/scans?page=1");
+    expect(await screen.findByRole("link", { name: "#1" })).toBeInTheDocument();
+    expect(api.mock.calls.map(([url]) => String(url))).toContain(`${appConfig.apiBase}${page(1).slice(4)}`);
+  });
+});
