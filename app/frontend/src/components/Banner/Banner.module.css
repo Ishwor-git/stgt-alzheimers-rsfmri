@@ -1,0 +1,14 @@
+.banner {
+  display: grid;
+  gap: var(--banner-gap);
+  padding: var(--banner-pad);
+  font-size: var(--banner-font-size);
+  color: var(--slot-text);
+  background: var(--slot-bg);
+  border: var(--banner-border-width) solid var(--slot-border);
+  border-radius: var(--banner-radius);
+}
+
+.title {
+  font-weight: var(--font-weight-semibold);
+}

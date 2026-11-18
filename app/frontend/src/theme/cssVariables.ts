@@ -9,6 +9,7 @@ import { components } from "@/config/components";
 import { palette } from "@/config/palette";
 import {
   borderWidth,
+  cap,
   duration,
   font,
   fontSize,
@@ -73,7 +74,22 @@ const KEY_KIND: Record<string, keyof typeof SCALES | "color" | "shadow" | "raw">
   headerText: "color",
   rowBorder: "color",
   rowHover: "color",
+  textActive: "color",
+  borderActive: "color",
+  track: "color",
+  titleText: "color",
+  hintText: "color",
+  errorText: "color",
+  size: "space",
+  padCompact: "space",
+  stroke: "border",
+  period: "duration",
+  titleSize: "font-size",
+  labelWeight: "font-weight",
 };
+
+/** Slots every tone (badge/banner tones) provides: --<component>-<tone>-<slot>. */
+export const TONE_SLOTS = ["bg", "text", "border"] as const;
 
 /** Grouping keys that organise config but do not appear in variable names. */
 const GROUP_KEYS = new Set(["variants", "sizes"]);
@@ -126,9 +142,12 @@ export function buildCssVariables(theme: ThemeName): CssVariables {
         flatten(prefix, value as Record<string, unknown>);
       } else if (key === "tones") {
         for (const [tone, intent] of Object.entries(value as Record<string, string>)) {
-          vars[`${prefix}-${tone}-bg`] = ref("color", `${intent}Subtle`, `${name}.${tone}`);
-          vars[`${prefix}-${tone}-text`] = ref("color", `on${intent.charAt(0).toUpperCase()}${intent.slice(1)}Subtle`, `${name}.${tone}`);
-          vars[`${prefix}-${tone}-border`] = ref("color", intent, `${name}.${tone}`);
+          const roles: Record<(typeof TONE_SLOTS)[number], string> = {
+            bg: `${intent}Subtle`,
+            text: `on${cap(intent)}Subtle`,
+            border: intent,
+          };
+          for (const slot of TONE_SLOTS) vars[`${prefix}-${tone}-${slot}`] = ref("color", roles[slot], `${name}.${tone}`);
         }
       } else if (typeof value === "object" && value !== null) {
         flatten(name, value as Record<string, unknown>);

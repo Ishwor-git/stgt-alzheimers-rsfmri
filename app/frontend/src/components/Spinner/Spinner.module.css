@@ -1,0 +1,31 @@
+.root {
+  display: inline-flex;
+  align-items: center;
+}
+
+.spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: var(--slot-size);
+  block-size: var(--slot-size);
+  border: var(--spinner-stroke) solid var(--spinner-track);
+  border-block-start-color: var(--spinner-color);
+  border-radius: 50%;
+  animation: spin var(--spinner-period) linear infinite;
+}
+
+.inherit {
+  border-block-start-color: currentcolor;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: calc(var(--spinner-period) * 4);
+  }
+}

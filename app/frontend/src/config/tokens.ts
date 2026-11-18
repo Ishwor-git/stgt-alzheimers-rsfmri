@@ -94,6 +94,8 @@ export const contrastPairs: ReadonlyArray<readonly [string, string, number]> = [
   ["link", "surface", 4.5],
   ["focusRing", "bg", 3],
   ["borderStrong", "surface", 3],
+  ["textMuted", "surfaceSunken", 4.5],
+  ["danger", "surface", 4.5],
   ...INTENTS.flatMap((i) => [
     [`on${cap(i)}`, i, 4.5] as const,
     [`on${cap(i)}Subtle`, `${i}Subtle`, 4.5] as const,
@@ -133,8 +135,12 @@ export const shadow = {
   sm: { y: "0.0625rem", blur: "0.125rem", alpha: { light: 0.08, dark: 0.4 } },
   md: { y: "0.25rem", blur: "0.75rem", alpha: { light: 0.1, dark: 0.5 } },
 } as const;
-export const duration = { fast: "120ms", normal: "200ms" } as const;
+export const duration = { fast: "120ms", normal: "200ms", slow: "800ms" } as const;
 export const zIndex = { header: "10", overlay: "50" } as const;
-export const layout = { maxWidth: "75rem", headerHeight: "3.5rem" } as const;
-/** Viewport widths (px) for responsive layout; how they reach CSS is decided in F3. */
+export const layout = { maxWidth: "75rem", headerHeight: "3.5rem", colMin: "16rem" } as const;
+/**
+ * Viewport min-widths (px). CSS media queries cannot read variables, so
+ * ViewportProvider sets <html data-viewport="xs|sm|md|lg"> from these and CSS
+ * targets :root[data-viewport="xs"] etc. Below the smallest one is "xs".
+ */
 export const breakpoints = { sm: 640, md: 900, lg: 1200 } as const;

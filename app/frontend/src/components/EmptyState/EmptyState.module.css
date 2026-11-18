@@ -1,0 +1,19 @@
+.root {
+  display: grid;
+  gap: var(--empty-state-gap);
+  justify-items: center;
+  padding: var(--empty-state-pad);
+  color: var(--empty-state-text);
+  text-align: center;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--empty-state-title-size);
+  font-weight: var(--empty-state-font-weight);
+  color: var(--empty-state-title-text);
+}
+
+.description {
+  margin: 0;
+}

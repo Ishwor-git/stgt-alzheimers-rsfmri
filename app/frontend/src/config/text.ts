@@ -7,6 +7,14 @@ export const text = {
   appName: "STGT Research Dashboard",
   theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
   status: { queued: "Queued", running: "Running", done: "Done", failed: "Failed" },
+  nav: { label: "Main", overview: "Overview", upload: "Upload", scans: "Scans" },
+  layout: { skipToContent: "Skip to content" },
+  common: { loading: "Loading…", empty: "Nothing here yet.", retry: "Try again" },
+  fileDrop: {
+    prompt: "Drop a file here, or press to choose one",
+    dragging: "Release to add the file",
+    wrongType: "This file type is not accepted. Expected:",
+  },
   errors: {
     network: "Cannot reach the backend. Is the server running?",
     unknown: "Something went wrong.",

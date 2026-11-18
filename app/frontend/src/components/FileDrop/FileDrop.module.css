@@ -1,0 +1,31 @@
+.drop {
+  display: grid;
+  gap: var(--file-drop-gap);
+  justify-items: center;
+  padding: var(--file-drop-pad);
+  color: var(--file-drop-text);
+  text-align: center;
+  cursor: pointer;
+  background: var(--file-drop-bg);
+  border: var(--file-drop-border-width) dashed var(--file-drop-border);
+  border-radius: var(--file-drop-radius);
+  transition:
+    background-color var(--file-drop-transition),
+    border-color var(--file-drop-transition);
+}
+
+.drop:hover,
+.dragging {
+  color: var(--file-drop-text-active);
+  background: var(--file-drop-bg-active);
+  border-color: var(--file-drop-border-active);
+}
+
+.disabled {
+  cursor: not-allowed;
+  opacity: var(--button-disabled-opacity);
+}
+
+.hint {
+  font-size: var(--font-size-sm);
+}
