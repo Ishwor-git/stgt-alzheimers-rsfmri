@@ -13,13 +13,13 @@
     "resolveJsonModule": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "allowImportingTsExtensions": false,
-    "types": ["vite/client", "@testing-library/jest-dom/vitest"],
-    "typeRoots": ["./node_modules/@types", "./node_modules"],
+    "allowImportingTsExtensions": true,
+    "types": ["node", "vite/client"],
+    "typeRoots": ["./node_modules/@types"],
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"],
-      "*": ["./node_modules/*", "./node_modules/@types/*"]
+      "*": ["./node_modules/@types/*", "./node_modules/*"]
     }
   },
   "include": [
