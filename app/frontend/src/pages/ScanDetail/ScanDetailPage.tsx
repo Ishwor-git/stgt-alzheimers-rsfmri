@@ -15,7 +15,7 @@ import {
 } from "@/components";
 import { links } from "@/config/app";
 import { text } from "@/config/text";
-import { formatDateTime, formatSeconds, orNone } from "@/utils/format";
+import { formatDateTime, formatId, formatSeconds, orNone } from "@/utils/format";
 import { useIdParam } from "@/utils/useIdParam";
 
 import { NotFoundPage } from "../NotFound/NotFoundPage";
@@ -25,7 +25,7 @@ const t = text.scanDetail;
 const f = text.scanFields;
 
 const predictionColumns: ReadonlyArray<Column<Prediction>> = [
-  { key: "id", header: text.prediction.id, cell: (p) => <Link to={links.prediction(p.id)}>#{p.id}</Link> },
+  { key: "id", header: text.prediction.id, cell: (p) => <Link to={links.prediction(p.id)}>{formatId(p.id)}</Link> },
   { key: "status", header: text.prediction.status, cell: (p) => <StatusPill status={p.status} /> },
   { key: "class", header: text.prediction.predictedClass, cell: (p) => orNone(p.predicted_class) },
   { key: "model", header: text.prediction.modelVersion, cell: (p) => p.model_version },
@@ -57,7 +57,7 @@ function UploadNotice({ state }: { state: UploadedState }) {
           {state.duplicateScanIds.map((id, i) => (
             <span key={id}>
               {i > 0 && ", "}
-              <Link to={links.scan(id)}>#{id}</Link>
+              <Link to={links.scan(id)}>{formatId(id)}</Link>
             </span>
           ))}
         </p>
@@ -79,7 +79,7 @@ function ScanDetail({ scanId }: { scanId: number }) {
   if (scan.error instanceof ApiError && scan.error.status === 404) {
     return (
       <>
-        <PageHeader title={`${f.id} #${scanId}`} />
+        <PageHeader title={`${f.id} ${formatId(scanId)}`} />
         <EmptyState title={t.notFound} />
       </>
     );
@@ -97,7 +97,7 @@ function ScanDetail({ scanId }: { scanId: number }) {
 
   return (
     <>
-      <PageHeader title={`${f.id} #${scanId}`} actions={run} />
+      <PageHeader title={`${f.id} ${formatId(scanId)}`} actions={run} />
       {uploaded && <UploadNotice state={uploaded} />}
       {health.data && !modelLoaded && <Banner tone="info">{text.errors.noModel}</Banner>}
       {create.error && <Banner tone="error">{create.error.message}</Banner>}

@@ -2,25 +2,12 @@ import { text } from "@/config/text";
 import type { ThemeMode } from "@/theme/modeStorage";
 import { useTheme } from "@/theme/useTheme";
 
-import styles from "./ThemeToggle.module.css";
+import { SegmentedControl } from "../SegmentedControl/SegmentedControl";
 
 const MODES = ["system", "light", "dark"] as const satisfies readonly ThemeMode[];
+const OPTIONS = MODES.map((m) => ({ value: m, label: text.theme[m] }));
 
 export function ThemeToggle() {
   const { mode, setMode } = useTheme();
-  return (
-    <div role="group" aria-label={text.theme.label} className={styles.group}>
-      {MODES.map((m) => (
-        <button
-          key={m}
-          type="button"
-          aria-pressed={mode === m}
-          className={styles.option}
-          onClick={() => setMode(m)}
-        >
-          {text.theme[m]}
-        </button>
-      ))}
-    </div>
-  );
+  return <SegmentedControl label={text.theme.label} options={OPTIONS} value={mode} onChange={setMode} />;
 }

@@ -12,10 +12,12 @@ import {
 } from "@/components";
 import { links } from "@/config/app";
 import { text } from "@/config/text";
-import { formatDateTime, formatPrecise, orNone } from "@/utils/format";
+import { formatDateTime, formatId, formatPrecise, orNone } from "@/utils/format";
 import { useIdParam } from "@/utils/useIdParam";
 
 import { NotFoundPage } from "../NotFound/NotFoundPage";
+import { ExplanationSection } from "./ExplanationSection";
+import { ProbabilityChart } from "./ProbabilityChart";
 import { ProbabilityTable } from "./ProbabilityTable";
 import styles from "./PredictionPage.module.css";
 import { ReportTables } from "./ReportTables";
@@ -28,6 +30,12 @@ function DoneContent({ prediction }: { prediction: Prediction }) {
       <div className={styles.grid}>
         <Card title={t.predictedClass}>
           <p className={styles.headline}>{orNone(prediction.predicted_class)}</p>
+          {prediction.class_probabilities && (
+            <ProbabilityChart
+              probabilities={prediction.class_probabilities}
+              predictedClass={prediction.predicted_class}
+            />
+          )}
           {prediction.class_probabilities && (
             <ProbabilityTable
               probabilities={prediction.class_probabilities}
@@ -47,7 +55,12 @@ function DoneContent({ prediction }: { prediction: Prediction }) {
           />
         </Card>
       </div>
-      {prediction.report_summary && <ReportTables report={prediction.report_summary} />}
+      {prediction.report_summary && (
+        <>
+          <ReportTables report={prediction.report_summary} />
+          <ExplanationSection predictionId={prediction.id} report={prediction.report_summary} />
+        </>
+      )}
     </>
   );
 }
@@ -75,7 +88,7 @@ function PredictionBody({ prediction }: { prediction: Prediction }) {
 
 function PredictionView({ predictionId }: { predictionId: number }) {
   const query = usePrediction(predictionId);
-  const title = `${t.title} #${predictionId}`;
+  const title = `${t.title} ${formatId(predictionId)}`;
   if (query.error instanceof ApiError && query.error.status === 404) {
     return (
       <>
@@ -93,7 +106,7 @@ function PredictionView({ predictionId }: { predictionId: number }) {
         actions={
           p && (
             <>
-              <ButtonLink to={links.scan(p.scan_id)}>{`${text.scanFields.id} #${p.scan_id}`}</ButtonLink>
+              <ButtonLink to={links.scan(p.scan_id)}>{`${text.scanFields.id} ${formatId(p.scan_id)}`}</ButtonLink>
               {p.status === "done" && (
                 <ButtonLink to={reportUrl(p.id)} variant="primary" download>
                   {t.downloadPdf}

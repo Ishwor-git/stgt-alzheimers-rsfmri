@@ -39,6 +39,11 @@ export function formatSeconds(seconds: number | null | undefined): string {
   return `${Math.floor(whole / 60)} ${min} ${whole % 60} ${s}`;
 }
 
+/** Record id as shown in the UI: 12 -> "#12" */
+export function formatId(id: number): string {
+  return `${text.common.idPrefix}${id}`;
+}
+
 export function orNone(value: string | number | null | undefined): string {
   return value == null || value === "" ? text.common.none : String(value);
 }

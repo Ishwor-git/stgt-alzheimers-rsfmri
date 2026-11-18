@@ -1,4 +1,4 @@
-/** Chart look as colour-role / token names; the ECharts theme builder arrives in F6. */
+/** Chart look as colour-role / token names, resolved per theme by features/charts/chartLook.ts. */
 export const charts = {
   fontFamily: "body",
   fontSize: "xs",
@@ -8,7 +8,11 @@ export const charts = {
   splitLine: "border",
   tooltipBg: "surfaceRaised",
   tooltipText: "text",
-  series: ["primary", "secondary", "accent", "info", "success", "warning", "danger"],
+  tooltipBorder: "border",
+  /** Probability bars: the predicted class vs the others. */
   predictedClass: "primary",
   otherClass: "neutralSubtle",
+  /** Window-importance bars. */
+  windowBar: "accent",
+  /** Heatmap / importance colour ramp comes from palette.importance. */
 } as const;

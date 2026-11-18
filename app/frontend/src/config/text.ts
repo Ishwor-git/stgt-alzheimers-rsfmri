@@ -14,6 +14,7 @@ export const text = {
     empty: "Nothing here yet.",
     retry: "Try again",
     none: "—",
+    idPrefix: "#",
     page: "Page",
     previous: "Previous",
     next: "Next",
@@ -114,6 +115,35 @@ export const text = {
     roiA: "Region A",
     roiB: "Region B",
     downloadPdf: "Download PDF report",
+  },
+  explanation: {
+    title: "Explanation maps",
+    windowsTitle: "Importance over time",
+    heatmapTitle: "Region × time importance",
+    atlasTitle: "Atlas",
+  },
+  charts: {
+    probabilities: "Bar chart of the probability of each class; the predicted class is highlighted.",
+    windows: "Bar chart of importance per time window (GB-IG, normalised to 0–1).",
+    heatmap: "Heatmap of importance per region (rows, grouped by network) and time window (columns).",
+    windowAxis: "Window start",
+    importance: "Importance",
+  },
+  brain: {
+    title: "3D brain view",
+    label:
+      "3D view of region importance on the MNI152 brain template: larger, warmer nodes are " +
+      "more important; lines are the strongest connections.",
+    help: "Drag to rotate, scroll to zoom.",
+    colorBy: "Colour nodes by",
+    byImportance: "Importance",
+    byNetwork: "Network",
+    networks: "Networks shown",
+    low: "Low",
+    high: "High",
+    unavailable:
+      "The 3D view needs WebGL 2, which this browser does not provide. " +
+      "The tables above contain the same information.",
   },
   notFound: {
     title: "Page not found",

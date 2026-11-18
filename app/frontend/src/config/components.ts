@@ -32,7 +32,8 @@ export const components = {
     bgHover: "surfaceSunken",
     bgActive: "primarySubtle",
   },
-  themeToggle: {
+  /** Segmented control (theme toggle, brain colour mode). */
+  segmented: {
     radius: "md",
     pad: "xxs",
     padY: "xxs",
@@ -148,6 +149,17 @@ export const components = {
   },
   pageHeader: { gap: "md", titleSize: "xxl" },
   keyValue: { gapX: "xl", gapY: "sm", fontSize: "sm", labelText: "textMuted", labelWeight: "medium" },
+  chart: { sizes: { sm: { height: "chartSm" }, md: { height: "chartMd" }, lg: { height: "chartLg" } } },
+  brain: {
+    height: "brain",
+    radius: "lg",
+    gap: "md",
+    bg: "surfaceSunken",
+    border: "border",
+    borderWidth: "thin",
+    swatchSize: "md",
+    fontSize: "sm",
+  },
   emptyState: {
     pad: "xxxl",
     gap: "sm",
@@ -162,4 +174,5 @@ export type ButtonVariant = keyof typeof components.button.variants;
 export type ButtonSize = keyof typeof components.button.sizes;
 export type BadgeTone = keyof typeof components.badge.tones;
 export type BannerTone = keyof typeof components.banner.tones;
+export type ChartSize = keyof typeof components.chart.sizes;
 export type SpinnerSize = keyof typeof components.spinner.sizes;

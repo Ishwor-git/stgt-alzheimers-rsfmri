@@ -137,7 +137,15 @@ export const shadow = {
 } as const;
 export const duration = { fast: "120ms", normal: "200ms", slow: "800ms" } as const;
 export const zIndex = { header: "10", overlay: "50" } as const;
-export const layout = { maxWidth: "75rem", headerHeight: "3.5rem", colMin: "16rem" } as const;
+export const layout = {
+  maxWidth: "75rem",
+  headerHeight: "3.5rem",
+  colMin: "16rem",
+  chartSm: "12rem",
+  chartMd: "18rem",
+  chartLg: "40rem",
+  brain: "32rem",
+} as const;
 /**
  * Viewport min-widths (px). CSS media queries cannot read variables, so
  * ViewportProvider sets <html data-viewport="xs|sm|md|lg"> from these and CSS

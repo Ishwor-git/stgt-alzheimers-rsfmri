@@ -7,7 +7,7 @@ interface Row {
   probability: number;
 }
 
-/** Class probabilities in backend order, predicted class marked (chart comes in F6). */
+/** Class probabilities in backend order, predicted class marked (text twin of the chart). */
 export function ProbabilityTable({
   probabilities,
   predictedClass,

@@ -10,6 +10,7 @@ export { Input } from "./Input/Input";
 export { type KeyValueItem, KeyValueList } from "./KeyValueList/KeyValueList";
 export { PageHeader } from "./PageHeader/PageHeader";
 export { QueryStatus } from "./QueryStatus/QueryStatus";
+export { type SegmentOption, SegmentedControl } from "./SegmentedControl/SegmentedControl";
 export { Spinner } from "./Spinner/Spinner";
 export { StatusPill } from "./StatusPill/StatusPill";
 export { type Column, Table } from "./Table/Table";
