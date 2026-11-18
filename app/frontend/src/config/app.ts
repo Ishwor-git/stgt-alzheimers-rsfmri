@@ -1,7 +1,8 @@
 /** Behaviour knobs (no styling here). */
 export const appConfig = {
   apiBase: import.meta.env.VITE_API_BASE ?? "/api",
-  pollMs: 2000,
+  pollMs: 2000, // prediction status polling while queued/running
+  retries: 2, // retries for network errors and 5xx (never 4xx)
   pageSize: 20,
   themeStorageKey: "stgt.themeMode",
 } as const;

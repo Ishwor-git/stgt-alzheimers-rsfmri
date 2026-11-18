@@ -18,6 +18,11 @@ export const text = {
   errors: {
     network: "Cannot reach the backend. Is the server running?",
     unknown: "Something went wrong.",
+    notFound: "Not found.",
+    notReady: "Not ready yet.",
+    tooLarge: "The file is too large.",
+    invalid: "The request was not accepted. Check the values and try again.",
+    noModel: "No trained model is loaded, so predictions are unavailable.",
   },
   /** Shown only if the backend is unreachable; must equal stgt_common DISCLAIMER. */
   disclaimerFallback:

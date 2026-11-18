@@ -7,7 +7,7 @@ export { EmptyState } from "./EmptyState/EmptyState";
 export { FileDrop } from "./FileDrop/FileDrop";
 export { Input } from "./Input/Input";
 export { Spinner } from "./Spinner/Spinner";
-export { type PredictionStatus, StatusPill } from "./StatusPill/StatusPill";
+export { StatusPill } from "./StatusPill/StatusPill";
 export { type Column, Table } from "./Table/Table";
 export { ThemeToggle } from "./ThemeToggle/ThemeToggle";
 export { VisuallyHidden } from "./VisuallyHidden/VisuallyHidden";

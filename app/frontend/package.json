@@ -14,7 +14,10 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint . ../../tests/app/frontend && stylelint \"src/**/*.css\" --allow-empty-input",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "gen:api": "npm run gen:api:schema && npm run gen:api:types",
+    "gen:api:schema": "cd ../.. && ${PYTHON:-python} -m app.backend.export_openapi app/frontend/src/api/openapi.json",
+    "gen:api:types": "openapi-typescript src/api/openapi.json -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@niivue/niivue": "0.69.0",

@@ -1,7 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Badge, type PredictionStatus, StatusPill } from "@/components";
+import type { PredictionStatus } from "@/api";
+import { Badge, StatusPill } from "@/components";
 import { type BadgeTone, components } from "@/config/components";
 import { text } from "@/config/text";
 

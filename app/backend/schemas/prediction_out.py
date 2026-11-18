@@ -1,26 +1,27 @@
 """Prediction status / result (polling and history). Research output, not a diagnosis."""
 
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, field_serializer
 
 from stgt_common.constants.disclaimer import DISCLAIMER
 
+from .report_summary.report_summary_out import ReportSummaryOut
 from .time_utils import as_utc
 
 
 class PredictionOut(BaseModel):
     id: int
     scan_id: int
-    status: str                                    # queued | running | done | failed
+    status: Literal["queued", "running", "done", "failed"]   # PREDICTION_STATUSES
     error: Optional[str]
     model_version: str
     class_probabilities: Optional[dict[str, float]]
     predicted_class: Optional[str]
     explained_class: Optional[str]                 # class GB-IG attributions refer to
     completeness_error: Optional[float]
-    report_summary: Optional[dict]                 # top ROIs / windows / connections
+    report_summary: Optional[ReportSummaryOut]     # top ROIs / windows / connections
     created_at: datetime
     started_at: Optional[datetime]
     finished_at: Optional[datetime]
