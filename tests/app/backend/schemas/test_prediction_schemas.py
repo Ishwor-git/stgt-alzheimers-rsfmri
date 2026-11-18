@@ -9,6 +9,21 @@ from stgt_common.constants.disclaimer import DISCLAIMER
 
 NOW = datetime(2026, 11, 17, 12, 0)
 
+REPORT = {
+    "roi_importance": {"top_rois": [
+        {"roi_index": 3, "label": "LH_Default_PCC_1", "hemisphere": "LH", "network": "Default Mode",
+         "importance": 1.0, "direction": "supports"},
+    ]},
+    "temporal_importance": {"important_time_windows": [{"window": 1, "score": 1.0, "start_s": 15.0, "end_s": 105.0}]},
+    "connectivity_importance": {"top_connections": [{"roi1": "a", "roi2": "b", "importance": 1.0}]},
+    "explanation_summary": {
+        "subject_id": None, "predicted_class": "MCI", "class_probabilities": {"NC": 0.2, "MCI": 0.5, "AD": 0.3},
+        "disclaimer": DISCLAIMER, "explained_class": "MCI", "explained_class_probability": 0.5,
+        "completeness_error": 0.001, "atlas_labels": "atlas", "top_roi": "LH_Default_PCC_1",
+    },
+    "disclaimer": DISCLAIMER,
+}
+
 
 def _done_row(n_rois=4, n_windows=3):
     return Prediction(
@@ -17,7 +32,7 @@ def _done_row(n_rois=4, n_windows=3):
         probabilities={"NC": 0.2, "MCI": 0.5, "AD": 0.3}, predicted_class="MCI",
         explained_class="MCI", completeness_error=0.001,
         explanation={
-            "report": {"roi_importance": {"top_rois": []}},
+            "report": REPORT,
             "n_windows": n_windows,
             "graph_settings": {"window_seconds": 90.0, "stride_seconds": 15.0},
             "maps": {
@@ -40,7 +55,8 @@ def test_queued_row_has_null_results_and_disclaimer():
 def test_done_row():
     out = PredictionOut.from_row(_done_row())
     assert out.class_probabilities["MCI"] == 0.5
-    assert out.report_summary == {"roi_importance": {"top_rois": []}}
+    assert out.report_summary.model_dump(mode="json") == REPORT
+    assert out.report_summary.roi_importance.top_rois[0].direction == "supports"
     assert datetime.fromisoformat(out.model_dump(mode="json")["finished_at"]).tzinfo == timezone.utc
 
 

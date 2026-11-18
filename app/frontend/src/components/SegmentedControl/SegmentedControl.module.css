@@ -1,0 +1,24 @@
+.group {
+  display: inline-flex;
+  gap: var(--segmented-gap);
+  padding: var(--segmented-pad);
+  background: var(--segmented-bg);
+  border: var(--segmented-border-width) solid var(--segmented-border);
+  border-radius: var(--segmented-radius);
+}
+
+.option {
+  padding: var(--segmented-pad-y) var(--segmented-pad-x);
+  font: inherit;
+  font-size: var(--segmented-font-size);
+  color: var(--segmented-text);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--segmented-radius);
+}
+
+.option[aria-pressed="true"] {
+  color: var(--segmented-text-active);
+  background: var(--segmented-bg-active);
+}

@@ -1,0 +1,27 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--layout-col-min), 100%), 1fr));
+  gap: var(--page-gap);
+  align-items: start;
+}
+
+.headline {
+  margin: 0;
+  font-size: var(--font-size-xxl);
+  font-weight: var(--font-weight-bold);
+}
+
+.pending {
+  display: flex;
+  gap: var(--card-gap);
+  align-items: center;
+}
+
+.pending p {
+  margin: 0;
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+}

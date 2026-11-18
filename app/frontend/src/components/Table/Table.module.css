@@ -1,0 +1,47 @@
+.wrap {
+  overflow-x: auto;
+}
+
+.table {
+  inline-size: 100%;
+  font-size: var(--table-font-size);
+  border-collapse: collapse;
+}
+
+.th,
+.td {
+  padding: var(--table-cell-pad-y) var(--table-cell-pad-x);
+  text-align: start;
+}
+
+.th {
+  font-weight: var(--font-weight-semibold);
+  color: var(--table-header-text);
+  white-space: nowrap;
+  background: var(--table-header-bg);
+}
+
+.row {
+  border-block-end: var(--border-thin) solid var(--table-row-border);
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+.clickable:hover {
+  background: var(--table-row-hover);
+}
+
+.end {
+  text-align: end;
+}
+
+.empty {
+  color: var(--table-header-text);
+  text-align: center;
+}
+
+.wrap:focus-visible {
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}

@@ -25,3 +25,7 @@ results/
 # Backend runtime data (uploads, generated reports, SQLite DB) and local env
 app/backend/storage/
 .env
+
+# Frontend build artefacts
+app/frontend/node_modules/
+app/frontend/dist/

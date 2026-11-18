@@ -1,0 +1,87 @@
+.root {
+  display: grid;
+  gap: var(--brain-gap);
+  font-size: var(--brain-font-size);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--brain-gap);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ramp {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+.rampBar {
+  display: inline-block;
+  inline-size: calc(var(--brain-swatch-size) * 6);
+  block-size: var(--brain-swatch-size);
+  background: linear-gradient(
+    to right,
+    var(--color-importance-0),
+    var(--color-importance-1),
+    var(--color-importance-2),
+    var(--color-importance-3)
+  );
+  border-radius: var(--radius-sm);
+}
+
+.canvas {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--brain-height);
+  background: var(--brain-bg);
+  border: var(--brain-border-width) solid var(--brain-border);
+  border-radius: var(--brain-radius);
+}
+
+.help {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.networks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--brain-gap);
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.networks legend {
+  padding: 0;
+  margin-block-end: var(--space-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.network {
+  display: inline-flex;
+  gap: var(--space-xs);
+  align-items: center;
+  cursor: pointer;
+}
+
+.network input {
+  accent-color: var(--color-primary);
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: var(--brain-swatch-size);
+  block-size: var(--brain-swatch-size);
+  background: var(--slot-color);
+  border-radius: var(--radius-sm);
+}
+
+/* Phones: a shorter canvas so the controls and tables stay reachable. */
+:root[data-viewport="xs"] .canvas {
+  block-size: var(--brain-height-compact);
+}

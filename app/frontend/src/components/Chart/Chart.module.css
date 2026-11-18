@@ -1,0 +1,5 @@
+.chart {
+  inline-size: 100%;
+  block-size: var(--slot-height);
+  min-inline-size: 0;
+}

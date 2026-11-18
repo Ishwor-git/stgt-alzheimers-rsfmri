@@ -1,0 +1,94 @@
+.skip {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  z-index: var(--z-overlay);
+  padding: var(--nav-pad-y) var(--nav-pad-x);
+  background: var(--header-bg);
+  transform: translateY(-200%);
+}
+
+.skip:focus {
+  transform: none;
+}
+
+.header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-header);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--header-gap);
+  align-items: center;
+  min-block-size: var(--layout-header-height);
+  padding-inline: var(--header-pad-x);
+  color: var(--header-text);
+  background: var(--header-bg);
+  border-block-end: var(--header-border-width) solid var(--header-border);
+}
+
+.brand {
+  font-size: var(--header-font-size);
+  font-weight: var(--header-font-weight);
+}
+
+.nav {
+  display: flex;
+  gap: var(--nav-gap);
+}
+
+.link {
+  padding: var(--nav-pad-y) var(--nav-pad-x);
+  font-size: var(--nav-font-size);
+  font-weight: var(--nav-font-weight);
+  color: var(--nav-text);
+  text-decoration: none;
+  border-radius: var(--nav-radius);
+}
+
+.link:hover {
+  background: var(--nav-bg-hover);
+}
+
+.active,
+.active:hover {
+  color: var(--nav-text-active);
+  background: var(--nav-bg-active);
+}
+
+.tools {
+  display: flex;
+  gap: var(--header-gap);
+  align-items: center;
+  margin-inline-start: auto;
+}
+
+.page {
+  display: grid;
+  gap: var(--page-gap);
+  max-inline-size: var(--layout-max-width);
+  padding: var(--page-pad-y) var(--page-pad-x);
+  margin-inline: auto;
+}
+
+.main {
+  display: grid;
+  gap: var(--page-gap);
+  min-inline-size: 0;
+}
+
+/* Phones: nav drops to its own row under the brand and tools. */
+:root[data-viewport="xs"] .nav {
+  flex-basis: 100%;
+  order: 1;
+  padding-block-end: var(--nav-pad-y);
+}
+
+:root[data-viewport="xs"] .page {
+  padding-inline: var(--page-pad-compact);
+}
+
+/* <main> receives focus after navigation (for screen readers); it is not a control. */
+.main:focus {
+  outline: none;
+}

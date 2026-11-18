@@ -1,0 +1,1238 @@
+{
+  "components": {
+    "schemas": {
+      "AtlasRoiOut": {
+        "properties": {
+          "hemisphere": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hemisphere"
+          },
+          "index": {
+            "title": "Index",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "mni_x": {
+            "title": "Mni X",
+            "type": "number"
+          },
+          "mni_y": {
+            "title": "Mni Y",
+            "type": "number"
+          },
+          "mni_z": {
+            "title": "Mni Z",
+            "type": "number"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "network_full_name": {
+            "readOnly": true,
+            "title": "Network Full Name",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          }
+        },
+        "required": [
+          "index",
+          "label",
+          "hemisphere",
+          "network",
+          "region",
+          "mni_x",
+          "mni_y",
+          "mni_z",
+          "network_full_name"
+        ],
+        "title": "AtlasRoiOut",
+        "type": "object"
+      },
+      "Body_upload_scan_api_scans_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "subject_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Label"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_scan_api_scans_post",
+        "type": "object"
+      },
+      "ConnectivityImportanceOut": {
+        "properties": {
+          "top_connections": {
+            "items": {
+              "$ref": "#/components/schemas/TopConnectionOut"
+            },
+            "title": "Top Connections",
+            "type": "array"
+          }
+        },
+        "required": [
+          "top_connections"
+        ],
+        "title": "ConnectivityImportanceOut",
+        "type": "object"
+      },
+      "ExplanationOut": {
+        "properties": {
+          "disclaimer": {
+            "default": "Research prototype output for academic study only. This is NOT a medical diagnosis and must not be used for clinical decision-making.",
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "explained_class": {
+            "title": "Explained Class",
+            "type": "string"
+          },
+          "n_windows": {
+            "title": "N Windows",
+            "type": "integer"
+          },
+          "prediction_id": {
+            "title": "Prediction Id",
+            "type": "integer"
+          },
+          "roi_direction": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Roi Direction",
+            "type": "array"
+          },
+          "roi_importance": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Roi Importance",
+            "type": "array"
+          },
+          "roi_window_importance": {
+            "items": {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            "title": "Roi Window Importance",
+            "type": "array"
+          },
+          "stride_seconds": {
+            "title": "Stride Seconds",
+            "type": "number"
+          },
+          "window_importance": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Window Importance",
+            "type": "array"
+          },
+          "window_seconds": {
+            "title": "Window Seconds",
+            "type": "number"
+          },
+          "window_start_s": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Window Start S",
+            "type": "array"
+          }
+        },
+        "required": [
+          "prediction_id",
+          "explained_class",
+          "n_windows",
+          "window_seconds",
+          "stride_seconds",
+          "window_start_s",
+          "roi_importance",
+          "roi_direction",
+          "window_importance",
+          "roi_window_importance"
+        ],
+        "title": "ExplanationOut",
+        "type": "object"
+      },
+      "ExplanationSummaryOut": {
+        "properties": {
+          "atlas_labels": {
+            "enum": [
+              "atlas",
+              "placeholder"
+            ],
+            "title": "Atlas Labels",
+            "type": "string"
+          },
+          "class_probabilities": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Class Probabilities",
+            "type": "object"
+          },
+          "completeness_error": {
+            "title": "Completeness Error",
+            "type": "number"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "explained_class": {
+            "title": "Explained Class",
+            "type": "string"
+          },
+          "explained_class_probability": {
+            "title": "Explained Class Probability",
+            "type": "number"
+          },
+          "predicted_class": {
+            "title": "Predicted Class",
+            "type": "string"
+          },
+          "subject_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Id"
+          },
+          "top_roi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Roi"
+          }
+        },
+        "required": [
+          "subject_id",
+          "predicted_class",
+          "class_probabilities",
+          "disclaimer",
+          "explained_class",
+          "explained_class_probability",
+          "completeness_error",
+          "atlas_labels",
+          "top_roi"
+        ],
+        "title": "ExplanationSummaryOut",
+        "type": "object"
+      },
+      "GraphSettingsOut": {
+        "properties": {
+          "n_rois": {
+            "title": "N Rois",
+            "type": "integer"
+          },
+          "stride_seconds": {
+            "title": "Stride Seconds",
+            "type": "number"
+          },
+          "target_tr": {
+            "title": "Target Tr",
+            "type": "number"
+          },
+          "top_k_edges": {
+            "title": "Top K Edges",
+            "type": "integer"
+          },
+          "window_seconds": {
+            "title": "Window Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "n_rois",
+          "window_seconds",
+          "stride_seconds",
+          "target_tr",
+          "top_k_edges"
+        ],
+        "title": "GraphSettingsOut",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthOut": {
+        "properties": {
+          "database_ok": {
+            "title": "Database Ok",
+            "type": "boolean"
+          },
+          "disclaimer": {
+            "default": "Research prototype output for academic study only. This is NOT a medical diagnosis and must not be used for clinical decision-making.",
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "graph_settings": {
+            "$ref": "#/components/schemas/GraphSettingsOut"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database_ok",
+          "model_loaded",
+          "model_version",
+          "graph_settings"
+        ],
+        "title": "HealthOut",
+        "type": "object"
+      },
+      "PredictionOut": {
+        "properties": {
+          "class_probabilities": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Probabilities"
+          },
+          "completeness_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completeness Error"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "disclaimer": {
+            "default": "Research prototype output for academic study only. This is NOT a medical diagnosis and must not be used for clinical decision-making.",
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "explained_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explained Class"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "predicted_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Class"
+          },
+          "report_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scan_id": {
+            "title": "Scan Id",
+            "type": "integer"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "scan_id",
+          "status",
+          "error",
+          "model_version",
+          "class_probabilities",
+          "predicted_class",
+          "explained_class",
+          "completeness_error",
+          "report_summary",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "PredictionOut",
+        "type": "object"
+      },
+      "ReportSummaryOut": {
+        "properties": {
+          "connectivity_importance": {
+            "$ref": "#/components/schemas/ConnectivityImportanceOut"
+          },
+          "disclaimer": {
+            "title": "Disclaimer",
+            "type": "string"
+          },
+          "explanation_summary": {
+            "$ref": "#/components/schemas/ExplanationSummaryOut"
+          },
+          "roi_importance": {
+            "$ref": "#/components/schemas/RoiImportanceOut"
+          },
+          "temporal_importance": {
+            "$ref": "#/components/schemas/TemporalImportanceOut"
+          }
+        },
+        "required": [
+          "roi_importance",
+          "temporal_importance",
+          "connectivity_importance",
+          "explanation_summary",
+          "disclaimer"
+        ],
+        "title": "ReportSummaryOut",
+        "type": "object"
+      },
+      "RoiImportanceOut": {
+        "properties": {
+          "top_rois": {
+            "items": {
+              "$ref": "#/components/schemas/TopRoiOut"
+            },
+            "title": "Top Rois",
+            "type": "array"
+          }
+        },
+        "required": [
+          "top_rois"
+        ],
+        "title": "RoiImportanceOut",
+        "type": "object"
+      },
+      "ScanOut": {
+        "properties": {
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "n_rois": {
+            "title": "N Rois",
+            "type": "integer"
+          },
+          "n_volumes": {
+            "title": "N Volumes",
+            "type": "integer"
+          },
+          "subject_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Label"
+          },
+          "tr": {
+            "title": "Tr",
+            "type": "number"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject_label",
+          "n_rois",
+          "n_volumes",
+          "tr",
+          "duration_s",
+          "uploaded_at"
+        ],
+        "title": "ScanOut",
+        "type": "object"
+      },
+      "ScanUploadOut": {
+        "properties": {
+          "duplicate_scan_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Duplicate Scan Ids",
+            "type": "array"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "n_rois": {
+            "title": "N Rois",
+            "type": "integer"
+          },
+          "n_volumes": {
+            "title": "N Volumes",
+            "type": "integer"
+          },
+          "subject_label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Subject Label"
+          },
+          "tr": {
+            "title": "Tr",
+            "type": "number"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subject_label",
+          "n_rois",
+          "n_volumes",
+          "tr",
+          "duration_s",
+          "uploaded_at",
+          "duplicate_scan_ids"
+        ],
+        "title": "ScanUploadOut",
+        "type": "object"
+      },
+      "TemporalImportanceOut": {
+        "properties": {
+          "important_time_windows": {
+            "items": {
+              "$ref": "#/components/schemas/TopWindowOut"
+            },
+            "title": "Important Time Windows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "important_time_windows"
+        ],
+        "title": "TemporalImportanceOut",
+        "type": "object"
+      },
+      "TopConnectionOut": {
+        "properties": {
+          "importance": {
+            "title": "Importance",
+            "type": "number"
+          },
+          "roi1": {
+            "title": "Roi1",
+            "type": "string"
+          },
+          "roi2": {
+            "title": "Roi2",
+            "type": "string"
+          }
+        },
+        "required": [
+          "roi1",
+          "roi2",
+          "importance"
+        ],
+        "title": "TopConnectionOut",
+        "type": "object"
+      },
+      "TopRoiOut": {
+        "properties": {
+          "direction": {
+            "enum": [
+              "supports",
+              "opposes"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "hemisphere": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hemisphere"
+          },
+          "importance": {
+            "title": "Importance",
+            "type": "number"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "roi_index": {
+            "title": "Roi Index",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "roi_index",
+          "label",
+          "hemisphere",
+          "network",
+          "importance",
+          "direction"
+        ],
+        "title": "TopRoiOut",
+        "type": "object"
+      },
+      "TopWindowOut": {
+        "properties": {
+          "end_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End S"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "start_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start S"
+          },
+          "window": {
+            "title": "Window",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window",
+          "score"
+        ],
+        "title": "TopWindowOut",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Research prototype output for academic study only. This is NOT a medical diagnosis and must not be used for clinical decision-making.",
+    "title": "STGT research prototype API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/atlas": {
+      "get": {
+        "description": "All atlas ROIs ordered by index (= row of the uploaded time-series matrix).",
+        "operationId": "list_atlas_rois_api_atlas_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AtlasRoiOut"
+                  },
+                  "title": "Response List Atlas Rois Api Atlas Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Atlas Rois",
+        "tags": [
+          "atlas"
+        ]
+      }
+    },
+    "/api/health": {
+      "get": {
+        "operationId": "get_health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/predictions/{prediction_id}": {
+      "get": {
+        "operationId": "get_prediction_api_predictions__prediction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "title": "Prediction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Prediction",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/api/predictions/{prediction_id}/explanation": {
+      "get": {
+        "operationId": "get_explanation_api_predictions__prediction_id__explanation_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "title": "Prediction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExplanationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Explanation",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/api/predictions/{prediction_id}/report.pdf": {
+      "get": {
+        "description": "PDF report (generated on first request, then served from storage).",
+        "operationId": "get_report_pdf_api_predictions__prediction_id__report_pdf_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prediction_id",
+            "required": true,
+            "schema": {
+              "title": "Prediction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Report Pdf",
+        "tags": [
+          "predictions"
+        ]
+      }
+    },
+    "/api/scans": {
+      "get": {
+        "description": "Scans, newest first.",
+        "operationId": "list_scans_api_scans_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScanOut"
+                  },
+                  "title": "Response List Scans Api Scans Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scans",
+        "tags": [
+          "scans"
+        ]
+      },
+      "post": {
+        "description": "Upload a preprocessed scan (.npz with 'roi_timeseries' (216, T) and 'tr').",
+        "operationId": "upload_scan_api_scans_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_scan_api_scans_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanUploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Scan",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}": {
+      "get": {
+        "operationId": "get_scan_api_scans__scan_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Scan",
+        "tags": [
+          "scans"
+        ]
+      }
+    },
+    "/api/scans/{scan_id}/predictions": {
+      "get": {
+        "description": "Prediction history for a scan, newest first.",
+        "operationId": "list_scan_predictions_api_scans__scan_id__predictions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PredictionOut"
+                  },
+                  "title": "Response List Scan Predictions Api Scans  Scan Id  Predictions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Scan Predictions",
+        "tags": [
+          "predictions"
+        ]
+      },
+      "post": {
+        "description": "Queue inference + GB-IG explanation for a scan. Poll GET /predictions/{id}.",
+        "operationId": "create_prediction_api_scans__scan_id__predictions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "scan_id",
+            "required": true,
+            "schema": {
+              "title": "Scan Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PredictionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Prediction",
+        "tags": [
+          "predictions"
+        ]
+      }
+    }
+  }
+}
