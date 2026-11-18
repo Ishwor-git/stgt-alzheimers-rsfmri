@@ -32,11 +32,21 @@ export function ScansPage() {
           {(rows) => (
             <>
               {rows.length === 0 ? (
-                <EmptyState title={page === 0 ? text.overview.noScansTitle : t.emptyTitle} />
+                <EmptyState
+                  title={page === 0 ? text.overview.noScansTitle : t.emptyTitle}
+                  description={page === 0 ? text.overview.noScansDescription : undefined}
+                  action={
+                    page > 0 && (
+                      <Button variant="secondary" onClick={() => goTo(0)}>
+                        {t.firstPage}
+                      </Button>
+                    )
+                  }
+                />
               ) : (
                 <Table label={t.tableLabel} columns={scanColumns} rows={rows} rowKey={(s) => String(s.id)} />
               )}
-              <nav className={styles.pager} aria-label={t.tableLabel}>
+              <nav className={styles.pager} aria-label={t.pagerLabel}>
                 <Button variant="secondary" size="sm" disabled={page === 0} onClick={() => goTo(page - 1)}>
                   {text.common.previous}
                 </Button>

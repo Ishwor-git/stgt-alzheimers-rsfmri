@@ -93,6 +93,15 @@ describe("PredictionPage", () => {
   it("handles unknown predictions", async () => {
     mockApi({ "GET /health": health(), "GET /predictions/99": () => new Response(JSON.stringify({ detail: "x" }), { status: 404 }) });
     renderApp("/predictions/99");
-    expect(await screen.findByText(text.errors.notFound)).toBeInTheDocument();
+    expect(await screen.findByText(text.prediction.notFound)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: text.scanDetail.backToScans })).toHaveAttribute("href", "/scans");
+  });
+
+  it("announces the status in a live region and sets the tab title", async () => {
+    mockApi({ "GET /health": health(), "GET /predictions/7": prediction(7, "running") });
+    renderApp("/predictions/7");
+    const announced = await screen.findByText(`${text.prediction.status}: ${text.status.running}`);
+    expect(announced.closest("[role=status]")).not.toBeNull();
+    expect(document.title).toBe(`${text.prediction.title} ${formatId(7)}${text.layout.titleSeparator}${text.appName}`);
   });
 });

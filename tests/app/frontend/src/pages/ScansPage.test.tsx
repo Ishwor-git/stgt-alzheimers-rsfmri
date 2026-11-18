@@ -33,4 +33,20 @@ describe("ScansPage", () => {
     expect(await screen.findByRole("link", { name: formatId(1) })).toBeInTheDocument();
     expect(api.mock.calls.map(([url]) => String(url))).toContain(`${appConfig.apiBase}${page(1).slice(4)}`);
   });
+
+  it("a page past the end offers a way back to the first page", async () => {
+    mockApi({ "GET /health": health(), [page(0)]: full, [page(3)]: [] });
+    renderApp("/scans?page=3");
+    expect(await screen.findByText(text.scans.emptyTitle)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: text.scans.firstPage }));
+    expect(await screen.findByRole("link", { name: formatId(500) })).toBeInTheDocument();
+  });
+
+  it("an empty history explains how to start", async () => {
+    mockApi({ "GET /health": health(), [page(0)]: [] });
+    renderApp("/scans");
+    expect(await screen.findByText(text.overview.noScansTitle)).toBeInTheDocument();
+    expect(screen.getByText(text.overview.noScansDescription)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: text.scans.firstPage })).not.toBeInTheDocument();
+  });
 });

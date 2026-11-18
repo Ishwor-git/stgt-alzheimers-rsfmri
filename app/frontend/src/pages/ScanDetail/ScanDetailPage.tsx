@@ -4,6 +4,7 @@ import { ApiError, type Prediction, type Scan, useCreatePrediction, useHealth, u
 import {
   Banner,
   Button,
+  ButtonLink,
   Card,
   type Column,
   EmptyState,
@@ -13,7 +14,7 @@ import {
   StatusPill,
   Table,
 } from "@/components";
-import { links } from "@/config/app";
+import { links, routes } from "@/config/app";
 import { text } from "@/config/text";
 import { formatDateTime, formatId, formatSeconds, orNone } from "@/utils/format";
 import { useIdParam } from "@/utils/useIdParam";
@@ -80,7 +81,7 @@ function ScanDetail({ scanId }: { scanId: number }) {
     return (
       <>
         <PageHeader title={`${f.id} ${formatId(scanId)}`} />
-        <EmptyState title={t.notFound} />
+        <EmptyState title={t.notFound} action={<ButtonLink to={routes.scans}>{t.backToScans}</ButtonLink>} />
       </>
     );
   }

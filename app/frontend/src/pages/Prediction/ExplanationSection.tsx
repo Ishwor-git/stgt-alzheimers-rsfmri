@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from "react";
 
 import { type AtlasRoi, type Explanation, type ReportSummary, useAtlas, useExplanation } from "@/api";
-import { Card, QueryStatus, Spinner } from "@/components";
+import { Card, ErrorBoundary, QueryStatus, Spinner } from "@/components";
 import { Chart } from "@/components/Chart/Chart";
 import { text } from "@/config/text";
 import { roiWindowHeatmapOption } from "@/features/charts/roiWindowHeatmapOption";
@@ -43,13 +43,16 @@ export function ExplanationSection({ predictionId, report }: { predictionId: num
           <QueryStatus query={atlas} errorTitle={t.atlasTitle}>
             {(rois) => (
               <Card title={text.brain.title}>
-                <Suspense fallback={<Spinner />}>
-                  <BrainView
-                    atlas={rois}
-                    roiImportance={exp.roi_importance}
-                    connections={report.connectivity_importance.top_connections}
-                  />
-                </Suspense>
+                {/* A failing 3D view (or its chunk failing to load) only affects this card. */}
+                <ErrorBoundary title={text.brain.title}>
+                  <Suspense fallback={<Spinner />}>
+                    <BrainView
+                      atlas={rois}
+                      roiImportance={exp.roi_importance}
+                      connections={report.connectivity_importance.top_connections}
+                    />
+                  </Suspense>
+                </ErrorBoundary>
               </Card>
             )}
           </QueryStatus>

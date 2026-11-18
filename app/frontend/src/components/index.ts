@@ -5,6 +5,7 @@ export { Button } from "./Button/Button";
 export { ButtonLink } from "./ButtonLink/ButtonLink";
 export { Card } from "./Card/Card";
 export { EmptyState } from "./EmptyState/EmptyState";
+export { ErrorBoundary } from "./ErrorBoundary/ErrorBoundary";
 export { FileDrop } from "./FileDrop/FileDrop";
 export { Input } from "./Input/Input";
 export { type KeyValueItem, KeyValueList } from "./KeyValueList/KeyValueList";

@@ -90,6 +90,7 @@ const KEY_KIND: Record<string, keyof typeof SCALES | "color" | "shadow" | "raw">
   gapX: "space",
   gapY: "space",
   height: "layout",
+  heightCompact: "layout",
   swatchSize: "space",
 };
 

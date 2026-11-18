@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { NavLink } from "react-router-dom";
+import { type ReactNode, useEffect, useRef } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 
 import { navItems, routes } from "@/config/app";
 import { text } from "@/config/text";
@@ -17,7 +17,21 @@ interface AppLayoutProps {
   disclaimer?: string;
 }
 
+/** After in-app navigation, move focus to <main> so screen readers start at the new page. */
+function useFocusOnNavigate() {
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  const firstPath = useRef(pathname);
+  useEffect(() => {
+    if (pathname === firstPath.current) return;
+    firstPath.current = "";
+    mainRef.current?.focus();
+  }, [pathname]);
+  return mainRef;
+}
+
 export function AppLayout({ children, status, disclaimer = text.disclaimerFallback }: AppLayoutProps) {
+  const mainRef = useFocusOnNavigate();
   return (
     <>
       <a className={styles.skip} href="#main">
@@ -44,7 +58,7 @@ export function AppLayout({ children, status, disclaimer = text.disclaimerFallba
       </header>
       <div className={styles.page}>
         <Banner tone="disclaimer">{disclaimer}</Banner>
-        <main id="main" className={styles.main}>
+        <main id="main" ref={mainRef} tabIndex={-1} className={styles.main}>
           {children}
         </main>
       </div>

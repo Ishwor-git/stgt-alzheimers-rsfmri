@@ -32,3 +32,16 @@ a {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
+
+/*
+ * Respect the system "reduce motion" setting (the spinner slows down in its own
+ * CSS). !important: component classes would otherwise outrank this selector.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

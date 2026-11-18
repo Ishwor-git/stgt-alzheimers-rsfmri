@@ -47,8 +47,10 @@ No model has been trained on real ADNI data yet.
 - [ ] Compare interpretability quality against ADMGCN's limited explainability.
 
 ## 6. Web-Based Research Dashboard
-- [ ] Frontend: scan upload, prediction dashboard, 3D brain/attention visualization,
-  downloadable PDF report viewer.
+- [x] Frontend: scan upload, scan history, prediction dashboard (probabilities,
+  report tables, importance charts, ROI × window heatmap), 3D brain view (Niivue,
+  MNI152 template), PDF report download; config-driven theming, light/dark
+  (React + Vite, `app/frontend/`). Not yet checked against a real trained model.
 - [~] Backend: upload validation, inference requests, atlas retrieval, report
   generation (FastAPI, done for preprocessed .npz uploads). Raw DICOM upload with
   preprocessing orchestration (phase 2) not started.
@@ -60,5 +62,5 @@ No model has been trained on real ADNI data yet.
 - Maintain Gantt-chart milestones (proposal, mid-term, Part A/B, final defense).
 - Track budget against the Rs. 20,000 cap.
 - Prepare proposal, mid-term, and final reports per department requirements.
-- [~] Code docs: preprocessing docs current; backend, model, graph, training,
-  explainability and evaluation docs pending.
+- [~] Code docs: preprocessing, backend and frontend docs current; model, graph,
+  training, explainability and evaluation docs pending.

@@ -56,6 +56,7 @@ describe("ScanDetailPage", () => {
     });
     const { unmount } = renderApp("/scans/77");
     expect(await screen.findByText(text.scanDetail.notFound)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: text.scanDetail.backToScans })).toHaveAttribute("href", "/scans");
     unmount();
     renderApp("/scans/abc");
     expect(screen.getByRole("heading", { level: 1, name: text.notFound.title })).toBeInTheDocument();

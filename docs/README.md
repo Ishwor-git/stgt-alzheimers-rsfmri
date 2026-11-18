@@ -11,6 +11,8 @@ Detailed documentation for everything implemented in this repository.
 | `model/` | Dynamic graph construction, STGT model (GAT + Transformer), contrastive learning, explainability, training | [model/main.md](model/main.md) |
 | `evaluation/` | Benchmarking & interpretability evaluation (pending) | [evaluation/main.md](evaluation/main.md) |
 | `training/` | End-to-end training workflow (pending) | [training/main.md](training/main.md) |
+| `backend/` | FastAPI service: upload validation, prediction jobs, explanations, PDF reports, database | [backend/main.md](backend/main.md) |
+| `frontend/` | React dashboard; how to change colours, component designs and text from config | [frontend/main.md](frontend/main.md) |
 
 ## Conventions
 

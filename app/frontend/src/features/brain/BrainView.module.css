@@ -80,3 +80,8 @@
   background: var(--slot-color);
   border-radius: var(--radius-sm);
 }
+
+/* Phones: a shorter canvas so the controls and tables stay reachable. */
+:root[data-viewport="xs"] .canvas {
+  block-size: var(--brain-height-compact);
+}

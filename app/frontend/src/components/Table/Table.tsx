@@ -28,7 +28,8 @@ export function Table<T>({ columns, rows, rowKey, label, empty = text.common.emp
     if (event.key === "Enter") onRowClick?.(row);
   };
   return (
-    <div className={styles.wrap}>
+    // The wrapper scrolls sideways on narrow screens; focusable so keyboard users can scroll it.
+    <div className={styles.wrap} role="region" aria-label={label} tabIndex={0}>
       <table className={styles.table} aria-label={label}>
         <thead>
           <tr>

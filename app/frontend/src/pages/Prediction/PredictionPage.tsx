@@ -9,8 +9,9 @@ import {
   QueryStatus,
   Spinner,
   StatusPill,
+  VisuallyHidden,
 } from "@/components";
-import { links } from "@/config/app";
+import { links, routes } from "@/config/app";
 import { text } from "@/config/text";
 import { formatDateTime, formatId, formatPrecise, orNone } from "@/utils/format";
 import { useIdParam } from "@/utils/useIdParam";
@@ -93,7 +94,10 @@ function PredictionView({ predictionId }: { predictionId: number }) {
     return (
       <>
         <PageHeader title={title} />
-        <EmptyState title={text.errors.notFound} />
+        <EmptyState
+          title={t.notFound}
+          action={<ButtonLink to={routes.scans}>{text.scanDetail.backToScans}</ButtonLink>}
+        />
       </>
     );
   }
@@ -116,6 +120,8 @@ function PredictionView({ predictionId }: { predictionId: number }) {
           )
         }
       />
+      {/* Announces status changes while the page polls (queued -> running -> done). */}
+      <div role="status">{p && <VisuallyHidden>{`${t.status}: ${text.status[p.status]}`}</VisuallyHidden>}</div>
       <QueryStatus query={query} errorTitle={title}>
         {(data) => <PredictionBody prediction={data} />}
       </QueryStatus>

@@ -87,3 +87,8 @@
 :root[data-viewport="xs"] .page {
   padding-inline: var(--page-pad-compact);
 }
+
+/* <main> receives focus after navigation (for screen readers); it is not a control. */
+.main:focus {
+  outline: none;
+}

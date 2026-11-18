@@ -145,6 +145,7 @@ export const layout = {
   chartMd: "18rem",
   chartLg: "40rem",
   brain: "32rem",
+  brainCompact: "20rem",
 } as const;
 /**
  * Viewport min-widths (px). CSS media queries cannot read variables, so

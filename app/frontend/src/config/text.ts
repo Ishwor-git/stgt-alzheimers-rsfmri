@@ -8,7 +8,7 @@ export const text = {
   theme: { label: "Theme", system: "System", light: "Light", dark: "Dark" },
   status: { queued: "Queued", running: "Running", done: "Done", failed: "Failed" },
   nav: { label: "Main", overview: "Overview", upload: "Upload", scans: "Scans" },
-  layout: { skipToContent: "Skip to content" },
+  layout: { skipToContent: "Skip to content", titleSeparator: " · " },
   common: {
     loading: "Loading…",
     empty: "Nothing here yet.",
@@ -71,9 +71,12 @@ export const text = {
     title: "Scans",
     tableLabel: "Uploaded scans",
     emptyTitle: "No scans on this page",
+    firstPage: "Back to the first page",
+    pagerLabel: "Scan pages",
   },
   scanDetail: {
     notFound: "This scan does not exist.",
+    backToScans: "All scans",
     predictionsTitle: "Predictions",
     run: "Run prediction",
     noPredictions: "No predictions for this scan yet.",
@@ -115,6 +118,7 @@ export const text = {
     roiA: "Region A",
     roiB: "Region B",
     downloadPdf: "Download PDF report",
+    notFound: "This prediction does not exist.",
   },
   explanation: {
     title: "Explanation maps",
@@ -163,6 +167,8 @@ export const text = {
     tooLarge: "The file is too large.",
     invalid: "The request was not accepted. Check the values and try again.",
     noModel: "No trained model is loaded, so predictions are unavailable.",
+    render: "This part of the page could not be shown.",
+    renderHelp: "Try again, or reload the page. If it keeps failing, check the browser console.",
   },
   /** Shown only if the backend is unreachable; must equal stgt_common DISCLAIMER. */
   disclaimerFallback:

@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { AppLayout } from "@/components";
@@ -46,6 +46,22 @@ describe("AppLayout", () => {
     expect(screen.getByText("model ok")).toBeInTheDocument();
     expect(screen.getByRole("main")).toHaveTextContent("page body");
     expect(screen.getByRole("link", { name: text.layout.skipToContent })).toHaveAttribute("href", "#main");
+  });
+
+  it("moves focus to main after navigation, not on first load", () => {
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/"]}>
+          <AppLayout>
+            <Link to={routes.scans}>go</Link>
+          </AppLayout>
+        </MemoryRouter>
+      </ThemeProvider>,
+    );
+    const main = screen.getByRole("main");
+    expect(main).not.toHaveFocus();
+    fireEvent.click(screen.getByRole("link", { name: "go" }));
+    expect(main).toHaveFocus();
   });
 
   it("theme toggle switches the applied theme", () => {

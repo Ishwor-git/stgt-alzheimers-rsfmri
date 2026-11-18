@@ -27,6 +27,13 @@ describe("Table", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(3);
   });
 
+  it("wraps the table in a named, keyboard-scrollable region", () => {
+    render(<Table label="Scans" columns={columns} rows={rows} rowKey={(r) => r.id} />);
+    const region = screen.getByRole("region", { name: "Scans" });
+    expect(region).toHaveAttribute("tabindex", "0");
+    expect(within(region).getByRole("table", { name: "Scans" })).toBeInTheDocument();
+  });
+
   it("shows the empty message when there are no rows", () => {
     render(<Table label="Scans" columns={columns} rows={[]} rowKey={(r) => r.id} />);
     expect(screen.getByRole("cell", { name: text.common.empty })).toBeInTheDocument();

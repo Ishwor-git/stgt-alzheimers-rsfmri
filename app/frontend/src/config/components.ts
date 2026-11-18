@@ -152,6 +152,7 @@ export const components = {
   chart: { sizes: { sm: { height: "chartSm" }, md: { height: "chartMd" }, lg: { height: "chartLg" } } },
   brain: {
     height: "brain",
+    heightCompact: "brainCompact", // phones (viewport xs)
     radius: "lg",
     gap: "md",
     bg: "surfaceSunken",
