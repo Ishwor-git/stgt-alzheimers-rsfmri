@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { text } from "@/config/text";
+import { formatId } from "@/utils/format";
 
 import { health, scan, uploaded } from "./apiFixtures";
 import { mockApi, renderApp, reply } from "./renderApp";
@@ -31,8 +32,8 @@ describe("UploadPage", () => {
     fireEvent.click(submit());
 
     expect(await screen.findByText(text.upload.uploaded)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: `${text.scanFields.id} #9` })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "#4" })).toHaveAttribute("href", "/scans/4");
+    expect(screen.getByRole("heading", { level: 1, name: `${text.scanFields.id} ${formatId(9)}` })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: formatId(4) })).toHaveAttribute("href", "/scans/4");
     const post = api.mock.calls.find(([, init]) => init?.method === "POST")!;
     const form = post[1]!.body as FormData;
     expect(form.get("subject_label")).toBe("sub-001");

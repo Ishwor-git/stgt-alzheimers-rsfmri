@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { text } from "@/config/text";
+import { formatId } from "@/utils/format";
 
 import { health, prediction, scan } from "./apiFixtures";
 import { mockApi, renderApp, reply } from "./renderApp";
@@ -17,7 +18,7 @@ describe("ScanDetailPage", () => {
     expect(await screen.findByText("sub-001")).toBeInTheDocument();
     expect(screen.getByText("7 min 0 s")).toBeInTheDocument();
     const table = await screen.findByRole("table", { name: text.scanDetail.tableLabel });
-    expect(within(table).getByRole("link", { name: "#3" })).toHaveAttribute("href", "/predictions/3");
+    expect(within(table).getByRole("link", { name: formatId(3) })).toHaveAttribute("href", "/predictions/3");
     expect(within(table).getByText(text.status.done)).toBeInTheDocument();
   });
 
@@ -33,7 +34,10 @@ describe("ScanDetailPage", () => {
     expect(await screen.findByText(text.scanDetail.noPredictions)).toBeInTheDocument();
     await vi.waitFor(() => expect(runButton()).toBeEnabled());
     fireEvent.click(runButton());
-    expect(await screen.findByRole("heading", { level: 1, name: `${text.prediction.title} #5` })).toBeInTheDocument();
+    // The prediction route is lazily loaded, so its first render can take longer.
+    expect(
+      await screen.findByRole("heading", { level: 1, name: `${text.prediction.title} ${formatId(5)}` }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     expect(screen.getByText(text.prediction.pending)).toBeInTheDocument();
   });
 

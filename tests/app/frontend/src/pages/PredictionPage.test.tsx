@@ -3,11 +3,31 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { reportUrl } from "@/api";
 import { text } from "@/config/text";
+import { formatId } from "@/utils/format";
 
-import { health, prediction } from "./apiFixtures";
+import { charts } from "../mocks/echartsCore";
+import { Niivue } from "../mocks/niivue";
+import { atlas, explanation, health, prediction } from "./apiFixtures";
 import { mockApi, renderApp } from "./renderApp";
 
-afterEach(() => vi.unstubAllGlobals());
+vi.mock("echarts/core", () => import("../mocks/echartsCore"));
+vi.mock("echarts/charts", () => import("../mocks/echartsParts"));
+vi.mock("echarts/components", () => import("../mocks/echartsParts"));
+vi.mock("echarts/renderers", () => import("../mocks/echartsParts"));
+vi.mock("@niivue/niivue", () => import("../mocks/niivue"));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  charts.length = 0;
+  Niivue.reset();
+});
+
+const done = (scanId = 1) => ({
+  "GET /health": health(),
+  "GET /predictions/5": prediction(5, "done", scanId),
+  "GET /predictions/5/explanation": explanation(5),
+  "GET /atlas": atlas,
+});
 
 const t = text.prediction;
 
@@ -29,7 +49,7 @@ describe("PredictionPage", () => {
   });
 
   it("shows results, report tables and the PDF link when done", async () => {
-    mockApi({ "GET /health": health(), "GET /predictions/5": prediction(5, "done", 2) });
+    mockApi(done(2));
     renderApp("/predictions/5");
 
     const classCard = await screen.findByRole("region", { name: t.predictedClass });
@@ -47,16 +67,27 @@ describe("PredictionPage", () => {
     const pdf = screen.getByRole("link", { name: t.downloadPdf });
     expect(pdf).toHaveAttribute("href", reportUrl(5));
     expect(pdf).toHaveAttribute("download");
-    expect(screen.getByRole("link", { name: `${text.scanFields.id} #2` })).toHaveAttribute("href", "/scans/2");
+    expect(screen.getByRole("link", { name: `${text.scanFields.id} ${formatId(2)}` })).toHaveAttribute("href", "/scans/2");
   });
 
   it("never uses diagnosis wording outside the disclaimer", async () => {
-    mockApi({ "GET /health": health(), "GET /predictions/5": prediction(5, "done") });
+    mockApi(done());
     const { container } = renderApp("/predictions/5");
     await screen.findByRole("region", { name: t.predictedClass });
     const clone = container.cloneNode(true) as HTMLElement;
     clone.querySelectorAll('[role="note"]').forEach((n) => n.remove());
     expect(clone.textContent).not.toMatch(/diagnos/i);
+  });
+
+  it("shows charts and the 3D brain from the explanation and atlas", async () => {
+    mockApi(done());
+    renderApp("/predictions/5");
+    expect(await screen.findByRole("img", { name: text.charts.windows })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: text.charts.probabilities })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: text.charts.heatmap })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: text.brain.label })).toBeInTheDocument();
+    await vi.waitFor(() => expect(Niivue.instances.at(-1)?.loadConnectome).toHaveBeenCalled());
+    expect(charts.length).toBeGreaterThanOrEqual(3);
   });
 
   it("handles unknown predictions", async () => {
