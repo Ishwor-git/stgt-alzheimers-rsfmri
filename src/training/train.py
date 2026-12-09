@@ -5,10 +5,16 @@ Training loop
 
 Participant-level train/val/test split (saved and reused), best epoch
 selected by validation macro-F1, best checkpoint evaluated once on test.
+The best weights stay in RAM; the checkpoint is written once, at the end.
 
-Run from the repo root:  python -m src.training.train
+Pause / resume: Ctrl+C, SIGTERM or a crash saves the state of the last
+finished epoch to cfg.resume_path (see resume_state.py); running the script
+again continues from there. --fresh discards a saved state.
+
+Run from the repo root:  python -m src.training.train [--fresh]
 """
 
+import argparse
 import random
 from dataclasses import asdict
 from pathlib import Path
@@ -26,7 +32,17 @@ from ..model.stgt_model import STGTModel
 from .config import TrainConfig
 from .data_sources import load_manifest, synthetic_records
 from .dataset import ADNISubjectDataset
+from .interrupts import sigterm_as_interrupt
 from .losses import contrastive_loss
+from .resume_state import (
+    best_from,
+    check_compatible,
+    cpu_copy,
+    load_resume_state,
+    save_resume_state,
+    set_rng_state,
+    snapshot,
+)
 from .split import load_or_create_split, records_for
 
 
@@ -95,7 +111,32 @@ def run_epoch(model, dataset, cfg, device, optimizer=None, weights=None, epoch=0
     return metrics
 
 
-def main(cfg: TrainConfig):
+def _restore(path, cfg, model, optimizer):
+    """Loads a paused run into model/optimizer/RNGs; returns (snapshot, best dict)."""
+    state = load_resume_state(path)
+    check_compatible(state["config"], asdict(cfg), path)
+    model.load_state_dict(state["model_state"])
+    optimizer.load_state_dict(state["optimizer_state"])
+    set_rng_state(state["rng"])
+    print(f"Resuming from {path}: epoch {state['epoch']} of {cfg.epochs} finished, "
+          f"best val f1 {state['best_f1']:.3f} (epoch {state['best_epoch']})")
+    return state, best_from(state)
+
+
+def _save_on_stop(path, last):
+    """Called while an interrupt/error propagates; never hides the original exception."""
+    if last is None:
+        print("Training stopped before the first epoch finished; nothing to save.")
+        return
+    try:
+        save_resume_state(path, last)
+        print(f"Training paused after epoch {last['epoch']}; state saved to {path}. "
+              f"Run the script again to resume (or with --fresh to start over).")
+    except Exception as exc:  # noqa: BLE001 -- report, then let the original error surface
+        print(f"Could not save the resume state to {path}: {exc}")
+
+
+def main(cfg: TrainConfig, fresh: bool = False):
     random.seed(cfg.seed)
     np.random.seed(cfg.seed)
     torch.manual_seed(cfg.seed)
@@ -123,43 +164,66 @@ def main(cfg: TrainConfig):
     optimizer = torch.optim.Adam(model.parameters(), lr=cfg.lr, weight_decay=cfg.weight_decay)
     weights = class_weights(train_set.records, device) if cfg.class_weighted_loss else None
 
-    best_f1, best_state, best_epoch, best_val = -1.0, None, 0, None
-    for epoch in range(1, cfg.epochs + 1):
-        tr = run_epoch(model, train_set, cfg, device, optimizer, weights, epoch)
-        va = run_epoch(model, val_set, cfg, device, weights=weights)
-        print(
-            f"Epoch {epoch}/{cfg.epochs} | "
-            f"train loss {tr['loss']:.4f} (CE {tr['ce_loss']:.4f}, GCL {tr['gcl_loss']:.4f}) "
-            f"f1 {tr['f1']:.3f} | val loss {va['loss']:.4f} f1 {va['f1']:.3f} "
-            f"bal-acc {va['balanced_accuracy']:.3f} auc {va['auc_roc']:.3f}"
-        )
-        if va["f1"] > best_f1:
-            best_f1, best_epoch, best_val = va["f1"], epoch, va
-            best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
+    resume_path = Path(cfg.resume_path)
+    if fresh and resume_path.exists():
+        resume_path.unlink()
+        print(f"--fresh: discarded the paused training state {resume_path}")
 
-    model.load_state_dict(best_state)
-    test = run_epoch(model, test_set, cfg, device, weights=weights)
-    print(
-        f"Best epoch {best_epoch} (val f1 {best_f1:.3f}) | test f1 {test['f1']:.3f} "
-        f"bal-acc {test['balanced_accuracy']:.3f} auc {test['auc_roc']:.3f}"
-    )
+    # `last` is the in-RAM snapshot of the last finished epoch; written to disk only on stop.
+    last, best = None, {"f1": -1.0, "epoch": 0, "state": None, "val_metrics": None}
+    if resume_path.exists():
+        last, best = _restore(resume_path, cfg, model, optimizer)
 
-    path = Path(cfg.checkpoint_path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(
-        {
-            "model_state": best_state,
-            "config": asdict(cfg),
-            "window_size": window_size,
-            "best_epoch": best_epoch,
-            "val_metrics": best_val,
-            "test_metrics": test,
-        },
-        path,
-    )
-    print(f"Checkpoint saved to {path}")
-    return model, {"val": best_val, "test": test}
+    try:
+        with sigterm_as_interrupt():
+            for epoch in range(last["epoch"] + 1 if last else 1, cfg.epochs + 1):
+                tr = run_epoch(model, train_set, cfg, device, optimizer, weights, epoch)
+                va = run_epoch(model, val_set, cfg, device, weights=weights)
+                print(
+                    f"Epoch {epoch}/{cfg.epochs} | "
+                    f"train loss {tr['loss']:.4f} (CE {tr['ce_loss']:.4f}, GCL {tr['gcl_loss']:.4f}) "
+                    f"f1 {tr['f1']:.3f} | val loss {va['loss']:.4f} f1 {va['f1']:.3f} "
+                    f"bal-acc {va['balanced_accuracy']:.3f} auc {va['auc_roc']:.3f}"
+                )
+                model_state = cpu_copy(model.state_dict())
+                if va["f1"] > best["f1"]:
+                    best = {"f1": va["f1"], "epoch": epoch, "state": model_state, "val_metrics": va}
+                last = snapshot(epoch, model_state, optimizer, best, asdict(cfg))
+
+            # Inside the try: a failure here resumes straight to the test step (no epochs left).
+            if best["state"] is None:
+                raise ValueError(f"No epoch was trained (epochs={cfg.epochs})")
+            model.load_state_dict(best["state"])
+            test = run_epoch(model, test_set, cfg, device, weights=weights)
+            print(
+                f"Best epoch {best['epoch']} (val f1 {best['f1']:.3f}) | test f1 {test['f1']:.3f} "
+                f"bal-acc {test['balanced_accuracy']:.3f} auc {test['auc_roc']:.3f}"
+            )
+
+            path = Path(cfg.checkpoint_path)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            torch.save(
+                {
+                    "model_state": best["state"],
+                    "config": asdict(cfg),
+                    "window_size": window_size,
+                    "best_epoch": best["epoch"],
+                    "val_metrics": best["val_metrics"],
+                    "test_metrics": test,
+                },
+                path,
+            )
+            print(f"Checkpoint saved to {path}")
+    except BaseException:  # Ctrl+C, SIGTERM, or any crash: keep the finished epochs
+        _save_on_stop(resume_path, last)
+        raise
+
+    resume_path.unlink(missing_ok=True)  # finished: the next run starts fresh
+    return model, {"val": best["val_metrics"], "test": test}
 
 
 if __name__ == "__main__":
-    main(TrainConfig())
+    parser = argparse.ArgumentParser(description="Train STGT (pause with Ctrl+C, rerun to resume).")
+    parser.add_argument("--fresh", action="store_true",
+                        help="discard a paused training state and start from epoch 1")
+    main(TrainConfig(), fresh=parser.parse_args().fresh)

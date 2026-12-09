@@ -59,6 +59,7 @@ class TrainConfig:
     # --- runtime ---
     device: str = "auto"                       # "auto" -> cuda if available
     checkpoint_path: str = "outputs/stgt_best_model.pt"
+    resume_path: str = "outputs/train_resume.pt"   # written only when training stops early
     cache_dir: Optional[str] = "outputs/graph_cache"
 
     # --- synthetic data (tests / smoke runs only) ---
