@@ -29,3 +29,32 @@ training loop lives in the model component: `../model/train.md` (`train.py`).
 3. Hyperparameter tuning (window/stride, λ, temperature, augmentation probs).
 4. Optional: move/orchestrate training under `src/training/` once the pipeline
    stabilizes.
+
+## Pause and resume (`src/training/train.py`, `resume_state.py`, `interrupts.py`)
+
+```bash
+python -m src.training.train            # starts, or resumes a paused run
+python -m src.training.train --fresh    # discards a paused run and starts from epoch 1
+```
+
+- **During training nothing is written to disk.** The best weights
+  (by validation macro-F1) and a snapshot of the last finished epoch (model,
+  optimizer, best-so-far, Python/NumPy/torch/CUDA RNG states, config) live in RAM.
+- **Pause:** Ctrl+C or SIGTERM (`kill <pid>`). **Crash:** any Python error
+  (e.g. CUDA out of memory). In all three cases the snapshot of the last
+  *finished* epoch is written to `TrainConfig.resume_path`
+  (`outputs/train_resume.pt`), then the interrupt/error is re-raised. A
+  partly done epoch is redone on resume.
+- **Resume:** running the script again loads that file and continues with the
+  next epoch; the result is identical to an uninterrupted run (same batch
+  order, augmentations and dropout). A failure after the last epoch (test
+  pass, checkpoint save) resumes straight at the test step.
+- **Changed settings:** resuming is refused with a list of the differences,
+  except `epochs` (raise it to train longer) and `device`.
+- **Finished run:** the final checkpoint is written once
+  (`checkpoint_path`) and the resume file is deleted.
+- **Not covered:** a hard kill (`kill -9`, OOM killer, power loss, Colab
+  runtime disconnect) cannot run any save code; progress since the start of
+  that run is lost.
+- **Safety:** the file is written atomically (temp file + rename) and loaded
+  with `torch.load(weights_only=True)`.
