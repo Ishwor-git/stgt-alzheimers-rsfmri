@@ -38,30 +38,31 @@ This section outlines the scope and application of the proposed \gls{stgt} frame
 
 \subsection{Project Capabilities}
 \begin{itemize}
-    \item Reproducible Preprocessing: A containerised Nextflow and SPM12 pipeline converts raw ADNI DICOM data into 216-region BOLD time series, with every step's settings fixed in configuration and support for resuming after interruption.
-    \item ROI-Based Representation: Uses 216 regions (Schaefer-200 cortical and Tian S1 subcortical atlases, including the hippocampus) instead of computationally expensive voxel-level data.
-    \item Consistent Timing Across Acquisitions: Resamples every scan to a common 3\,s TR and defines windows in seconds, so that scans with different repetition times are comparable.
-    \item Dynamic Connectivity Graphs: Builds a sequence of sparse graphs per scan using sliding-window Pearson correlation (90\,s windows, 15\,s stride), keeping the strongest connections of each region.
-    \item Spatiotemporal Feature Learning: A spatial GATv2 learns inter-regional relationships within each window, and a Temporal Transformer models how each region evolves across windows.
-    \item Delayed Pooling: Retains regional identity through the temporal stage, pooling over time and regions only before the classifier.
-    \item Contrastive Regularisation: Jointly optimises cross-entropy and an InfoNCE loss on two augmented views (node-feature masking and edge dropping), intended to improve generalisation under limited labelled data.
-    \item Three-Class Classification: Assigns each scan to \gls{nc}, \gls{mci} (ADNI EMCI and LMCI merged) or \gls{ad}, with per-class probabilities.
-    % TODO(after evaluation): explanation metrics not yet computed; keep wording in line with Chapter 6.
-    \item Explainable Predictions: \gls{gbig} provides signed region-, connection- and time-window-level attributions with a completeness check, evaluated for faithfulness, consistency, sparsity and agreement with known \gls{ad}-related regions.
-    \item Research Dashboard and Evaluation Tools: A web dashboard for scan upload, prediction viewing, 3D brain visualisation and PDF reports, together with leakage-free participant-level splits, standard classification metrics and a fixed split for the ADMGCN comparison.
+    \item Automated Scan Preparation: Raw brain scans contain noise from head movement, scanner timing and differences in brain shape between people. The system cleans every scan with the same fixed sequence of steps and aligns each brain to a standard brain template, so that all scans can be compared fairly. The whole process runs automatically and can continue from where it stopped if it is interrupted.
+    \item Region-Based Brain Map: Instead of working with millions of tiny image points, the system divides the brain into 216 well-defined regions using established brain maps. These include deep structures such as the hippocampus, the memory centre that is among the first areas affected by Alzheimer's disease. This keeps the analysis manageable while preserving the areas that matter most.
+    \item Brain Connections Over Time: Brain regions constantly communicate with each other, and this communication changes from moment to moment, even at rest. Rather than averaging the whole scan into a single picture, the system builds a series of snapshots of brain connections, one for each short stretch of the scan, so that early signs of disease that appear only at certain moments are not lost.
+    \item Learning Across Space and Time: The model learns two things together: which regions work closely with each other within each snapshot, and how each region's behaviour changes across the snapshots. It keeps track of every region individually until the very end, so that region-level detail is not blurred away.
+    \item Learning from Limited Data: Only a few hundred labelled brain scans are available, which is small for deep learning. The system therefore also learns from slightly altered copies of each scan, teaching the model to recognise the same brain even when small details change. This helps it focus on stable, meaningful patterns instead of memorising individual scans.
+    \item Three-Group Classification: Each scan is classified as Normal Control (NC), Mild Cognitive Impairment (MCI) or Alzheimer's Disease (AD). Along with the predicted group, the system shows how confident it is in each of the three groups, so that uncertain cases are easy to spot.
+    \item Explained Results: For every result, the system shows which brain regions, which connections between regions and which moments of the scan most influenced the decision, and whether each one pushed the result towards or away from the predicted group. These explanations can then be checked against regions already known to be affected in Alzheimer's disease.
+    \item Fair Testing: The system is tested on people it has never seen during training, and no individual appears in both the training and the testing data. The same data split is used to compare it with an existing method (ADMGCN), so that the comparison is fair.
+    \item Research Dashboard: A web application lets researchers upload a scan, follow its progress, view the result with charts and an interactive 3D brain, and download everything as a PDF report. The dashboard always states that it is a research tool and not a medical diagnosis.
 \end{itemize}
 
 \subsection{Project Limitations}
 \begin{itemize}
     \item Dataset Dependency: The performance of the framework depends on the quality, size, and preprocessing of neuroimaging datasets such as ADNI.
     \item Computational Requirements: Although more efficient than voxel-level approaches, training graph transformers and contrastive learning models still requires significant computational resources and GPU acceleration.
-    \item Limited Clinical Validation: The proposed system is intended for research purposes and does not replace professional medical diagnosis or clinical assessment.
-    \item Sliding-Window Sensitivity: The quality of dynamic connectivity modelling depends on the selection of window size and overlap parameters, which may influence model performance.
-    \item Generalisation Challenges: Models trained on a specific dataset may experience reduced performance when applied to data acquired from different imaging centres or scanning protocols.
+    \item Limited Clinical Validation: The system is a research tool, not a diagnostic tool, and is not intended for clinical use.
+    \item Sliding-Window Sensitivity: The quality of dynamic connectivity modelling depends on the selection of window length and step, which may influence model performance.
+    \item Generalisation Challenges: The model is trained and tested only on ADNI \gls{rsfmri} data, without an external dataset or other modalities such as structural MRI or PET, and may perform worse on data acquired at different imaging centres or with different scanning protocols.
     \item Interpretability Constraints: While Integrated Gradients improve transparency, explanations generated by deep learning models may not always correspond directly to established neurological mechanisms.
     \item Data Scarcity: Neuroimaging datasets often contain a limited number of labelled subjects, which can affect model robustness despite the use of contrastive learning techniques.
+    \item Assumed Slice Timing: Some scanners do not record the order in which slices are acquired, so the slice-timing correction for these scans relies on an assumed acquisition order.
+    \item Coarse Labels and Single Time Point: Early and late MCI are merged into one MCI group, and each scan is classified on its own, so the system neither separates early from late MCI nor predicts progression to \gls{ad}.
+    \item Preprocessed Input Only: The dashboard accepts preprocessed region time series; raw scans must first be processed separately by the preprocessing pipeline.
 \end{itemize}
-
+    
 \subsection{Project Applications}
 This project has potential for multiple applications, including:
 \begin{itemize}
