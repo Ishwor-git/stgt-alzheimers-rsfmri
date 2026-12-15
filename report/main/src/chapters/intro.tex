@@ -17,11 +17,17 @@ Another major challenge is the limited availability of neuroimaging datasets suc
 
 \section{Problem Definition}
 
-Recent advances in graph-based deep learning have significantly improved the analysis of functional brain networks for \gls{ad} diagnosis. \Gls{gcl} approaches have demonstrated improved representation learning and generalisation under limited labelled data conditions; however, most existing methods primarily focus on classification accuracy and provide limited clinical interpretability. Furthermore, these approaches commonly rely on static brain connectivity representations, which fail to capture the temporal dynamics of brain activity.
-Similarly, the ADMGCN framework integrates \glspl{gcn} with meta-learning to address the scarcity of neuroimaging data and reduce overfitting. While the model achieves strong performance in distinguishing \gls{ad}, \gls{mci}, and \gls{nc}, it represents each subject using a single static brain graph. Consequently, temporal variations in functional connectivity that may contain important biomarkers for disease progression are not considered. In addition, the model provides limited insight into which brain regions contribute most to its predictions.
-Research on \gls{dfc} has shown that brain connectivity changes over time and that these temporal variations contain valuable information related to cognition and neurological disorders. Although several techniques such as sliding-window correlation, \glspl{hmm}, and temporal decomposition methods have been proposed to characterise dynamic connectivity, effectively learning both spatial and temporal patterns from evolving brain networks remains a challenging problem.
-More recently, Brain Network Transformer (BRAINNETTF) introduced transformer-based attention mechanisms to capture global interactions among brain regions and achieved strong performance on brain network classification tasks. Despite its improved representation capability and interpretability through attention-based clustering, the model still operates on static connectivity graphs and does not explicitly model temporal evolution in brain networks.
-Therefore, there remains a need for a framework that can simultaneously capture spatial relationships and temporal dynamics in functional brain networks while maintaining strong generalisation performance and providing clinically meaningful explanations. Additionally, the limited size of neuroimaging datasets such as ADNI increases the risk of overfitting, making robust representation learning techniques essential. Addressing these challenges is critical for developing reliable and interpretable systems for early detection of \gls{ad} and \gls{mci}.
+Graph-based deep learning on \gls{rsfmri} functional connectivity has become a leading approach to \gls{ad} and \gls{mci} classification, but existing methods leave several gaps.
+
+\begin{enumerate}
+    \item \textbf{Static connectivity.} Strong models such as ADMGCN~\cite{bioinformatics}, BrainNetTF~\cite{cui2022brainnettf} and most \gls{gcl} approaches~\cite{you2020graph} represent each subject by one connectivity graph computed over the whole scan. This discards the time-varying connectivity that has been linked to cognition and disease~\cite{hutchison2013dynamic,calhoun2014chronnectome}.
+    \item \textbf{Incomplete spatiotemporal modelling.} Existing dynamic models each leave out part of the picture: DSAM processes connectivity matrices without message passing over the brain graph~\cite{tandon2025dsam}, DWGNN collapses the window sequence into a single weighted graph~\cite{dwgnn2025emci}, and STGTN relies on adversarial training for robustness~\cite{he2024stgtn}. A model that learns graph structure within each window and each region's evolution across windows end-to-end, while keeping regional identity until the final stage, is still lacking.
+    \item \textbf{Scarce labelled data.} ADNI provides only a few hundred labelled \gls{rsfmri} subjects, which is small relative to the dimensionality of connectome data, so supervised models overfit. Self-supervised contrastive regularisation is not used by the dynamic models above.
+    \item \textbf{Unverified explanations.} Interpretability in prior work usually comes from attention weights or class activation maps, which are not guaranteed to reflect the model's decision~\cite{jain2019attention}. These explanations are rarely evaluated for faithfulness, consistency, sparsity, or agreement with known \gls{ad}-related regions such as the hippocampus, posterior cingulate cortex and \gls{dmn}.
+    \item \textbf{Reproducibility across acquisitions.} ADNI-2 and ADNI-3 scans differ in scanner vendor, repetition time and slice timing. Sliding windows defined in volumes rather than seconds make results hard to compare, and cortical-only atlases omit the hippocampus.
+\end{enumerate}
+
+The problem addressed in this project is therefore to design a data-efficient and explainable spatiotemporal graph model that classifies subjects as \gls{nc}, \gls{mci} or \gls{ad} from reproducibly preprocessed \gls{rsfmri}, with explanations produced and evaluated at the region, connection and time-window levels.
 
 \section{Objectives}
 To develop an explainable spatiotemporal graph-based model for early detection of \gls{ad} and \gls{mci} using \gls{rsfmri} by capturing dynamic brain connectivity patterns.
@@ -32,13 +38,17 @@ This section outlines the scope and application of the proposed \gls{stgt} frame
 
 \subsection{Project Capabilities}
 \begin{itemize}
-    \item Dynamic Brain Connectivity Modelling: Captures temporal variations in functional brain connectivity using sliding-window techniques, enabling the analysis of evolving brain network patterns rather than relying solely on static connectivity representations.
-    \item Spatiotemporal Feature Learning: Integrates \glspl{GAT} and Transformer-based temporal attention mechanisms to learn both spatial relationships among brain regions and temporal dependencies across connectivity states.
-    \item Improved Representation Learning: Utilises \gls{gcl} to learn robust graph representations from limited neuroimaging data, improving generalisation and reducing overfitting.
-    \item Explainable Predictions: Incorporates Integrated Gradients and attention-based interpretation methods to identify important brain regions and connectivity patterns contributing to diagnostic decisions.
-    \item Early Disease Classification: Supports the classification of \gls{ad}, \gls{mci}, and \gls{nc} using \gls{rsfmri}-derived brain networks.
-    \item ROI-Based Processing: Uses region-of-interest (ROI) representations instead of computationally expensive voxel-level data, making the framework more efficient while preserving meaningful functional connectivity information.
-    \item Research-Oriented Implementation: Designed to operate on standard GPU hardware and commonly available neuroimaging datasets, making it suitable for academic research and experimental evaluation.
+    \item Reproducible Preprocessing: A containerised Nextflow and SPM12 pipeline converts raw ADNI DICOM data into 216-region BOLD time series, with every step's settings fixed in configuration and support for resuming after interruption.
+    \item ROI-Based Representation: Uses 216 regions (Schaefer-200 cortical and Tian S1 subcortical atlases, including the hippocampus) instead of computationally expensive voxel-level data.
+    \item Consistent Timing Across Acquisitions: Resamples every scan to a common 3\,s TR and defines windows in seconds, so that scans with different repetition times are comparable.
+    \item Dynamic Connectivity Graphs: Builds a sequence of sparse graphs per scan using sliding-window Pearson correlation (90\,s windows, 15\,s stride), keeping the strongest connections of each region.
+    \item Spatiotemporal Feature Learning: A spatial GATv2 learns inter-regional relationships within each window, and a Temporal Transformer models how each region evolves across windows.
+    \item Delayed Pooling: Retains regional identity through the temporal stage, pooling over time and regions only before the classifier.
+    \item Contrastive Regularisation: Jointly optimises cross-entropy and an InfoNCE loss on two augmented views (node-feature masking and edge dropping), intended to improve generalisation under limited labelled data.
+    \item Three-Class Classification: Assigns each scan to \gls{nc}, \gls{mci} (ADNI EMCI and LMCI merged) or \gls{ad}, with per-class probabilities.
+    % TODO(after evaluation): explanation metrics not yet computed; keep wording in line with Chapter 6.
+    \item Explainable Predictions: \gls{gbig} provides signed region-, connection- and time-window-level attributions with a completeness check, evaluated for faithfulness, consistency, sparsity and agreement with known \gls{ad}-related regions.
+    \item Research Dashboard and Evaluation Tools: A web dashboard for scan upload, prediction viewing, 3D brain visualisation and PDF reports, together with leakage-free participant-level splits, standard classification metrics and a fixed split for the ADMGCN comparison.
 \end{itemize}
 
 \subsection{Project Limitations}
