@@ -91,3 +91,34 @@ Key verification fixes applied:
 - `REALIGN` now declares/exports `rp_*_rest.txt` (was produced but not published).
 - Local executor concurrency limited to 1 SPM task (`executor.queueSize = 1`,
   SPM memory 6 GB) to avoid OOM on the 14 GB build host.
+
+## Isolating Enhanced multi-frame scans
+
+Some Philips scans (Ingenia / Achieva) are stored as one **Enhanced MR** DICOM
+holding every frame (e.g. 006_S_4150, 006_S_4153, 130_S_4250 in the local 50).
+`DETECT_SLICE_ORDER` reads only top-level tags, so these fail with
+"RepetitionTime (0018,0080) missing" and, with `errorStrategy = 'retry'`, abort
+the whole run. Until multi-frame support is added, move those subjects (all
+their visits) out of the pipeline input with
+`screening/isolate_enhanced_dicom.py` (standard-library Python, no pydicom):
+
+```bash
+# dry run: lists every scan as classic / enhanced / unknown, moves nothing
+python3 src/preprocessing/screening/isolate_enhanced_dicom.py \
+    --input data/ADNI_data --quarantine data/ADNI_enhanced
+
+# move the flagged subjects; appends to data/ADNI_enhanced/isolated_subjects.csv
+python3 src/preprocessing/screening/isolate_enhanced_dicom.py \
+    --input data/ADNI_data --quarantine data/ADNI_enhanced --apply
+```
+
+- Detection reads one file per scan directory: the Media Storage SOP Class UID
+  `(0002,0002)`, or the dataset's `(0008,0016)` when the file meta leaves it out
+  (site 031 exports do). SOP classes `1.2.840.10008.5.1.4.1.1.4.1/.3/.4` count as
+  enhanced; unreadable files are reported as `unknown` and never moved.
+- The quarantine folder must be outside the input folder (the pipeline globs
+  `**/*.dcm`); an existing destination is reported and left alone (exit code 1).
+- For a symlinked input (e.g. `data/ADNI_train_smoke`) the link is moved, not the data.
+- Restore (once multi-frame support exists):
+  `mv data/ADNI_enhanced/<subject> data/ADNI_data/`, or for every isolated subject:
+  `for d in data/ADNI_enhanced/*/; do mv "$d" data/ADNI_data/; done`
