@@ -642,21 +642,7 @@ The dataset includes subjects categorized into following three defined groups:
     \paragraph{Limitations.}
     Smoothing before parcellation is a trade-off. Averaging the voxels of a region during parcellation already reduces noise, and smoothing additionally mixes signal across region borders: with a kernel that spans several millimetres, voxels near a border receive part of the signal of the neighbouring region. This can make the signals of adjacent regions more similar and raise their correlation slightly. The effect is largest for small regions, such as some of the 16 subcortical regions, and for regions separated by a thin layer of tissue. The kernel of 6\,mm is a compromise between reducing noise and keeping regions distinct; it has not been tuned for this study.
 
-    \subsubsection{Temporal Filtering}
-    \label{sec:temporal-filtering}
-    Temporal Filtering is the final crucial preprocessing step for fMRI time series. While spatial smoothing works across space (voxels), temporal filtering works across time.
-    The goal is to remove signal components that are not related to neural activity by focusing on specific frequency bands.
-    fMRI data is riddled with "noise" that exists at specific frequencies:
-
-    Low-Frequency Drift: Caused by scanner heating, physiological cycles (breathing, heart rate), and slow subject movement. This often looks like a long-term "up-and-down" trend in the signal.
-
-    High-Frequency Noise: Caused by thermal noise in the scanner electronics.
-
-    By applying a Band-Pass Filter, we keep only the frequencies that likely contain our BOLD signal (typically 0.01 Hz to 0.1 Hz) and discard the rest.
-
-
-
-\subsubsection{Atlas-Based Parcellation and Regional Time Series}
+\subsubsection{5. Atlas-Based Parcellation and Regional Time Series}
 \label{sec:parcellation}
 
 \paragraph{Why the step is needed.}
@@ -706,6 +692,140 @@ The matrix $\mathbf{X}$ is saved together with the repetition time and passed to
 
 \paragraph{Limitations.}
 The unweighted mean treats all voxels of a region equally, including voxels at its edges that, after normalisation and smoothing, partly contain signal from neighbouring regions or from white matter and cerebrospinal fluid. Voxels that lie outside the field of view of a scan contain no measured signal but are still averaged; a region that lies largely outside the field of view therefore has a weak or constant signal. This occurred in one scan of the dataset, in which 81 cortical regions had constant signals. No brain mask is applied to exclude such voxels at present. Finally, as discussed in \cref{sec:normalisation}, the atlases and the normalisation template are based on different versions of MNI space, and the parcellation checks only the dimensions of the grids, not their positions.
+
+\subsubsection{6. Temporal Filtering}
+\label{sec:temporal-filtering}
+
+\paragraph{Why the step is needed.}
+Each regional signal from parcellation (\cref{sec:parcellation}) still contains fluctuations that are not related to neural activity. At the slow end, the scanner signal drifts over minutes because of instrumental instability and heating. At the fast end, the signal contains thermal noise and the effects of the heartbeat (about 1\,Hz) and breathing (about 0.3\,Hz). The spontaneous fluctuations that define resting-state functional connectivity are concentrated at low frequencies, roughly between 0.01 and 0.1\,Hz~\cite{biswal1995functional, fox2007spontaneous}. A band-pass filter keeps this range and removes the rest, so that the correlations computed from the filtered signals reflect mainly these fluctuations rather than drift or noise. \Cref{fig:bandpass-flow} summarises the procedure; each step is described below.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                minimum height=1.1cm, align=center, font=\small},
+    io/.style={blk, fill=white, thick},
+    group/.style={rectangle, draw, inner sep=0.2cm},
+    gtitle/.style={anchor=north east, font=\bfseries\small},
+    arrow/.style={-{Stealth}, thick},
+]
+\def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+% input
+\node[io] (tr) at (\xa, 0) {TR from DICOM headers};
+
+% design
+\node[gtitle] (td) at (\xr, -1.15) {Filter design (\texttt{butter})};
+\node[blk] (nyq)  at (\xa, -2.4) {Nyquist frequency \mbox{$f_{\mathrm{N}} = 1/(2\,\mathrm{TR})$}};
+\node[blk] (fhi)  at (\xb, -2.4) {Upper cut-off \mbox{$\min(0.1, 0.95 f_{\mathrm{N}})$}};
+\node[blk] (wn)   at (\xc, -2.4) {Normalise cut-offs by $f_{\mathrm{N}}$};
+\node[blk] (bt)   at (\xd, -2.4) {Order-4 Butterworth band-pass: $\mathbf{b}$, $\mathbf{a}$};
+\node[group, fit=(td)(nyq)(bt)] {};
+
+% application
+\node[anchor=north west, font=\bfseries\small] (ta) at (-1.45, -3.95) {For each regional signal (\texttt{filtfilt})};
+\node[io]  (roi)  at (\xa, -5.45) {Regional signal $x_r(t)$, $T$ samples};
+\node[blk] (pad)  at (\xb, -5.45) {Odd extension, 15 samples at each end};
+\node[blk] (fwd)  at (\xc, -5.45) {Filter forward};
+\node[blk] (bwd)  at (\xd, -5.45) {Filter backward};
+\node[blk] (crop) at (\xd, -7.25) {Remove padding: $T$ samples, zero phase};
+\node[group, fit=(ta)(roi)(bwd)(crop)] {};
+
+% output
+\node[io, text width=6.4cm, anchor=north] (out) at ([xshift=-1.7cm, yshift=-0.75cm]crop.south) {\texttt{roi\_timeseries\_filtered.npz}\\$216 \times T$ matrix and TR};
+
+% flow
+\draw[arrow] (tr) -- (nyq);
+\draw[arrow] (nyq) -- (fhi);
+\draw[arrow] (fhi) -- (wn);
+\draw[arrow] (wn) -- (bt);
+\draw[arrow] (bt.south) -- ++(0,-0.45) -| (fwd.north);
+\draw[arrow] (bt.south) -- (bwd.north);
+\draw[arrow] (roi) -- (pad);
+\draw[arrow] (pad) -- (fwd);
+\draw[arrow] (fwd) -- (bwd);
+\draw[arrow] (bwd) -- (crop);
+\draw[arrow] (crop.south) -- (crop.south |- out.north);
+\end{tikzpicture}
+\caption[Band-pass filtering with SciPy]{Band-pass filtering of the regional signals with SciPy~\cite{scipysignal}. The filter is designed once per scan from its repetition time and applied forward and backward to every regional signal, which removes its phase shift.}
+\label{fig:bandpass-flow}
+\end{figure}
+
+\paragraph{Position in the pipeline.}
+The filter is applied to the 216 regional signals, after parcellation, rather than to each of the 902,629 voxels. The two orders give the same result, because both the filter and the regional mean are linear operations applied in the same way at every time point: filtering the mean of a region's voxels equals the mean of the filtered voxels. Filtering after parcellation is therefore equivalent but needs about four thousand times fewer filter operations.
+
+\paragraph{Method and inputs.}
+The filter is designed and applied with the SciPy functions \texttt{scipy.signal.butter} and \texttt{scipy.signal.filtfilt}~\cite{scipysignal}. Its inputs are the $216 \times T$ matrix of regional signals and the repetition time read from the DICOM headers. \Cref{tab:bandpass-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the band-pass filter}
+    \label{tab:bandpass-settings}
+    \begin{tabularx}{\textwidth}{@{}lXl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Meaning in SciPy~\cite{scipysignal}} & \textbf{Value} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Design (\texttt{butter})}} \\
+        \texttt{N} & Order of the filter; a band-pass filter has order $2N$ & 2 (order 4) \\
+        \texttt{Wn} & Cut-off frequencies as fractions of the Nyquist frequency & $[0.01, f_{\mathrm{hi}}] / f_{\mathrm{N}}$ \\
+        \texttt{btype} & Type of filter & Band-pass \\
+        \texttt{output} & Form of the coefficients: numerator and denominator & \texttt{ba} (default) \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Application (\texttt{filtfilt})}} \\
+        \texttt{method} & Treatment of the edges of the signal & \texttt{pad} (default) \\
+        \texttt{padtype} & Type of extension at each end & \texttt{odd} (default) \\
+        \texttt{padlen} & Number of samples added at each end & $\min(15,\, T - 1)$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Cut-off frequencies.}
+A signal sampled every $\mathrm{TR}$ seconds can represent frequencies only up to the Nyquist frequency
+\begin{equation}
+    f_{\mathrm{N}} = \frac{1}{2\,\mathrm{TR}} .
+    \label{eq:nyquist}
+\end{equation}
+For $\mathrm{TR} = 3$\,s, $f_{\mathrm{N}} \approx 0.167$\,Hz. The lower cut-off is fixed at 0.01\,Hz, and the upper cut-off is
+\begin{equation}
+    f_{\mathrm{hi}} = \min\!\left( 0.1\,\mathrm{Hz},\; 0.95\, f_{\mathrm{N}} \right),
+    \label{eq:fhi}
+\end{equation}
+so that it always lies below the Nyquist frequency. For $\mathrm{TR} = 3$\,s, $0.95\,f_{\mathrm{N}} \approx 0.158$\,Hz, so the nominal 0.1\,Hz is used. The cap matters only for repetition times longer than 5\,s, for which $f_{\mathrm{N}}$ falls below 0.1\,Hz; for such scans the upper cut-off is lowered, and the band is narrower. If the upper cut-off would fall to 0.01\,Hz or below, which happens only for repetition times longer than about 50\,s, the signal is left unfiltered. SciPy expects the cut-offs as fractions of the Nyquist frequency~\cite{scipysignal}; for $\mathrm{TR} = 3$\,s these are $0.01 / 0.167 = 0.06$ and $0.1 / 0.167 = 0.6$.
+
+\paragraph{Butterworth filter.}
+A Butterworth filter has the flattest possible response in the pass band, so frequencies within the band are passed almost unchanged~\cite{scipysignal}. For a low-pass Butterworth filter of order $N$ with cut-off frequency $f_c$, the squared gain at frequency $f$ is
+\begin{equation}
+    |H(f)|^2 = \frac{1}{1 + (f / f_c)^{2N}} ,
+    \label{eq:butterworth}
+\end{equation}
+which equals one half at $f = f_c$, the point at which the gain has fallen to $1/\sqrt{2}$, or $-3$\,dB~\cite{scipysignal}. The band-pass filter is obtained from a low-pass prototype of order $N = 2$ by a standard frequency transformation, which places $-3$\,dB points at both cut-offs and doubles the order to 4. \texttt{butter} returns the filter as the coefficients $\mathbf{b}$ and $\mathbf{a}$ of the difference equation
+\begin{equation}
+    \sum_{k=0}^{4} a_k\, y[t-k] = \sum_{k=0}^{4} b_k\, x[t-k], \qquad a_0 = 1,
+    \label{eq:iir}
+\end{equation}
+in which each output sample $y[t]$ depends on the current and four previous input samples and on the four previous output samples. A filter with this feedback is called an infinite impulse response filter, and it achieves a sharp transition between pass band and stop band with few coefficients.
+
+\paragraph{Zero-phase filtering.}
+Applied once, \cref{eq:iir} delays different frequencies by different amounts, which would shift the regional signals in time relative to each other and distort their correlations. \texttt{filtfilt} avoids this by applying the filter twice: forward over the signal, and then backward over the result~\cite{scipysignal}. The backward pass reverses the phase shift of the forward pass, so the combined filter has zero phase and twice the order of the original~\cite{scipysignal}. Its frequency response is the product of the response and its complex conjugate,
+\begin{equation}
+    H_{\mathrm{ff}}(f) = H(f)\, \overline{H(f)} = |H(f)|^2 ,
+    \label{eq:filtfilt}
+\end{equation}
+which is real and non-negative. As a result, the gain at each cut-off is $1/2$, or $-6$\,dB, and frequencies outside the band are suppressed twice as strongly, in decibels, as by a single pass.
+
+\paragraph{Edges of the signal.}
+A recursive filter needs previous samples, which do not exist at the start of the signal, and filtering from zero would create a transient at both ends. \texttt{filtfilt} therefore extends the signal at both ends before filtering. With the odd extension used here, the added samples are the signal reflected about its end point, both in time and in value, which continues the local trend smoothly. In addition, the initial state of the filter on both passes is set to the steady state for a constant input equal to the end value of the extended signal~\cite{scipysignal}. The pipeline adds 15 samples at each end, the SciPy default of $3 \max(|\mathbf{a}|, |\mathbf{b}|) = 3 \times 5$, reduced to $T-1$ for very short scans. After filtering, the added samples are removed, so the output has the same $216 \times T$ shape as the input.
+
+\paragraph{Output.}
+The filtered matrix and the repetition time are saved together in a compressed NumPy file, \texttt{roi\_timeseries\_filtered.npz}, under the keys \texttt{roi\_timeseries} and \texttt{tr}. This file is the final product of preprocessing: it is used for training, and it is the format that the web platform accepts (\cref{sec:web-platform}). The repetition time is kept because the model resamples every scan to a common repetition time before dividing it into time windows (\cref{sec:dl-framework}).
+
+\paragraph{Limitations.}
+\begin{itemize}
+    \item \textbf{Aliasing.} With $\mathrm{TR} = 3$\,s, the cardiac and respiratory frequencies lie far above the Nyquist frequency of 0.167\,Hz. Because they are sampled too slowly, they appear in the data at false lower frequencies, some of which fall inside the pass band, where the filter cannot remove them.
+    \item \textbf{Short scans.} A scan of 140 volumes lasts 420\,s and therefore contains only about four periods of the lowest retained frequency of 0.01\,Hz, so the filter's estimate of the slowest fluctuations is uncertain, especially near the ends of the scan.
+    \item \textbf{Window length.} For sliding-window connectivity, it has been recommended that the window be at least as long as the period of the lowest frequency kept by the filter, here $1/0.01 = 100$\,s; shorter windows can produce fluctuations in connectivity that arise from the filter rather than from the brain~\cite{leonardi2015spurious}. The default window of 90\,s is slightly shorter than this.
+    \item \textbf{Numerical form and versions.} SciPy recommends the second-order-section form (\texttt{sos} with \texttt{sosfiltfilt}) over the \texttt{ba} form for numerical robustness~\cite{scipysignal}. At order 4 the \texttt{ba} form is well conditioned, but the second-order-section form would be the safer choice. The SciPy version inside the pipeline's container is not pinned.
+\end{itemize}
 
 \section{Deep Learning and Interpretable AI Framework}
 \label{sec:dl-framework}
