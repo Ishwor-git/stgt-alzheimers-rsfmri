@@ -529,13 +529,64 @@ The dataset includes subjects categorized into following three defined groups:
     The Schaefer and Tian atlases used for parcellation (\cref{sec:parcellation}) are provided in MNI space on the same $91 \times 109 \times 91$ grid of 2\,mm. Because the normalised images are written on this grid, each atlas label can be applied directly to the voxel at the same position, without a further resampling step. The parcellation step checks that the image and atlas grids have the same dimensions and stops with an error otherwise.
 
     \paragraph{Limitations.}
-    The SPM12 EPI template and the atlases are both in MNI space, but they are based on different versions of the MNI template: the atlases use the FSL MNI152 template (MNI152NLin6Asym), whereas the SPM12 EPI template was built separately, from other images and with another registration method. Small offsets between the two, of the order of millimetres, are therefore possible. The parcellation step currently compares only the grid dimensions, not the positions of the grids in space. In addition, registering a low-resolution functional image directly to a template is less precise than registering it through the participant's own structural scan, and the smooth DCT deformation cannot model fine differences in folding. At the regional scale used here, with regions of several hundred voxels, these errors are small compared with the size of the regions, but they may shift some voxels at region boundaries.
+    The SPM12 EPI template and the atlases are both in MNI space, but they are based on different versions of the MNI template: the atlases use the FSL MNI152 template (MNI152NLin6Asym), whereas the SPM12 EPI template was built separately, from other images and with another registration method. Small offsets between the two, of the order of millimetres, are therefore possible. The atlas files and the template share the same grid, with identical voxel-to-MNI transformations, but the parcellation step itself compares only the grid dimensions of each scan, not their positions in space. In addition, registering a low-resolution functional image directly to a template is less precise than registering it through the participant's own structural scan, and the smooth DCT deformation cannot model fine differences in folding. At the regional scale used here, with regions of several hundred voxels, these errors are small compared with the size of the regions, but they may shift some voxels at region boundaries.
 
     \subsubsection{4. Spatial Smoothing}
     \label{sec:smoothing}
 
     \paragraph{Why the step is needed.}
-    The signal of a single voxel in a normalised \gls{rsfmri} image contains a large amount of random noise from the scanner and from physiological fluctuations, and the noise in neighbouring voxels is largely independent. The \gls{bold} signal of interest, in contrast, varies smoothly across the brain, because a region of neural activity is larger than one voxel of 2\,mm. Averaging each voxel with its neighbours therefore reduces the noise much more than the signal and increases the signal-to-noise ratio. Smoothing also reduces the effect of the residual misalignment between participants that remains after normalisation (\cref{sec:normalisation}): the smooth DCT deformation cannot match every fold of the cortex, and blurring the images makes the signal at a given position less dependent on the exact alignment. Spatial smoothing is applied to the normalised volumes, before they are divided into regions.
+    The signal of a single voxel in a normalised \gls{rsfmri} image contains a large amount of random noise from the scanner and from physiological fluctuations, and the noise in neighbouring voxels is largely independent. The \gls{bold} signal of interest, in contrast, varies smoothly across the brain, because a region of neural activity is larger than one voxel of 2\,mm. Averaging each voxel with its neighbours therefore reduces the noise much more than the signal and increases the signal-to-noise ratio. Smoothing also reduces the effect of the residual misalignment between participants that remains after normalisation (\cref{sec:normalisation}): the smooth DCT deformation cannot match every fold of the cortex, and blurring the images makes the signal at a given position less dependent on the exact alignment. Spatial smoothing is applied to the normalised volumes, before they are divided into regions. \Cref{fig:smooth-flow} summarises the procedure; each step is described below.
+
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, inner sep=0.2cm},
+        gtitle/.style={anchor=north east, font=\bfseries\small},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+    % inputs
+    \node[io] (fwhm) at (\xa, 0) {FWHM 6\,mm along $x$, $y$, $z$};
+    \node[io] (vox)  at (\xb, 0) {Voxel size from header (2\,mm)};
+
+    % kernel construction
+    \node[gtitle] (tk) at (\xr, -1.15) {Kernel construction};
+    \node[blk] (fv)    at (\xa, -2.4) {FWHM in voxels: $6/2 = 3$};
+    \node[blk] (sig)   at (\xb, -2.4) {\mbox{$\sigma = \mathrm{FWHM}/2.355$}\\\mbox{$\approx 1.27$ voxels}};
+    \node[blk] (kern)  at (\xc, -2.4) {Gaussian $*$ linear B-spline at $\pm 8$ voxels};
+    \node[blk] (norm)  at (\xd, -2.4) {17 weights, scaled to sum to one};
+    \node[group, fit=(tk)(fv)(norm)] (gk) {};
+
+    % per-volume convolution
+    \node[gtitle] (tv) at (\xr, -3.95) {Applied to every volume of the scan separately};
+    \node[io]  (in) at (\xa, -5.45) {Normalised volume of \texttt{wra*.nii}};
+    \node[blk] (cx) at (\xb, -5.45) {Convolve along $x$};
+    \node[blk] (cy) at (\xc, -5.45) {Convolve along $y$};
+    \node[blk] (cz) at (\xd, -5.45) {Convolve along $z$, truncated at the image edges};
+    \node[group, fit=(tv)(in)(cz)] (gv) {};
+
+    % output
+    \node[io] (out) at (\xd, -7.6) {Smoothed \texttt{swra*.nii}, to parcellation};
+
+    % flow
+    \draw[arrow] (fwhm) -- (fv);
+    \draw[arrow] (vox.south) -- ++(0,-0.4) -| ([xshift=0.9cm]fv.north);
+    \draw[arrow] (fv) -- (sig);
+    \draw[arrow] (sig) -- (kern);
+    \draw[arrow] (kern) -- (norm);
+    \draw[arrow] (norm.south) -- ++(0,-0.45) -| (cx.north);
+    \draw[arrow] (in) -- (cx);
+    \draw[arrow] (cx) -- (cy);
+    \draw[arrow] (cy) -- (cz);
+    \draw[arrow] (cz) -- (out);
+    \end{tikzpicture}
+    \caption[Spatial smoothing in SPM12]{Spatial smoothing as computed by SPM12~\cite{spm12smooth}. The three-dimensional Gaussian is applied as three one-dimensional convolutions, to each volume separately.}
+    \label{fig:smooth-flow}
+    \end{figure}
 
     \paragraph{Method and inputs.}
     Smoothing is performed with the SPM12 function \texttt{spm\_smooth}, which convolves each volume with a three-dimensional Gaussian kernel~\cite{spm12smooth}. The pipeline calls it once for each normalised scan as
@@ -592,6 +643,7 @@ The dataset includes subjects categorized into following three defined groups:
     Smoothing before parcellation is a trade-off. Averaging the voxels of a region during parcellation already reduces noise, and smoothing additionally mixes signal across region borders: with a kernel that spans several millimetres, voxels near a border receive part of the signal of the neighbouring region. This can make the signals of adjacent regions more similar and raise their correlation slightly. The effect is largest for small regions, such as some of the 16 subcortical regions, and for regions separated by a thin layer of tissue. The kernel of 6\,mm is a compromise between reducing noise and keeping regions distinct; it has not been tuned for this study.
 
     \subsubsection{Temporal Filtering}
+    \label{sec:temporal-filtering}
     Temporal Filtering is the final crucial preprocessing step for fMRI time series. While spatial smoothing works across space (voxels), temporal filtering works across time.
     The goal is to remove signal components that are not related to neural activity by focusing on specific frequency bands.
     fMRI data is riddled with "noise" that exists at specific frequencies:
@@ -604,14 +656,57 @@ The dataset includes subjects categorized into following three defined groups:
 
 
 
-\subsubsection{Atlas-Based Brain Parcellation and ROI Time-Series Extraction}
+\subsubsection{Atlas-Based Parcellation and Regional Time Series}
 \label{sec:parcellation}
-Atlas-based brain parcellation is a fundamental preprocessing step in rs-fMRI analysis. It  converts the continuous 3D brain volume into a structured set of discrete and anatomically and functionally meaningful regions called Regions of Interest (ROIs). Raw rs-fMRI data consists of voxel level signals. These signals are high-dimensional and noisy. So, parcellation simplifies the brain representation by grouping voxels into predefined regions and enables efficient analysis of brain connectivity and graph-based modeling.
-The system proposes to replace millions of individual voxels with a smaller number of representative brain regions. Each ROI aggregates the activity of multiple voxels and serves as a node in a brain network graph. This makes it possible to model the brain as a structured system rather than a complex, unorganized voxel grid.
-In this study, the Schaefer atlas is used as the primary parcellation strategy because it provides a functionally informed division of the brain based on resting state connectivity patterns. The Schaefer atlas ensures that each region is functionally homogeneous and it makes it more suitable for capturing subtle changes in brain connectivity associated with Alzheimer’s disease progression~\cite{schaefer2018local}. A configuration such as 200 ROIs is typically used to balance spatial resolution and computational efficiency. 
-Before applying atlas mapping, rs-fMRI data is preprocessed and aligned to a standard brain template (such as MNI space) to ensure consistency across subjects. For improved spatial accuracy, structural MRI is used as an anatomical reference for registration and normalization, allowing precise alignment of functional data across individuals. 
-Once alignment is completed, the Schaefer atlas is overlaid onto the normalized brain volume, and each voxel is assigned to a specific ROI based on its spatial location. After this step, voxel-level signals are no longer analyzed individually but they are aggregated within each ROI.For each region, the Blood Oxygen Level Dependent (BOLD) signal is averaged across all voxels at each time point. This produces a representative time-series signal for that ROI. This time series captures the temporal dynamics of neural activity in that specific functional brain region during the resting state. 
-Thus each subject’s rs-fMRI is transformed from a 4D voxel space into a compact matrix representation of size N x T, where N is the number of ROIs and T is the number of time points in the scan. In the final representation, nodes correspond to Schaefer defined ROIs and node features correspond to ROI wise BOLD time series signals, capturing temporal brain activity patterns. 
+
+\paragraph{Why the step is needed.}
+After smoothing, each scan is a four-dimensional image with one time series for each of the $91 \times 109 \times 91 = 902{,}629$ voxels of the template grid. Modelling connectivity between all pairs of voxels is not feasible, and single-voxel signals are noisy. Parcellation divides the brain into a fixed set of regions and replaces the voxels of each region by one average signal. The regions become the nodes of the brain graphs (\cref{sec:dl-framework}), and because every scan is divided by the same atlas in the same standard space, region $r$ refers to the same part of the brain in every participant. Averaging over the many voxels of a region also reduces the noise of the signal further.
+
+\paragraph{Atlases.}
+Two published atlases are combined, because no single atlas covers both the cortex and the subcortical structures at a suitable level of detail:
+\begin{itemize}
+    \item \textbf{Schaefer-200}~\cite{schaefer2018local} divides the cerebral cortex into 200 regions, 100 in each hemisphere. The regions were derived from resting-state functional connectivity, so that the voxels within a region have similar signals, and each region is assigned to one of seven large-scale functional networks, including the \gls{dmn}. The version used is ordered by these seven networks and provided in the FSL MNI152 space on a 2\,mm grid.
+    \item \textbf{Tian S1}~\cite{tian2020topographic} divides the subcortex into 16 regions, eight in each hemisphere: hippocampus, amygdala, posterior and anterior thalamus, nucleus accumbens, globus pallidus, putamen and caudate nucleus. It was also derived from resting-state functional connectivity, and S1 is its coarsest scale. The 3\,T version in the same FSL MNI152 2\,mm space is used.
+\end{itemize}
+The subcortical atlas is needed because the hippocampus, one of the earliest structures affected in \gls{ad}, is not part of the cortical atlas. Together the two atlases give $200 + 16 = 216$ regions. Both atlas files and their label lists are stored with the pipeline in fixed, checksummed versions, so that every scan is parcellated with exactly the same regions. \Cref{fig:atlas} shows the combined atlas on the SPM12 EPI template.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{src/images/figures/atlas_216.png}
+\caption[The 216-region atlas]{The 216-region atlas used for parcellation, shown on the SPM12 EPI template in MNI space. The 200 cortical regions of the Schaefer atlas~\cite{schaefer2018local} are coloured by their functional network, and the 16 subcortical regions of the Tian S1 atlas~\cite{tian2020topographic} by structure, with the left and right regions in the same colour. Axial and coronal slices show the left hemisphere on the left; coordinates are in millimetres.}
+\label{fig:atlas}
+\end{figure}
+
+\paragraph{Combining the atlases.}
+Each atlas is an image on the same grid as the normalised scans, in which every voxel holds the number of its region, or zero outside the atlas. The pipeline reads both images, rounds the values to whole numbers and merges them into a single label image $L$ with values from 0 to 216:
+\begin{equation}
+    L(\mathbf{v}) =
+    \begin{cases}
+        L_{\mathrm{S}}(\mathbf{v}) & \text{if } L_{\mathrm{S}}(\mathbf{v}) > 0, \\
+        L_{\mathrm{T}}(\mathbf{v}) + 200 & \text{if } L_{\mathrm{S}}(\mathbf{v}) = 0 \text{ and } L_{\mathrm{T}}(\mathbf{v}) > 0, \\
+        0 & \text{otherwise},
+    \end{cases}
+    \label{eq:atlas-merge}
+\end{equation}
+where $L_{\mathrm{S}}$ and $L_{\mathrm{T}}$ are the Schaefer and Tian labels at voxel $\mathbf{v}$. Regions 1--200 are therefore cortical and regions 201--216 subcortical. The two atlases share 74 voxels at the border between cortex and subcortex; by \cref{eq:atlas-merge}, these are assigned to the cortical region, so that every voxel belongs to at most one region. Before merging, the pipeline checks that the two atlases have the same grid dimensions.
+
+\paragraph{Regional time series.}
+Let $V_r = \{\mathbf{v} : L(\mathbf{v}) = r\}$ be the set of voxels of region $r$ and $I_{\mathbf{v}}(t)$ the smoothed signal of voxel $\mathbf{v}$ in volume $t$. The signal of the region is the unweighted mean of its voxels,
+\begin{equation}
+    x_r(t) = \frac{1}{|V_r|} \sum_{\mathbf{v} \in V_r} I_{\mathbf{v}}(t), \qquad r = 1, \dots, 216, \quad t = 1, \dots, T,
+    \label{eq:roi-mean}
+\end{equation}
+where $|V_r|$ is the number of voxels in the region. Voxels with label 0, outside both atlases, are not used. The result for each scan is a matrix $\mathbf{X} \in \mathbb{R}^{216 \times T}$, with one row per region and one column per volume; for the scans used here, $T = 140$.
+
+\paragraph{Checks.}
+The parcellation stops with an error, rather than produce a wrong result, in two cases: when the grid of the scan does not have the same dimensions as the atlas grid, and when any of the 216 regions contains no voxels, which would leave a region without a signal. The repetition time stored with the matrix is the one read from the DICOM headers (\cref{sec:slice-timing}), not the one in the NIfTI header, which is not reliably preserved by normalisation; if the two differ, a warning is printed.
+
+\paragraph{Output.}
+The matrix $\mathbf{X}$ is saved together with the repetition time and passed to temporal filtering (\cref{sec:temporal-filtering}). After filtering, it forms the file that is used for training and that the web platform accepts (\cref{sec:web-platform}). The regions keep a fixed order, cortical regions 1--200 in the network order of the Schaefer atlas followed by the 16 subcortical regions, and the atlas label lists give each row its anatomical name and network, which are used to report explanations (\cref{sec:dl-framework}).
+
+\paragraph{Limitations.}
+The unweighted mean treats all voxels of a region equally, including voxels at its edges that, after normalisation and smoothing, partly contain signal from neighbouring regions or from white matter and cerebrospinal fluid. Voxels that lie outside the field of view of a scan contain no measured signal but are still averaged; a region that lies largely outside the field of view therefore has a weak or constant signal. This occurred in one scan of the dataset, in which 81 cortical regions had constant signals. No brain mask is applied to exclude such voxels at present. Finally, as discussed in \cref{sec:normalisation}, the atlases and the normalisation template are based on different versions of MNI space, and the parcellation checks only the dimensions of the grids, not their positions.
+
 \section{Deep Learning and Interpretable AI Framework}
 \label{sec:dl-framework}
 
