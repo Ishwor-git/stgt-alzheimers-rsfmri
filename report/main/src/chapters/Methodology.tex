@@ -249,7 +249,7 @@ The dataset includes subjects categorized into following three defined groups:
     \paragraph{Choice of reference slice and order in the pipeline.}
     The reference slice, number 25 of 48, lies at the centre of the brain along the slice direction. The corrected data therefore represent the moment at which the centre of the brain was recorded, and in each volume slices recorded before and after it are shifted towards it. Slice-timing correction is the first step applied to the converted images, before head-motion correction (\cref{fig:system-overview}). The corrected image is written with the prefix \texttt{a} and passed to realignment.
 
-    \subsubsection{Head-Motion Correction (Realignment)}
+    \subsubsection{2. Head-Motion Correction (Realignment)}
     \label{sec:realignment}
 
     \paragraph{Why the correction is needed.}
@@ -388,28 +388,208 @@ The dataset includes subjects categorized into following three defined groups:
     \paragraph{Limitations.}
     Realignment corrects the position of the head but not all effects of motion on the signal. Movement also changes how strongly the tissue is magnetised in the following volumes, and this effect remains after realignment~\cite{friston1996movement}. Such residual effects are usually reduced by regressing the motion parameters out of the signal or by removing volumes with large movements; neither is applied in the current pipeline, and the motion parameters are kept so that these steps can be added.
 
-    \subsubsection{Spatial Normalization}
+    \subsubsection{3. Spatial Normalisation}
     \label{sec:normalisation}
-    Spatial Normalization is the process of mapping an individual's brain scan onto a standardized  template.This allows researchers to compare brain images across different subjects, as every individual's brain has a unique size, shape, and sulcal/gyral pattern. Without normalization, you cannot perform group analysis because you would not be able to identify which voxel in Subject A corresponds to the same anatomical region in Subject B. The MNI152 template is used as a standard for spatial normalization.
-    An image $I_subject$ is mapped to template space via a spatial transformation $\phi:
-    I_{normalized}(X)=I_{subject}(\phi(X))$
 
-    \subsubsection{Spatial smoothing}
-    Spatial Smoothing is the final common step in the fMRI preprocessing pipeline. It involves applying a mathematical filter to the images to blur them slightly. 
-    The primary goal is to increase the Signal-to-Noise Ratio (SNR) and satisfy the mathematical assumptions required for statistical inference.\\
-    \subsubsection{Signal Enhancement}
-    It helps average out high-frequency noise (random voxel fluctuations) while retaining the "true" signal, which is typically spread across a cluster of neighboring voxels.
-    Improving Overlap: Despite normalization, no two brains are perfectly aligned. Smoothing ensures that when we compare across subjects, we are comparing signals from functionally equivalent areas, even if they are slightly shifted anatomically.
-    Gaussian Random Field Theory (GRFT): SPM12 uses GRFT to correct for multiple comparisons (i.e., the "family-wise error" that happens when testing thousands of voxels). This theory assumes that the data is a continuous, smooth random field. Smoothing forces the data to conform to these assumptions.\\
-    Spatial smoothing is performed by convolving the 3D brain image with a Gaussian Kernel.
-    The Gaussian kernel is a 3D bell-shaped function. The most important parameter here is the Full Width at Half Maximum (FWHM), which determines how much blurring is applied (typically measured in millimeters, e.g., 6mm or 8mm).
-    \[
-        G(x,y,z)=\frac{1}{(2\pi\sigma^2)^{3/2}} e^{-\frac{x^2+y^2+z^2}{2\sigma^2}}
-    \]
-    where \gls{symb:sigma} is the standard deviation, which relates to the FWHM by the formula:
-    \[
-        FWHM=2\sqrt{2ln(2)}\cdot \sigma \approx 2.355\cdot \sigma
-    \]
+    \paragraph{Why the correction is needed.}
+    Every brain differs in size, shape and folding pattern, and every participant lies in the scanner in a slightly different position. After realignment, the volumes of one scan match each other, but a given voxel still corresponds to different anatomy in different participants. The 216 regions are defined by atlases in the standard space of the Montreal Neurological Institute (MNI), so each scan must be transformed into that space before the atlas can be applied. Spatial normalisation estimates a transformation that maps the participant's brain onto a template in MNI space and resamples every volume onto the template's grid. After this step, a voxel at a given position represents approximately the same anatomical location in every participant, and the same atlas region can be compared across participants. \Cref{fig:normalise-flow} summarises the procedure; each step is described below.
+
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, inner sep=0.2cm},
+        gtitle/.style={anchor=north east, font=\bfseries\small},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+    % inputs
+    \node[io]  (mean)   at (\xa, 0) {Mean realigned image};
+    \node[io]  (tpl)    at (\xb, 0) {SPM12 EPI template (MNI space)};
+    \node[blk] (prior)  at (\xc, 0) {MNI prior on stretch and shear};
+    \node[blk] (smooth) at (\xa, -1.8) {Smooth source with 8\,mm kernel};
+
+    % affine
+    \node[gtitle] (taff) at (\xr, -2.65) {Affine registration};
+    \node[blk] (coarse) at (\xa, -3.9) {Coarse fit, points every 8\,mm};
+    \node[blk] (fine)   at (\xb, -3.9) {Fine fit, points every 4\,mm};
+    \node[io]  (aff)    at (\xc, -3.9) {Affine matrix $\mathbf{M}$ (12 parameters)};
+    \node[group, fit=(taff)(coarse)(aff)] (gaff) {};
+
+    % non-linear
+    \node[gtitle] (tnl) at (\xr, -5.35) {Non-linear registration};
+    \node[blk] (basis) at (\xa, -6.6) {DCT basis, $7 \times 9 \times 7$ per direction};
+    \node[blk] (iter)  at (\xb, -6.6) {16 regularised Gauss--Newton iterations};
+    \node[blk] (coef)  at (\xc, -6.6) {Warp coefficients $\mathbf{t}$ (1323)};
+    \node[io]  (sn)    at (\xd, -6.6) {Parameters \texttt{sn\_*.mat}};
+    \node[group, fit=(tnl)(basis)(sn)] {};
+
+    % writing
+    \node[gtitle] (twr) at (\xr, -8.05) {Writing the normalised images};
+    \node[io]  (ra)     at (\xa, -9.55) {Realigned volumes \texttt{ra*.nii}};
+    \node[blk] (map)    at (\xb, -9.55) {For each template voxel $\mathbf{x}$: $\mathbf{y} = \mathbf{M}(\mathbf{x} + \mathbf{u}(\mathbf{x}))$};
+    \node[blk] (interp) at (\xc, -9.55) {B-spline interpolation at $\mathbf{y}$, degree 4};
+    \node[io]  (out)    at (\xd, -9.55) {Normalised \texttt{wra*.nii}, 2\,mm grid};
+    \node[group, fit=(twr)(ra)(out)] {};
+
+    % flow
+    \draw[arrow] (mean) -- (smooth);
+    \draw[arrow] (smooth) -- (coarse);
+    \draw[arrow] (tpl.south) -- (tpl.south |- gaff.north);
+    \draw[arrow] (prior.south) -- (prior.south |- gaff.north);
+    \draw[arrow] (coarse) -- (fine);
+    \draw[arrow] (fine) -- (aff);
+    \draw[arrow] (aff.south) -- ++(0,-0.5) -| (iter.north);
+    \draw[arrow] (basis) -- (iter);
+    \draw[arrow] (iter) -- (coef);
+    \draw[arrow] (coef) -- (sn);
+    \draw[arrow] (sn.south) -- ++(0,-0.5) -| (map.north);
+    \draw[arrow] (ra) -- (map);
+    \draw[arrow] (map) -- (interp);
+    \draw[arrow] (interp) -- (out);
+    \end{tikzpicture}
+    \caption[Spatial normalisation in SPM12]{Spatial normalisation as computed by the Old Normalise toolbox of SPM12~\cite{spm12oldnorm}. The transformation is estimated once from the mean image and then applied to every realigned volume.}
+    \label{fig:normalise-flow}
+    \end{figure}
+
+    \paragraph{Method and inputs.}
+    Normalisation is performed with the Old Normalise toolbox of SPM12, which implements the method of Ashburner and Friston~\cite{ashburner1999nonlinear, spm12oldnorm}. Two functions are used: \texttt{spm\_normalise} estimates the transformation, and \texttt{spm\_write\_sn} applies it. The transformation is estimated from the \textbf{mean realigned image} written during realignment (\cref{sec:realignment}), not from the individual volumes, because the mean has a much better signal-to-noise ratio and all volumes are already aligned with it. The target is the SPM12 EPI template, an image of average echo-planar contrast in MNI space. An EPI template is used because no structural scan is used in the pipeline, and matching the functional image to a template of the same contrast avoids registering between different image types. The estimated transformation is then applied to every realigned volume. \Cref{tab:normalise-settings} lists the settings.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Settings of \texttt{spm\_normalise} and \texttt{spm\_write\_sn}}
+        \label{tab:normalise-settings}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Setting} & \textbf{Meaning in SPM12~\cite{spm12oldnorm}} & \textbf{Value} \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Estimation (\texttt{spm\_normalise}), all SPM12 defaults}} \\
+            \texttt{smosrc} & Smoothing of the source image (FWHM) & 8\,mm \\
+            \texttt{smoref} & Smoothing of the template & 0\,mm \\
+            \texttt{regtype} & Prior used to regularise the affine step & \texttt{mni} \\
+            \texttt{cutoff} & Shortest wavelength of the cosine basis functions & 25\,mm \\
+            \texttt{nits} & Number of non-linear iterations & 16 \\
+            \texttt{reg} & Strength of the regularisation of the non-linear warp & 1 \\
+            Weighting & Images that weight parts of the source or template & None \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Writing (\texttt{spm\_write\_sn}), set by the pipeline}} \\
+            \texttt{interp} & Degree of the B-spline used for resampling & 4 \\
+            \texttt{vox} & Voxel size of the output; non-finite means that of the template & Template (2\,mm) \\
+            \texttt{bb} & Bounding box of the output; non-finite means that of the template & Template \\
+            \texttt{wrap} & Directions in which the image wraps around & None \\
+            \texttt{preserve} & Scale intensities to preserve total signal & No (default) \\
+            \texttt{prefix} & Prefix of the output files & \texttt{w} (default) \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    The pipeline calls \texttt{spm\_normalise} without a settings argument, so all estimation settings take their SPM12 default values. For the writing step, it passes only the interpolation degree, the wrapping and non-finite voxel size and bounding box; the remaining settings take their defaults, because SPM12 fills every setting that is not given from its configuration file~\cite{spm12oldnorm}.
+
+    \paragraph{Model of the transformation.}
+    The transformation maps each point $\mathbf{x}$ of the template to a point $\mathbf{y}$ of the source image. It combines a 12-parameter affine transformation with a smooth non-linear deformation~\cite{ashburner1999nonlinear}:
+    \begin{equation}
+        \mathbf{y} = \mathbf{M}\left( \mathbf{x} + \mathbf{u}(\mathbf{x}) \right),
+        \label{eq:norm-model}
+    \end{equation}
+    where $\mathbf{M}$ is the affine matrix and $\mathbf{u}(\mathbf{x})$ is the non-linear displacement. The affine part has the six rigid-body parameters of realignment (\cref{eq:rigid}) and, in addition, three scaling and three shear parameters, so that it can account for overall differences in brain size and shape. The non-linear part accounts for the remaining local differences. The transformation is estimated in two stages: first the affine part, then the non-linear part with the affine part held fixed.
+
+    \paragraph{Preparing the images.}
+    Before estimation, the source image is smoothed with a Gaussian kernel of 8\,mm full width at half maximum, and the template is used without further smoothing~\cite{spm12oldnorm}. The SPM12 templates are themselves smooth, so smoothing the source brings the two images to a similar level of detail, and it makes the matching criterion smoother and easier to optimise.
+
+    \paragraph{Affine registration.}
+    The affine parameters $\mathbf{p}$ are estimated by matching the smoothed source to the template in the least-squares sense, as in realignment, but with a prior on how much a brain is expected to be stretched or sheared. The matching term is the sum of squared differences between the template and the transformed, intensity-scaled source. Without a prior, a 12-parameter fit can produce implausible shapes when the images contain little information, for example near the edges of the field of view. SPM12 therefore adds a penalty based on the logarithm of the stretch of the transformation (its Hencky tensor). The penalty is the negative log of a multivariate normal prior whose mean and covariance were estimated from registrations of many brains to the ICBM templates; the \texttt{mni} setting selects this prior~\cite{ashburner1997incorporating, spm12oldnorm}. Each iteration solves
+    \begin{equation}
+        \Delta\mathbf{p} = \left( \frac{\boldsymbol{\alpha}}{\sigma^2} + \mathbf{H} \right)^{-1} \left( \frac{\boldsymbol{\beta}}{\sigma^2} - \mathbf{g} \right),
+        \label{eq:affreg}
+    \end{equation}
+    where $\boldsymbol{\alpha} = \mathbf{A}^{\top}\mathbf{A}$ and $\boldsymbol{\beta} = \mathbf{A}^{\top}\mathbf{r}$ are formed from the derivatives $\mathbf{A}$ and residuals $\mathbf{r}$ as in \cref{eq:gauss-newton}, $\sigma^2$ is the estimated residual variance, and $\mathbf{g}$ and $\mathbf{H}$ are the gradient and curvature of the prior penalty. The estimate balances the fit to the template against the prior: where the data are informative, the fit dominates; where they are not, the transformation stays close to a typical brain shape. Starting from the identity transformation, the parameters are first estimated with sampling points every 8\,mm, the larger of the two smoothing widths, and then refined with points every 4\,mm~\cite{spm12oldnorm}.
+
+    \paragraph{Non-linear registration.}
+    The displacement $\mathbf{u}$ in \cref{eq:norm-model} is described in each of the three directions as a weighted sum of smooth three-dimensional basis functions, the lowest-frequency functions of the discrete cosine transform (DCT)~\cite{ashburner1999nonlinear}:
+    \begin{equation}
+        u_d(\mathbf{x}) = \sum_{j=1}^{K} t_{d,j}\, b_j(\mathbf{x}), \qquad d \in \{x, y, z\},
+        \label{eq:dct-warp}
+    \end{equation}
+    where $b_j$ is the $j$-th basis function and $t_{d,j}$ its coefficient. The number of basis functions along each axis is the extent of the template divided by the cut-off of 25\,mm, rounded~\cite{spm12oldnorm}. The template covers $91 \times 109 \times 91$ voxels of 2\,mm, that is $182 \times 218 \times 182$\,mm, which gives $7 \times 9 \times 7 = 441$ basis functions per direction and $3 \times 441 = 1323$ coefficients in total. Only deformations smoother than about 25\,mm can therefore be represented; this keeps the problem small enough to solve and prevents the warp from following noise.
+
+    The coefficients $\mathbf{t}$ are estimated with 16 iterations of a regularised Gauss--Newton method. The matching term is again the sum of squared differences between the template and the warped, intensity-scaled source, and the regularisation penalises the bending energy of the deformation, so that sharply curved deformations are unlikely~\cite{ashburner1999nonlinear, spm12oldnorm}. Each iteration updates the coefficients as
+    \begin{equation}
+        \mathbf{t} \leftarrow \left( \boldsymbol{\alpha} + \lambda\, \mathbf{C}^{-1} \right)^{-1} \left( \boldsymbol{\alpha}\,\mathbf{t} + \boldsymbol{\beta} \right),
+        \label{eq:dct-update}
+    \end{equation}
+    where $\boldsymbol{\alpha}$ and $\boldsymbol{\beta}$ are formed as before from the derivatives with respect to the coefficients, $\mathbf{C}^{-1}$ is the bending-energy penalty matrix, and $\lambda$ is set by the regularisation setting (\texttt{reg} $= 1$) and the current residual variance. The result, together with the affine matrix, is saved in a parameter file \texttt{sn\_*.mat}, which the pipeline keeps for every scan so that the transformation can be reapplied or inspected~\cite{spm12oldnorm}.
+
+    \paragraph{Writing the normalised images.}
+    The estimated transformation is applied to every realigned volume by \texttt{spm\_write\_sn}. The output grid is that of the template: with the voxel size and bounding box given as non-finite values, SPM12 takes both from the template~\cite{spm12oldnorm}, which gives a grid of $91 \times 109 \times 91$ voxels of 2\,mm. Resampling works backwards from the output: for every voxel $\mathbf{x}$ of the output grid, \cref{eq:norm-model} gives the corresponding position $\mathbf{y}$ in the participant's image, and the intensity there is obtained by B-spline interpolation of degree 4. This guarantees that every output voxel receives exactly one value. Intensities are not rescaled by the local change in volume, so each voxel keeps the signal of the corresponding tissue. The normalised volumes are written with the prefix \texttt{w}, giving \texttt{wra*.nii}~\cite{spm12oldnorm}.
+
+    \paragraph{Match with the atlases.}
+    The Schaefer and Tian atlases used for parcellation (\cref{sec:parcellation}) are provided in MNI space on the same $91 \times 109 \times 91$ grid of 2\,mm. Because the normalised images are written on this grid, each atlas label can be applied directly to the voxel at the same position, without a further resampling step. The parcellation step checks that the image and atlas grids have the same dimensions and stops with an error otherwise.
+
+    \paragraph{Limitations.}
+    The SPM12 EPI template and the atlases are both in MNI space, but they are based on different versions of the MNI template: the atlases use the FSL MNI152 template (MNI152NLin6Asym), whereas the SPM12 EPI template was built separately, from other images and with another registration method. Small offsets between the two, of the order of millimetres, are therefore possible. The parcellation step currently compares only the grid dimensions, not the positions of the grids in space. In addition, registering a low-resolution functional image directly to a template is less precise than registering it through the participant's own structural scan, and the smooth DCT deformation cannot model fine differences in folding. At the regional scale used here, with regions of several hundred voxels, these errors are small compared with the size of the regions, but they may shift some voxels at region boundaries.
+
+    \subsubsection{4. Spatial Smoothing}
+    \label{sec:smoothing}
+
+    \paragraph{Why the step is needed.}
+    The signal of a single voxel in a normalised \gls{rsfmri} image contains a large amount of random noise from the scanner and from physiological fluctuations, and the noise in neighbouring voxels is largely independent. The \gls{bold} signal of interest, in contrast, varies smoothly across the brain, because a region of neural activity is larger than one voxel of 2\,mm. Averaging each voxel with its neighbours therefore reduces the noise much more than the signal and increases the signal-to-noise ratio. Smoothing also reduces the effect of the residual misalignment between participants that remains after normalisation (\cref{sec:normalisation}): the smooth DCT deformation cannot match every fold of the cortex, and blurring the images makes the signal at a given position less dependent on the exact alignment. Spatial smoothing is applied to the normalised volumes, before they are divided into regions.
+
+    \paragraph{Method and inputs.}
+    Smoothing is performed with the SPM12 function \texttt{spm\_smooth}, which convolves each volume with a three-dimensional Gaussian kernel~\cite{spm12smooth}. The pipeline calls it once for each normalised scan as
+    \begin{center}
+        \texttt{spm\_smooth(P, Q, [6 6 6])}
+    \end{center}
+    where \texttt{P} is the normalised four-dimensional image \texttt{wra*.nii}, \texttt{Q} is the output file name, formed by adding the prefix \texttt{s}, and \texttt{[6 6 6]} is the width of the kernel along the three axes. \Cref{tab:smooth-settings} lists the settings.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Settings of \texttt{spm\_smooth}}
+        \label{tab:smooth-settings}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Setting} & \textbf{Meaning in SPM12~\cite{spm12smooth}} & \textbf{Value} \\
+            \midrule
+            \texttt{s} & Full width at half maximum of the Gaussian along $x$, $y$ and $z$, in millimetres & $6 \times 6 \times 6$\,mm \\
+            \texttt{dtype} & Data type of the output; 0 keeps that of the input & 0 (default) \\
+            \texttt{Q} & Output file; no prefix is added by SPM12 itself & \texttt{swra*.nii} \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    \paragraph{Gaussian kernel and its width.}
+    A Gaussian kernel in three dimensions with the same width along every axis is
+    \begin{equation}
+        G(x, y, z) = \frac{1}{(2\pi\sigma^2)^{3/2}} \exp\!\left( -\frac{x^2 + y^2 + z^2}{2\sigma^2} \right),
+        \label{eq:gauss3d}
+    \end{equation}
+    where \gls{symb:sigma} is its standard deviation. The width of a smoothing kernel is usually stated as its full width at half maximum (FWHM), the distance between the two points at which the kernel falls to half of its peak value. Setting $G$ to half its maximum gives
+    \begin{equation}
+        \mathrm{FWHM} = 2\sqrt{2\ln 2}\;\sigma \approx 2.355\,\sigma .
+        \label{eq:fwhm}
+    \end{equation}
+    SPM12 first converts the FWHM from millimetres to voxels by dividing it by the voxel size, which it reads from the image header, and then converts it to a standard deviation with \cref{eq:fwhm}~\cite{spm12smooth}. For the 2\,mm voxels of the normalised images, a FWHM of 6\,mm is 3 voxels, and the standard deviation is $\sigma = 3 / 2.355 \approx 1.27$ voxels, or about 2.5\,mm. A FWHM of 6\,mm, three times the voxel size, is a common choice for \gls{rsfmri}: it reduces noise noticeably while keeping the blurring small compared with the size of the cortical and subcortical regions.
+
+    \paragraph{Discrete kernel used by SPM12.}
+    The image is known only at voxel centres, so the continuous Gaussian has to be turned into a short list of weights. SPM12 does not simply sample \cref{eq:gauss3d} at whole voxels. Instead, \texttt{spm\_smoothkern} computes, for each whole-voxel offset $n$, the Gaussian convolved with a triangular (first-degree B-spline) basis function~\cite{spm12smooth}:
+    \begin{equation}
+        k(n) = \int_{-1}^{1} \big( 1 - |u| \big)\, g(n - u)\, \mathrm{d}u, \qquad g(t) = \frac{1}{\sqrt{2\pi}\,\sigma} e^{-t^2 / (2\sigma^2)},
+        \label{eq:smoothkern}
+    \end{equation}
+    which treats the image as varying linearly between voxel centres rather than as a set of isolated points. The SPM12 documentation notes that this differs from the kernels of other packages mainly when the FWHM is small compared with the voxel size~\cite{spm12smooth}. The kernel is cut off at $\pm\operatorname{round}(6\sigma)$ voxels, beyond which its values are negligible, and its weights are divided by their sum so that they add up to one. For $\sigma \approx 1.27$ voxels, the cut-off is $\pm 8$ voxels, so each one-dimensional kernel has 17 weights and spans $\pm 16$\,mm. Because the weights add up to one, smoothing does not change the mean intensity of a uniform region.
+
+    \paragraph{Separable convolution.}
+    A Gaussian in three dimensions is the product of three one-dimensional Gaussians, one along each axis. The three-dimensional convolution can therefore be computed as three one-dimensional convolutions in turn, which needs $3 \times 17 = 51$ multiplications per voxel instead of $17^3 = 4913$. With the kernels $k_x$, $k_y$, $k_z$ of \cref{eq:smoothkern}, the smoothed intensity at voxel $(i, j, l)$ is
+    \begin{equation}
+        I_s(i, j, l) = \sum_{a=-8}^{8} \sum_{b=-8}^{8} \sum_{c=-8}^{8} k_x(a)\, k_y(b)\, k_z(c)\; I(i - a,\, j - b,\, l - c).
+        \label{eq:smooth-conv}
+    \end{equation}
+    SPM12 performs this convolution with its compiled function \texttt{spm\_conv\_vol}. A four-dimensional file is treated as a series of three-dimensional volumes, each of which is smoothed separately; smoothing acts only in space and never mixes different time points~\cite{spm12smooth}. At the top and bottom of the image, SPM12 assumes that no data exist outside the image, so the kernel is truncated there. The smoothed scan keeps the data type of the input and is written with the prefix \texttt{s}, giving \texttt{swra*.nii}, which is passed to parcellation (\cref{sec:parcellation}).
+
+    \paragraph{Limitations.}
+    Smoothing before parcellation is a trade-off. Averaging the voxels of a region during parcellation already reduces noise, and smoothing additionally mixes signal across region borders: with a kernel that spans several millimetres, voxels near a border receive part of the signal of the neighbouring region. This can make the signals of adjacent regions more similar and raise their correlation slightly. The effect is largest for small regions, such as some of the 16 subcortical regions, and for regions separated by a thin layer of tissue. The kernel of 6\,mm is a compromise between reducing noise and keeping regions distinct; it has not been tuned for this study.
 
     \subsubsection{Temporal Filtering}
     Temporal Filtering is the final crucial preprocessing step for fMRI time series. While spatial smoothing works across space (voxels), temporal filtering works across time.
@@ -425,6 +605,7 @@ The dataset includes subjects categorized into following three defined groups:
 
 
 \subsubsection{Atlas-Based Brain Parcellation and ROI Time-Series Extraction}
+\label{sec:parcellation}
 Atlas-based brain parcellation is a fundamental preprocessing step in rs-fMRI analysis. It  converts the continuous 3D brain volume into a structured set of discrete and anatomically and functionally meaningful regions called Regions of Interest (ROIs). Raw rs-fMRI data consists of voxel level signals. These signals are high-dimensional and noisy. So, parcellation simplifies the brain representation by grouping voxels into predefined regions and enables efficient analysis of brain connectivity and graph-based modeling.
 The system proposes to replace millions of individual voxels with a smaller number of representative brain regions. Each ROI aggregates the activity of multiple voxels and serves as a node in a brain network graph. This makes it possible to model the brain as a structured system rather than a complex, unorganized voxel grid.
 In this study, the Schaefer atlas is used as the primary parcellation strategy because it provides a functionally informed division of the brain based on resting state connectivity patterns. The Schaefer atlas ensures that each region is functionally homogeneous and it makes it more suitable for capturing subtle changes in brain connectivity associated with Alzheimer’s disease progression~\cite{schaefer2018local}. A configuration such as 200 ROIs is typically used to balance spatial resolution and computational efficiency. 
