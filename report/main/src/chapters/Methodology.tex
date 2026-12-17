@@ -1,17 +1,104 @@
 \chapter{METHODOLOGY}
 \section{System Overview}
-The proposed system has several important applications in healthcare and research. It can assist in the early diagnosis of Alzheimer's disease and Mild Cognitive Impairment, helping doctors identify patients at risk before severe symptoms develop. It can also be used as a clinical decision support system, providing AI-based second opinions to reduce diagnostic errors.
-In neuroscience research, the model can help in understanding how brain connectivity changes over time and contribute to the study of the chronnectome. It can also aid in identifying important neurobiological biomarkers such as the hippocampus and default mode network that are associated with Alzheimer's disease progression. Additionally, the system contributes to the field of explainable artificial intelligence in healthcare by making deep learning decisions more transparent and interpretable for clinicians and researchers.
-
-
 \begin{figure}[H]
 \centering
-\includegraphics[scale=0.9]{src/images/figures/sysarch.png}
-\caption{System Architecture}
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                minimum height=1.0cm, align=center, font=\small},
+    io/.style={blk, fill=white, thick},
+    train/.style={blk, dashed, fill=white},
+    group/.style={rectangle, draw, inner sep=0.2cm},
+    gtitle/.style={anchor=north east, font=\bfseries\small},
+    arrow/.style={-{Stealth}, thick},
+    tarrow/.style={-{Stealth}, thick, dashed},
+]
+\def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+% input
+\node[io] (input) at (\xa, 0.6) {Raw \gls{rsfmri} scan (DICOM)};
+
+% preprocessing
+\node[gtitle] (tprep) at (\xr, -0.45) {Preprocessing};
+\node[blk] (conv)    at (\xa, -1.5) {DICOM to NIfTI};
+\node[blk] (slice)   at (\xb, -1.5) {Slice-timing correction};
+\node[blk] (realign) at (\xc, -1.5) {Head-motion correction};
+\node[blk] (norm)    at (\xd, -1.5) {Normalisation to MNI space};
+\node[blk] (smooth)  at (\xa, -3.1) {Spatial smoothing};
+\node[blk] (parc)    at (\xb, -3.1) {Parcellation into 216 regions};
+\node[blk] (bp)      at (\xc, -3.1) {Band-pass filter 0.01--0.1\,Hz};
+\node[io]  (roi)     at (\xd, -3.1) {Regional signals $216 \times T$};
+\node[group, fit=(tprep)(conv)(norm)(smooth)(roi)] {};
+
+% graph construction
+\node[gtitle] (tgraph) at (\xr, -4.4) {Dynamic graph construction};
+\node[blk] (resample) at (\xa, -5.45) {Resampling to a common TR};
+\node[blk] (windows)  at (\xb, -5.45) {Sliding windows (seconds)};
+\node[blk] (graphs)   at (\xc, -5.45) {Connectivity graph per window};
+\node[io]  (seq)      at (\xd, -5.45) {Graph sequence};
+\node[group, fit=(tgraph)(resample)(seq)] {};
+
+% STGT
+\node[gtitle] (tstgt) at (\xr, -6.75) {Spatiotemporal Graph Transformer};
+\node[blk]   (gat)   at (\xa, -7.8) {Spatial \acrshort{GAT} per window};
+\node[blk]   (trans) at (\xb, -7.8) {Temporal Transformer};
+\node[blk]   (pool)  at (\xc, -7.8) {Global pooling};
+\node[io]    (cls)   at (\xd, -7.8) {Class probabilities};
+\node[train] (aug)   at (\xa, -9.4) {Augmented graph views};
+\node[train] (loss)  at (\xc, -9.4) {Cross-entropy + $\lambda\,$InfoNCE};
+\node[group, fit=(tstgt)(gat)(cls)(aug)(loss)] {};
+
+% explanation
+\node[gtitle] (texp) at (\xr, -10.7) {Explanation};
+\node[blk, text width=13.24cm] (gbig) at (5.25, -11.75)
+    {\gls{gbig}: importance of regions, connections and time windows};
+\node[group, fit=(texp)(gbig)(conv.west |- gbig.center)(roi.east |- gbig.center)] {};
+
+% web platform
+\node[gtitle] (tweb) at (\xr, -13.05) {Web platform};
+\node[blk] (upload)  at (\xa, -14.1) {Upload of a preprocessed scan};
+\node[blk] (predict) at (\xb, -14.1) {Prediction and explanation};
+\node[blk] (view)    at (\xc, -14.1) {Results and 3D brain view};
+\node[io]  (pdf)     at (\xd, -14.1) {PDF report};
+\node[group, fit=(tweb)(upload)(pdf)] {};
+
+% flow
+\draw[arrow] (input) -- (conv);
+\draw[arrow] (conv) -- (slice);
+\draw[arrow] (slice) -- (realign);
+\draw[arrow] (realign) -- (norm);
+\draw[arrow] (norm.south) -- ++(0,-0.3) -| (smooth.north);
+\draw[arrow] (smooth) -- (parc);
+\draw[arrow] (parc) -- (bp);
+\draw[arrow] (bp) -- (roi);
+\draw[arrow] (roi.south) -- ++(0,-0.5) -| (resample.north);
+\draw[arrow] (resample) -- (windows);
+\draw[arrow] (windows) -- (graphs);
+\draw[arrow] (graphs) -- (seq);
+\draw[arrow] (seq.south) -- ++(0,-0.5) -| (gat.north);
+\draw[arrow] (gat) -- (trans);
+\draw[arrow] (trans) -- (pool);
+\draw[arrow] (pool) -- (cls);
+\draw[tarrow] (aug) -- (gat);
+\draw[tarrow] (pool) -- (loss);
+\draw[tarrow] (cls.south) |- (loss.east);
+\draw[arrow] (cls.east) -- ++(0.4,0) |- (gbig.east);
+\draw[arrow] (gbig.south -| predict.north) -- (predict.north);
+\draw[arrow] (upload) -- (predict);
+\draw[arrow] (predict) -- (view);
+\draw[arrow] (view) -- (pdf);
+\end{tikzpicture}
+\caption{Overview of the proposed system, from a raw \gls{rsfmri} scan to an explained prediction. Dashed elements are used only during training.}
+\label{fig:system-overview}
 \end{figure}
+
+The proposed system turns a raw \gls{rsfmri} scan into a class prediction with an explanation, in five stages (\cref{fig:system-overview}). The \textbf{preprocessing} stage corrects each scan for acquisition and motion effects, maps it to MNI standard space and reduces it to 216 regional signals using the Schaefer-200 and Tian S1 atlases. The \textbf{dynamic graph construction} stage brings every scan to a common repetition time, divides it into overlapping time windows and builds one connectivity graph per window. The \textbf{\gls{stgt}} learns spatial patterns within each window with a graph attention network and their evolution across windows with a Transformer, and outputs the probability of each class. The \textbf{explanation} stage uses \gls{gbig} to attribute each prediction to regions, connections and time windows. Finally, the \textbf{web platform} lets researchers upload preprocessed scans, view predictions and explanations, including a three-dimensional brain view, and download a report.
+
+Training and inference follow the same path with two differences. During training, augmented views of each graph sequence and the ADNI diagnostic labels drive the joint cross-entropy and contrastive objective, shown dashed in \cref{fig:system-overview}; during inference, only the trained model is used. Preprocessing is described in \cref{sec:preprocessing-pipeline}, graph construction and the model in \cref{sec:dl-framework}, the web platform in \cref{sec:web-platform} and the evaluation in \cref{sec:evaluation}.
+
 
 
 \section{Data Acquisition and Neuroimaging Preprocessing Pipeline}
+\label{sec:preprocessing-pipeline}
 \subsection{Dataset}
 Alzheimer’s Disease Neuroimaging Initiative (ADNI) dataset is a longitudinal multicenter research project, coordinated through the Laboratory of Neuro Imaging. It was started in 2004 with the goal of enabling early detection of Alzheimer’s Disease. It was designed to improve understanding of the disease at its initial stages.
 In addition to early diagnosis, the project focuses on monitoring the progression of Alzheimer’s Disease over time. This helps researchers and clinicians track how the condition evolves in different individuals. The important objective is the development of reliable biomarkers that can assist in diagnosis, prognosis, and treatment evaluation. These biomarkers play an important role in improving the accuracy and consistency of Alzheimer’s research.
@@ -42,38 +129,267 @@ The dataset includes subjects categorized into following three defined groups:
 \end{enumerate}
 
 \subsection{Preprocessing}
-     \subsubsection{Slice time correction}
-     In most fMRI sequences (like Echo Planar Imaging, or EPI), the scanner does not capture the entire volume of the brain simultaneously. Instead, it acquires data one slice (or a small set of slices) at a time.  As slices are acquired at different moments, there is a temporal shift between the top and bottom of the brain. As we are trying to find the relationship between the different brain regions using bold signals. If the model assumes the whole brain was scanned at time t, but slice 1 was scanned at t  and slice 30 was scanned at t+1.5 seconds, our model will be misaligned with the actual neural activity. STC shifts the time series of each slice to align them all to a single reference time point.\\
-    To shift the time series of a slice that was acquired at time \textit{t\_slice} to the reference time \textit{t\_ref}, we must interpolate the data points.\\
-    SPM12 (and most other neuroimaging packages) typically uses Fourier-phase shift interpolation (often implemented as a Sinc interpolation).\\
-    Let y(t) be the measured BOLD signal for a specific voxel over time. We have discrete measurements at intervals of the Repetition Time (TR). We want to estimate $y(t+\Delta t)$, where $\Delta t = t_{ref} - t_{slice}$.
+    \subsubsection{1. Slice-Timing Correction}
+    \label{sec:slice-timing}
 
-    In signal processing, the ideal reconstruction of a continuous signal from discrete samples is performed by convolution with a sinc function:
-    \[
-        sinc(x)= \frac{sin(\pi x)}{\pi x}
-    \]
-    To compute the value at the new time point t', we take the sum of the surrounding measured points, weighted by the sinc function:
-    \[
-        y(t')= \sum_{k=-\infty}^{\infty}y(k\cdot TR) \times sinc(\frac{t'-k\cdot TR}{TR})
-    \]
+    \paragraph{Why the correction is needed.}
+    The \gls{rsfmri} scans are acquired with two-dimensional echo-planar imaging, which records a volume one slice at a time. For the ADNI scans used here, each volume has $n = 48$ axial slices and a repetition time of $\mathrm{TR} = 3$\,s, so the last slice of a volume is recorded almost 3\,s after the first. All slices of a volume nevertheless share one time stamp in the image file. Without correction, the \gls{bold} signals of two regions in different slices would be compared as if they had been recorded at the same moment, although they may be up to one TR apart. Because functional connectivity is computed from the correlation between regional signals, such offsets distort the estimated connectivity, and the effect grows with the TR~\cite{sladky2011slicetiming}. Slice-timing correction removes these offsets by resampling the signal of every slice to the acquisition time of one reference slice. \Cref{fig:stc-flow} summarises how the correction is computed; each step is described below.
 
-    \subsubsection{Head Motion Correction (Realignment)} 
-    Head Motion Correction (often called Realignment) is a mandatory preprocessing step in fMRI analysis. Because fMRI scans are sensitive to movement even as small as a fraction of a millimeter, patient or participant motion during the scan can create significant artifacts that corrupt the data. The primary goal is to align all volumes in a functional time series to a single reference volume (usually the first volume, the middle volume, or the mean of all volumes). By doing this, we ensure that a specific voxel (e.g., in the prefrontal cortex) represents the same anatomical location across the entire experiment.
-    
-    Realignment assumes that the head is a rigid object. Each volume is transformed using a rigid-body transformation matrix. This involves 6 parameters:
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, dashed, inner sep=0.25cm},
+        gtitle/.style={anchor=north west, font=\bfseries\small},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5}
 
-    3 Translations: x,y,z (shifting the brain in space).
-    3 Rotations: Pitch, Roll, and Yaw (tilting or turning the head).
-    To find these parameters, the software minimizes the difference (often the Sum of Squared Differences) between the current volume and the reference volume. 
+    % inputs
+    \node[io] (img)   at (\xa, 0) {4D NIfTI image\\($n$ slices, $T$ volumes)};
+    \node[io] (tr)    at (\xb, 0) {TR from DICOM header};
+    \node[io] (order) at (\xc, 0) {Slice acquisition order};
+    \node[io] (ref)   at (\xd, 0) {Reference slice\\$\lfloor n/2 \rfloor + 1$};
 
-    The transformation for a voxel at position \textit{$\vec{v}=[x,y,z]^T$} to a new position $\vec{v'}$ is defined as: $\vec{v'}= R\cdot \vec{v} + \vec{T}$
+    % timing and shifts
+    \node[blk] (timing) at (\xb, -1.9) {Time between slices\\\mbox{$\Delta = \mathrm{TR}/n$}};
+    \node[blk, text width=6.35cm] (shift) at (8.75, -1.9)
+        {Shift of each slice $k$ in TRs (\cref{eq:stc-shift})\\[2pt] \mbox{$\delta_k = (p_k - p_{\mathrm{ref}})\,\Delta / \mathrm{TR}$}};
 
-    where:
-    R is a 3$\times$3 Rotation Matrix (a function of the three rotation angles $\theta_x,\theta_y,\theta_z$).
+    % per-voxel processing
+    \node[blk] (pad)  at (\xa, -4.0) {Pad to $N$ samples with a linear ramp};
+    \node[blk] (fft)  at (\xb, -4.0) {Fourier transform $\mathcal{F}(\mathbf{x})$};
+    \node[blk] (mult) at (\xc, -4.0) {Multiply by $e^{\,i\boldsymbol{\phi}}$\\$\phi_m = -2\pi m \delta_k / N$};
+    \node[blk] (ifft) at (\xd, -4.0) {Inverse transform, keep real part};
+    \node[blk] (crop) at (\xd, -5.8) {Keep the first $T$ samples};
+    \node[anchor=west, text width=8.6cm, font=\small\itshape, align=left] (gt) at (-1.45, -5.8)
+        {Repeated for every slice $k$ and every voxel in it, where $\mathbf{x}$ is the voxel's time series of $T$ samples and $N = 2^{\lfloor \log_2 T \rfloor + 1}$};
+    \node[group, fit=(pad)(ifft)(crop)(gt)] (loop) {};
 
-    T is the Translation Vector $[t_x,\;t_y,\;t_z]^T$.
+    % output
+    \node[io] (out) at (\xd, -7.7) {Corrected image \texttt{a*.nii}, to realignment};
+
+    % flow
+    \draw[arrow] (tr) -- (timing);
+    \draw[arrow] (timing) -- (shift);
+    \draw[arrow] (order.south) -- (order.south |- shift.north);
+    \draw[arrow] (ref.south) -- (ref.south |- shift.north);
+    \draw[arrow] (img) -- (pad);
+    \draw[arrow] (shift.south -| mult.north) -- (mult.north);
+    \draw[arrow] (pad) -- (fft);
+    \draw[arrow] (fft) -- (mult);
+    \draw[arrow] (mult) -- (ifft);
+    \draw[arrow] (ifft) -- (crop);
+    \draw[arrow] (crop) -- (out);
+    \end{tikzpicture}
+    \caption[Slice-timing correction in SPM12]{Slice-timing correction as computed by SPM12~\cite{spm12slicetiming}. Every voxel's time series is shifted by the fraction of a TR that separates its slice from the reference slice.}
+    \label{fig:stc-flow}
+    \end{figure}
+
+    \paragraph{Inputs.}
+    The correction is performed with the SPM12 function \texttt{spm\_slice\_timing}~\cite{spm12slicetiming}, called as
+    \begin{center}
+        \texttt{spm\_slice\_timing(P, sliceorder, refslice, timing, 'a')}
+    \end{center}
+    where \texttt{P} is the converted four-dimensional NIfTI image and \texttt{'a'} is the prefix of the corrected output file. \Cref{tab:stc-inputs} lists the values passed for the remaining arguments.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Inputs passed to \texttt{spm\_slice\_timing}}
+        \label{tab:stc-inputs}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Argument} & \textbf{Meaning in SPM12~\cite{spm12slicetiming}} & \textbf{Value used} \\
+            \midrule
+            \texttt{sliceorder} & Slice numbers in the order in which they were acquired & See below \\
+            \texttt{refslice} & Slice whose acquisition time becomes time zero & $\lfloor n/2 \rfloor + 1 = 25$ \\
+            \texttt{timing(1)} & Time between successive slices, $\mathrm{TA}/(n-1)$ & $\mathrm{TR}/n = 0.0625$\,s \\
+            \texttt{timing(2)} & Time from the last slice to the next volume, $\mathrm{TR} - \mathrm{TA}$ & $\mathrm{TR}/n = 0.0625$\,s \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    Here $\mathrm{TA}$ is the acquisition time of one volume, from the start of the first slice to the start of the last. The pipeline sets $\mathrm{TA} = \mathrm{TR} - \mathrm{TR}/n$, which assumes that the slices are spread evenly over the whole TR with no pause between volumes. SPM12 recovers the TR from these two values as $\mathrm{TR} = (n-1)\,\mathtt{timing(1)} + \mathtt{timing(2)}$. The TR is read from the DICOM \texttt{RepetitionTime} tag (0018,0080), and the pipeline stops with an error if the tag is missing rather than guess a value.
+
+    The acquisition order \texttt{sliceorder} is a list of the $n$ slice numbers, where each number is a slice's position in the image file and the position of the number in the list is the order in which that slice was acquired~\cite{spm12slicetiming}. The Philips scans used here do not record per-slice acquisition times in their DICOM headers (\cref{chap:implementation}), so the order cannot be read from the data. \textbf{[Placeholder: source of the acquisition order to be confirmed from the ADNI scanner protocol.]}
+
+    \paragraph{Shift of each slice.}
+    Let $p_k$ be the position of slice $k$ in the acquisition order ($p_k = 1$ for the first slice acquired) and $p_{\mathrm{ref}}$ the position of the reference slice. Slice $k$ is then recorded $(p_k - p_{\mathrm{ref}})\,\Delta$ seconds after the reference slice, where $\Delta = \mathtt{timing(1)}$ is the time between slices. SPM12 expresses this offset as a fraction of the TR:
+    \begin{equation}
+        \delta_k = \frac{(p_k - p_{\mathrm{ref}})\,\Delta}{\mathrm{TR}}.
+        \label{eq:stc-shift}
+    \end{equation}
+    The reference slice has $\delta_{\mathrm{ref}} = 0$ and is left unchanged. A slice acquired after the reference has $\delta_k > 0$; its $t$-th sample was recorded at $(t + \delta_k)\,\mathrm{TR}$ relative to the reference, so the value it would have had at the reference time $t\,\mathrm{TR}$ is obtained by delaying its time series by $\delta_k$ samples. Slices acquired before the reference are advanced in the same way. The same shift is applied to every voxel of a slice.
+
+    \paragraph{Fourier phase shift.}
+    A shift by a fraction of a sample cannot be done by moving samples, so it is computed in the frequency domain. By the shift theorem of the discrete Fourier transform, delaying a sequence $x[t]$ of length $N$ by $\delta$ samples multiplies its transform $X[m]$ by a phase factor:
+    \begin{equation}
+        y[t] = x[t - \delta] \quad \Longleftrightarrow \quad Y[m] = X[m]\, e^{-i\,2\pi m \delta / N}.
+        \label{eq:stc-phase}
+    \end{equation}
+    For each slice, SPM12 builds the phase angles $\phi_m = -2\pi m \delta_k / N$ for the frequencies $m = 1, \dots, N/2$, sets $\phi_0 = 0$ so that the mean signal is unchanged, and gives the negative frequencies the opposite angles $-\phi_m$, so that the result is a real signal. It then computes the corrected series as
+    \begin{equation}
+        \mathbf{y} = \operatorname{Re}\!\left( \mathcal{F}^{-1}\!\left[ \mathcal{F}(\mathbf{x}) \odot e^{\,i\boldsymbol{\phi}} \right] \right),
+        \label{eq:stc-fft}
+    \end{equation}
+    where $\mathcal{F}$ is the fast Fourier transform along time and $\odot$ is element-wise multiplication. Keeping only the real part removes the small imaginary component left by the Nyquist frequency, which has no matching negative frequency~\cite{spm12slicetiming}.
+
+    This phase shift is equivalent to sinc interpolation, which is why SPM12 describes the method as ``shifting the time-series data on each slice using sinc-interpolation''~\cite{spm12slicetiming}. For a signal containing no frequencies above the Nyquist limit, the value between samples is reconstructed exactly by
+    \begin{equation}
+        x(t') = \sum_{j} x[j]\, \operatorname{sinc}\!\left( \frac{t' - j\,\mathrm{TR}}{\mathrm{TR}} \right), \qquad \operatorname{sinc}(u) = \frac{\sin(\pi u)}{\pi u},
+        \label{eq:stc-sinc}
+    \end{equation}
+    and multiplying by the phase factor in \cref{eq:stc-phase} applies this reconstruction to the whole series at once.
+
+    \paragraph{Padding against edge effects.}
+    The discrete Fourier transform treats the series as periodic, so the end of the scan is joined to its beginning. If the last and first samples differ, the shift would carry part of the end of the scan into the beginning and the reverse. To avoid this, SPM12 lengthens each voxel's series of $T$ samples to $N = 2^{\lfloor \log_2 T \rfloor + 1}$ samples, filling the added samples with a straight line from the last measured value back to the first. After the shift, only the first $T$ samples are kept~\cite{spm12slicetiming}. For the scans used here, $T = 140$ volumes, so $N = 256$.
+
+    \paragraph{Choice of reference slice and order in the pipeline.}
+    The reference slice, number 25 of 48, lies at the centre of the brain along the slice direction. The corrected data therefore represent the moment at which the centre of the brain was recorded, and in each volume slices recorded before and after it are shifted towards it. Slice-timing correction is the first step applied to the converted images, before head-motion correction (\cref{fig:system-overview}). The corrected image is written with the prefix \texttt{a} and passed to realignment.
+
+    \subsubsection{Head-Motion Correction (Realignment)}
+    \label{sec:realignment}
+
+    \paragraph{Why the correction is needed.}
+    Participants move their heads slightly during the scan of about seven minutes, even when asked to lie still. A movement of a fraction of a millimetre is enough to shift the boundary between tissues of different brightness across a voxel, so that the voxel's signal changes because of the movement rather than because of brain activity. If the volumes are not realigned, a voxel no longer represents the same anatomical position throughout the scan, and the regional signals mix in signal from neighbouring regions. Motion also produces spurious but systematic changes in functional connectivity, typically stronger correlations between nearby regions and weaker correlations between distant ones~\cite{power2012spurious}. Realignment estimates the movement of the head in every volume and resamples all volumes so that they match one another. \Cref{fig:realign-flow} summarises the procedure; each step is described below.
+
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, dashed, inner sep=0.25cm},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5}
+
+    % input and preparation
+    \node[io]  (in)     at (\xa, 0) {Slice-time corrected image \texttt{a*.nii}};
+    \node[blk] (smooth) at (\xb, 0) {Smooth with 5\,mm Gaussian kernel};
+    \node[blk] (pts)    at (\xc, 0) {Sample points every 4\,mm, with jitter};
+    \node[blk] (elim)   at (\xd, 0) {Keep most informative points (quality 0.9)};
+
+    % Gauss-Newton loop
+    \node[anchor=west, font=\small\itshape] (gt) at (-1.45, -1.6)
+        {For every volume: Gauss--Newton estimation of its six parameters $\mathbf{q}$};
+    \node[blk] (res)   at (\xd, -2.9) {Resample volume (B-spline, degree 2)};
+    \node[blk] (diff)  at (\xc, -2.9) {Residual $\mathbf{r}$: reference $-$ scaled volume};
+    \node[blk] (solve) at (\xb, -2.9) {Solve for update $\Delta\mathbf{q}$ (\cref{eq:gauss-newton})};
+    \node[blk] (conv)  at (\xa, -2.9) {Converged, or 64 iterations?};
+    \coordinate (lb) at ([yshift=-0.75cm]conv.south);
+    \node[group, fit=(gt)(res)(conv)(lb)] (loop) {};
+
+    % two passes
+    \node[blk] (pass1) at (\xa, -5.7) {Pass 1: register every volume to the first};
+    \node[blk] (mean)  at (\xb, -5.7) {Mean of the aligned volumes};
+    \node[blk] (pass2) at (\xc, -5.7) {Pass 2: register every volume to the mean};
+    \node[io]  (rp)    at (\xd, -5.7) {Motion parameters \texttt{rp\_*.txt}};
+
+    % reslicing
+    \node[blk] (resl) at (\xc, -7.6) {Reslice and mask (B-spline, degree 4)};
+    \node[io]  (out)  at (\xd, -7.6) {Realigned \texttt{ra*.nii} and mean image};
+
+    % flow
+    \draw[arrow] (in) -- (smooth);
+    \draw[arrow] (smooth) -- (pts);
+    \draw[arrow] (pts) -- (elim);
+    \draw[arrow] (elim) -- (res);
+    \draw[arrow] (res) -- (diff);
+    \draw[arrow] (diff) -- (solve);
+    \draw[arrow] (solve) -- (conv);
+    \draw[arrow] (conv.south) -- ++(0,-0.35) -| node[pos=0.25, below, font=\scriptsize]{no: update $\mathbf{q}$ and repeat} (res.south);
+    \draw[arrow] (conv.west) -- ++(-0.3,0) |- node[pos=0.44, right, font=\scriptsize]{yes} (pass1.west);
+    \draw[arrow] (pass1) -- (mean);
+    \draw[arrow] (mean) -- (pass2);
+    \draw[arrow] (pass2) -- (rp);
+    \draw[arrow] (pass2) -- (resl);
+    \draw[arrow] (resl) -- (out);
+    \end{tikzpicture}
+    \caption[Head-motion correction in SPM12]{Head-motion correction as computed by SPM12~\cite{spm12realign}. The six rigid-body parameters of every volume are estimated in two passes, and all volumes are then resampled once.}
+    \label{fig:realign-flow}
+    \end{figure}
+
+    \paragraph{Rigid-body model.}
+    The head is treated as a rigid body, so its position in each volume differs from the reference only by three translations and three rotations. SPM12 describes these with the parameter vector $\mathbf{q} = (t_x, t_y, t_z, \theta_x, \theta_y, \theta_z)$, the translations in millimetres along the $x$, $y$ and $z$ axes and the rotations in radians about these axes, called pitch, roll and yaw~\cite{spm12realign}. A point $\mathbf{v} = (x, y, z)$ in millimetres is moved to
+    \begin{equation}
+        \begin{bmatrix} \mathbf{v}' \\ 1 \end{bmatrix} = \mathbf{T}\,\mathbf{R}_x\,\mathbf{R}_y\,\mathbf{R}_z \begin{bmatrix} \mathbf{v} \\ 1 \end{bmatrix},
+        \label{eq:rigid}
+    \end{equation}
+    where $\mathbf{T}$ is the translation matrix and the rotation matrices are constructed by SPM12 as
+    \begin{equation}
+        \mathbf{T} = \begin{bmatrix} 1 & 0 & 0 & t_x \\ 0 & 1 & 0 & t_y \\ 0 & 0 & 1 & t_z \\ 0 & 0 & 0 & 1 \end{bmatrix}, \quad
+        \mathbf{R}_x = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & \cos\theta_x & \sin\theta_x & 0 \\ 0 & -\sin\theta_x & \cos\theta_x & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix},
+    \end{equation}
+    \begin{equation}
+        \mathbf{R}_y = \begin{bmatrix} \cos\theta_y & 0 & \sin\theta_y & 0 \\ 0 & 1 & 0 & 0 \\ -\sin\theta_y & 0 & \cos\theta_y & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \quad
+        \mathbf{R}_z = \begin{bmatrix} \cos\theta_z & \sin\theta_z & 0 & 0 \\ -\sin\theta_z & \cos\theta_z & 0 & 0 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}.
+    \end{equation}
+    The four-by-four form allows the rotation and the translation to be combined in a single matrix product. SPM12's general affine matrix also has three scaling and three shear parameters; for realignment these are fixed at one and zero, so only the six rigid-body parameters are estimated~\cite{spm12realign}.
+
+    \paragraph{Inputs and settings.}
+    Realignment is performed by two SPM12 functions: \texttt{spm\_realign} estimates the parameters, and \texttt{spm\_reslice} resamples the images~\cite{spm12realign}. \Cref{tab:realign-settings} lists the settings used. They are the SPM12 defaults, except that the sampling distance, which is not set by the pipeline, takes its default value from SPM12's configuration file.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Settings passed to \texttt{spm\_realign} and \texttt{spm\_reslice}}
+        \label{tab:realign-settings}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Setting} & \textbf{Meaning in SPM12~\cite{spm12realign}} & \textbf{Value} \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Estimation (\texttt{spm\_realign})}} \\
+            \texttt{quality} & Trade-off between precision and speed; controls how many sampling points are kept & 0.9 \\
+            \texttt{fwhm} & Width of the Gaussian kernel applied before estimation & 5\,mm \\
+            \texttt{sep} & Distance between sampling points & 4\,mm \\
+            \texttt{rtm} & Register to mean: use a second pass that aligns the volumes to their mean & Yes \\
+            \texttt{interp} & Degree of the B-spline used to resample during estimation & 2 \\
+            \texttt{wrap} & Directions in which the image wraps around & None \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Reslicing (\texttt{spm\_reslice})}} \\
+            \texttt{which} & Which images to write & All volumes and their mean \\
+            \texttt{interp} & Degree of the B-spline used for the final resampling & 4 \\
+            \texttt{mask} & Remove voxels that move outside the field of view in any volume & Yes \\
+            \texttt{prefix} & Prefix of the output files & \texttt{r} \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    \paragraph{Preparing the images.}
+    Before estimation, each volume is smoothed with a Gaussian kernel of 5\,mm full width at half maximum. Smoothing removes fine detail and noise that would otherwise create many local minima in the matching criterion, so that the optimisation moves steadily towards the correct position. The parameters are not estimated from every voxel. SPM12 places sampling points on a grid with a spacing of 4\,mm and moves each point by a small random amount to avoid regular sampling patterns. When more than two volumes are realigned, it then removes the points that contribute least to the precision of the estimate, judged by their effect on the determinant of $\mathbf{A}^{\top}\mathbf{A}$ defined below, until the remaining precision falls to the fraction set by \texttt{quality}, here 0.9~\cite{spm12realign}.
+
+    \paragraph{Matching criterion.}
+    For a volume $f$ and the reference volume $g$, SPM12 seeks the parameters $\mathbf{q}$ and an intensity scale $s$ that minimise the mean squared difference over the sampling points $\mathbf{v}_j$:
+    \begin{equation}
+        E(\mathbf{q}) = \frac{1}{J} \sum_{j=1}^{J} \Big( g(\mathbf{v}_j) - s\, f\big(\mathbf{M}(\mathbf{q})\,\mathbf{v}_j\big) \Big)^2,
+        \label{eq:realign-ssd}
+    \end{equation}
+    where $\mathbf{M}(\mathbf{q})$ is the rigid-body transformation of \cref{eq:rigid} and $J$ is the number of sampling points. The value of $f$ at a moved point, which in general lies between voxel centres, is computed by B-spline interpolation of degree 2. The scale $s$ is recomputed at each iteration as the ratio of the summed intensities, which absorbs global changes in brightness between volumes~\cite{friston1995spatial, spm12realign}.
+
+    \paragraph{Gauss--Newton optimisation.}
+    \Cref{eq:realign-ssd} depends on $\mathbf{q}$ in a non-linear way, so it is minimised iteratively. At each iteration the change in the image caused by a small change of each parameter is approximated linearly, using the spatial gradient of the reference image. This gives a matrix $\mathbf{A}$ with one row per sampling point and one column per parameter, where each column holds the derivative of the image intensity with respect to that parameter. SPM12 computes these derivatives numerically by changing each parameter by $10^{-6}$. With $\mathbf{r}$ the vector of residuals $g(\mathbf{v}_j) - s\, f(\mathbf{M}(\mathbf{q})\,\mathbf{v}_j)$, the parameter update is the least-squares solution
+    \begin{equation}
+        \Delta\mathbf{q} = \left( \mathbf{A}^{\top}\mathbf{A} \right)^{-1} \mathbf{A}^{\top}\mathbf{r},
+        \label{eq:gauss-newton}
+    \end{equation}
+    and the transformation of the volume is updated by $\Delta\mathbf{q}$. The iteration stops when the relative decrease of $E$ falls below $10^{-8}$, after which three further iterations are made, or after at most 64 iterations~\cite{spm12realign}.
+
+    \paragraph{Two passes: to the first volume and to the mean.}
+    In the first pass, every volume is registered to the first volume of the scan. While doing so, SPM12 accumulates the average of the aligned volumes. In the second pass, every volume is registered again, this time to this mean image~\cite{spm12realign}. The mean is less noisy than any single volume and does not depend on the position of the head at the start of the scan, so the second pass gives more consistent estimates. Finally, all transformations are expressed relative to the first volume, so that the first volume has zero motion.
+
+    \paragraph{Outputs of estimation.}
+    Estimation does not resample the data; it writes the estimated transformation of each volume into the image header. It also saves the motion parameters as a text file \texttt{rp\_*.txt} with one row per volume and six columns: the translations $t_x$, $t_y$, $t_z$ in millimetres and the rotations $\theta_x$, $\theta_y$, $\theta_z$ in radians, all relative to the first volume~\cite{spm12realign}. The pipeline keeps this file for every scan as a record of how much the participant moved.
+
+    \paragraph{Reslicing.}
+    Each volume is then resampled once onto the grid of the first volume, using its estimated transformation and a B-spline of degree 4, which preserves image detail better than the degree-2 spline used for estimation. Resampling only once, after all parameters are known, avoids the blurring that repeated interpolation would cause. Voxels near the edge of the field of view can move outside it in some volumes, which leaves them without data in those volumes. With masking enabled, SPM12 removes such a voxel from every volume, so that no voxel has a time series that is partly missing, which would itself look like a movement-related signal change. SPM12 also writes the mean of the resliced volumes, which is used as the source image for spatial normalisation (\cref{sec:normalisation}). The realigned images carry the prefix \texttt{r}, so the output of the two steps so far is \texttt{ra*.nii}~\cite{spm12realign}.
+
+    \paragraph{Limitations.}
+    Realignment corrects the position of the head but not all effects of motion on the signal. Movement also changes how strongly the tissue is magnetised in the following volumes, and this effect remains after realignment~\cite{friston1996movement}. Such residual effects are usually reduced by regressing the motion parameters out of the signal or by removing volumes with large movements; neither is applied in the current pipeline, and the motion parameters are kept so that these steps can be added.
 
     \subsubsection{Spatial Normalization}
+    \label{sec:normalisation}
     Spatial Normalization is the process of mapping an individual's brain scan onto a standardized  template.This allows researchers to compare brain images across different subjects, as every individual's brain has a unique size, shape, and sulcal/gyral pattern. Without normalization, you cannot perform group analysis because you would not be able to identify which voxel in Subject A corresponds to the same anatomical region in Subject B. The MNI152 template is used as a standard for spatial normalization.
     An image $I_subject$ is mapped to template space via a spatial transformation $\phi:
     I_{normalized}(X)=I_{subject}(\phi(X))$
@@ -116,6 +432,7 @@ Before applying atlas mapping, rs-fMRI data is preprocessed and aligned to a sta
 Once alignment is completed, the Schaefer atlas is overlaid onto the normalized brain volume, and each voxel is assigned to a specific ROI based on its spatial location. After this step, voxel-level signals are no longer analyzed individually but they are aggregated within each ROI.For each region, the Blood Oxygen Level Dependent (BOLD) signal is averaged across all voxels at each time point. This produces a representative time-series signal for that ROI. This time series captures the temporal dynamics of neural activity in that specific functional brain region during the resting state. 
 Thus each subject’s rs-fMRI is transformed from a 4D voxel space into a compact matrix representation of size N x T, where N is the number of ROIs and T is the number of time points in the scan. In the final representation, nodes correspond to Schaefer defined ROIs and node features correspond to ROI wise BOLD time series signals, capturing temporal brain activity patterns. 
 \section{Deep Learning and Interpretable AI Framework}
+\label{sec:dl-framework}
 
 \subsection{Objective Function}
 Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
@@ -236,6 +553,7 @@ where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and 
 
 
 \section{Web-Based Clinical Decision Support and Visualization Platform}
+\label{sec:web-platform}
 The proposed system incorporates a web-based clinical decision support and visualization platform. This enables clinicians and researchers to interact with the Alzheimer's disease detection framework through a user-friendly interface. The platform serves as the bridge between the end user and the underlying deep learning model, facilitating scan submission, prediction retrieval, visualization, and report generation.
 
 The primary components of the architecture are the Frontend Layer, Backend Layer, AI Inference Layer, and Database Layer.
@@ -340,6 +658,7 @@ Following model inference, diagnostic results, confidence scores, and explainabi
 
 
 \section{Evaluation Metrics and Benchmarking}
+\label{sec:evaluation}
 \subsection{Evaluation Metrics for Disease Classification}
 The performance of the proposed framework will be evaluated using standard classification metrics commonly used in neuroimaging and medical diagnosis tasks.
 \begin{itemize}
