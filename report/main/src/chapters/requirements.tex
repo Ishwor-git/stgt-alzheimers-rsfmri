@@ -1,148 +1,164 @@
 \chapter{REQUIREMENT ANALYSIS}
 \label{chap:requirements}
 
-% CHAPTER GUIDE:
-% Purpose: specify what the system must do (FRs) and how well (NFRs)
-% Must include: Functional requirements, Non-functional requirements, System requirements
-% LaTeX: use tables with caption and label, reference with Table ref
-
-% This chapter specifies what the system must do (functional requirements) and how well it must do it (non-functional requirements). Hardware and software requirements belong here as \emph{system requirements} (i.e., what platform/environment is needed to build and run the system), while the next chapter (System Architecture and Methodology) should explain \emph{how} you will implement and validate these requirements.
-
+This chapter states what the system must do (functional requirements), how well it must do it (non-functional requirements), and the hardware and software needed to build and run it (system requirements). How each requirement is met is described in the Methodology and Implementation chapters.
 
 \section{Functional Requirements}
-\subsection{Data Acquisition and Input Handling}
+
+\subsection{Data Input}
 \begin{itemize}
-    \item The system shall accept resting-state fMRI (rs-fMRI) scan files in standard neuroimaging formats (NIfTI, DICOM) as primary input.
-    \item The system shall support supplementary inputs including structural MRI (sMRI) for anatomical alignment and subject metadata (demographic and cognitive assessment data).
-    \item The web platform shall provide a scan upload module allowing clinicians and researchers to submit neuroimaging data through a browser-based interface.
+    \item The preprocessing pipeline shall accept raw \gls{rsfmri} scans as DICOM series, as distributed by ADNI.
+    \item The pipeline shall take each scan's repetition time and slice acquisition order from its image headers and shall stop with an error, rather than use a guessed value, when either is missing.
+    \item The system shall detect scans in formats that the pipeline cannot process and exclude them before preprocessing, recording every exclusion so that it can be reversed.
+    \item The training data shall be described by a manifest linking each scan to its participant and ADNI diagnostic group.
+    \item The web platform shall accept preprocessed scans, each consisting of a region-by-time signal matrix and its repetition time.
 \end{itemize}
 
-\subsection{Preprocessing Pipeline}
+\subsection{Preprocessing}
 \begin{itemize}
-    \item The system shall perform slice time correction using Sinc interpolation to align BOLD signals across all brain slices to a common reference time point.
-    \item The system shall perform head motion correction (realignment) using a 6-parameter rigid-body transformation to minimize inter-volume misalignment artifacts.
-    \item The system shall perform spatial normalization of each subject's brain to the MNI152 standard template to enable cross-subject comparability.
-    \item The system shall apply spatial smoothing using a Gaussian kernel with a configurable Full Width at Half Maximum (FWHM) value, typically 6--8\,mm.
-    \item The system shall apply temporal band-pass filtering (0.01--0.1\,Hz) to retain neural BOLD signals and suppress scanner drift and high-frequency noise.
-    \item The system shall apply the Schaefer atlas to parcellate the preprocessed brain into 200 Regions of Interest (ROIs) and extract a representative BOLD time series per ROI, producing a compact $N \times T$ matrix representation per subject~\cite{schaefer2018local}.
+    \item The system shall correct each scan for slice-timing differences and head motion.
+    \item The system shall transform each scan into MNI standard space and apply spatial smoothing.
+    \item The system shall divide the brain into a fixed set of 216 regions, 200 cortical regions of the Schaefer atlas~\cite{schaefer2018local} and 16 subcortical regions of the Tian S1 atlas~\cite{tian2020topographic}, which include the hippocampus, and extract one mean signal per region.
+    \item The system shall band-pass filter the regional signals to 0.01--0.1\,Hz.
+    \item The system shall output, for each scan, the $216 \times T$ regional signal matrix together with its repetition time, in the same format that the web platform accepts.
+    \item The system shall keep the head-motion estimates of every scan for quality control.
 \end{itemize}
 
 \subsection{Dynamic Graph Construction}
 \begin{itemize}
-    \item The system shall construct dynamic functional connectivity graphs from ROI time series using a sliding-window correlation approach, generating a sequence of temporal graph snapshots per subject.
-    \item Each graph snapshot shall represent brain regions as nodes and functional connectivity strengths as weighted edges derived from Pearson correlation coefficients.
-    \item The system shall apply graph augmentation strategies (node attribute masking and edge perturbation) to generate positive sample pairs for contrastive learning during training.
+    \item The system shall bring all scans to a common repetition time before building graphs, so that time windows have the same length for every scan.
+    \item The system shall divide each scan into overlapping time windows whose length and step are specified in seconds, and build one graph per window with regions as nodes and correlation-weighted edges between them.
+    \item The window length, window step, common repetition time and number of edges kept per node shall be configurable and shall be stored with every trained model.
+    \item During training, the system shall generate augmented views of each graph sequence for contrastive learning.
 \end{itemize}
 
-\subsection{Model Training and Inference}
+\subsection{Model Training}
 \begin{itemize}
-    \item The system shall train a Spatiotemporal Graph Transformer (STGT) comprising a spatial Graph Attention Network (GAT) and a Temporal Transformer with multi-head self-attention.
-    \item The model shall be trained using a multi-objective loss function combining Cross-Entropy Loss ($\mathcal{L}_{CE}$) for classification and InfoNCE Contrastive Loss ($\mathcal{L}_{InfoNCE}$) for representation learning, as defined in Equation~\ref{eq:loss}~\cite{oord2018representation}.
-    \begin{equation}
-        \mathcal{L}_{total} = \mathcal{L}_{CE} + \lambda \cdot \mathcal{L}_{InfoNCE}
-        \label{eq:loss}
-    \end{equation}
-    \item The system shall classify each subject into one of three diagnostic categories: Alzheimer's Disease (AD), Mild Cognitive Impairment (MCI), or Normal Control (NC).
-    \item The inference layer shall output a predicted class label, per-class softmax probability scores, attention weights, and Graph-Based Integrated Gradient (GB-IG) importance values for each ROI and functional connection.
+    \item The system shall train the \gls{stgt}, which combines a spatial graph attention network applied within each window with a temporal Transformer applied across windows.
+    \item Training shall combine a classification loss with a contrastive (\gls{infonce}) loss.
+    \item The model shall classify each scan as \gls{nc}, \gls{mci} or \gls{ad}.
+    \item Data shall be split into training, validation and test sets by participant, so that no participant appears in more than one set, and the split shall be saved and reused.
+    \item The model shall be selected on the validation set and evaluated once on the test set.
+    \item Training shall compensate for unequal class sizes.
+    \item Interrupted training shall be resumable from the last completed epoch.
 \end{itemize}
 
-\subsection{Explainability and Interpretability}
+\subsection{Prediction and Explanation}
 \begin{itemize}
-    \item The system shall generate spatial interpretability outputs in the form of ROI importance maps, highlighting brain regions such as the hippocampus, posterior cingulate cortex, and default mode network that are most influential in the prediction.
-    \item The system shall generate temporal interpretability outputs identifying which time windows within the resting-state scan exhibit the most pathological connectivity patterns.
-    \item The system shall produce connectivity importance outputs indicating the most diagnostically significant inter-regional functional connections.
+    \item For each scan, the system shall output the predicted class and the probability of every class.
+    \item For each prediction, the system shall compute \gls{gbig} attributions that rank the regions, connections and time windows that contributed most, together with a check of how completely the attributions account for the prediction.
+    \item Important regions shall be reported with their atlas names and network membership, so that they can be compared with regions known to be affected in \gls{ad}, such as the hippocampus, the posterior cingulate cortex and the \gls{dmn}.
 \end{itemize}
 
-\subsection{Web-Based Clinical Decision Support Platform}
+\subsection{Web Platform}
 \begin{itemize}
-    \item The frontend shall provide a diagnostic dashboard displaying predicted disease class, confidence scores, and downloadable clinical reports in PDF format.
-    \item The frontend shall include an interactive 3D brain visualization module for exploring functional connectivity patterns and attention heatmaps.
-    \item The backend shall manage scan upload validation, preprocessing coordination, model inference requests, atlas data retrieval, and structured clinical report generation.
-    \item The database layer shall store Schaefer atlas reference data, uploaded scan metadata, prediction records, generated reports, and visualization outputs to support prediction history tracking.
+    \item Users shall be able to upload preprocessed scans, view previously uploaded scans and their predictions, and see whether a trained model is loaded.
+    \item The platform shall reject an invalid upload with a message stating the reason.
+    \item The platform shall run the prediction and explanation for an uploaded scan and display the class probabilities, the most important regions, connections and time windows, and a three-dimensional brain view of region importance and connections.
+    \item The platform shall produce a downloadable PDF report of each prediction and its explanation.
+    \item The platform shall store atlas reference data, scan information, predictions and reports in a database.
 \end{itemize}
 
-\subsection{Evaluation and Benchmarking}
+\subsection{Project Evaluation}
 \begin{itemize}
-    \item The system shall evaluate classification performance using Accuracy, Precision, Recall (Sensitivity), Specificity, F1-Score, AUC-ROC, and a Confusion Matrix.
-    \item The system shall benchmark the proposed STGT framework against the ADMGCN baseline using identical dataset splits and evaluation metrics.
-    \item The explainability module shall be evaluated for faithfulness, consistency, sparsity, and clinical relevance of generated explanations.
+    \item Classification shall be evaluated with accuracy, balanced accuracy, precision, sensitivity, specificity, F1-score, AUC and the confusion matrix, reported both overall and per class.
+    \item \gls{stgt} shall be compared with ADMGCN~\cite{bioinformatics} and with a static-connectivity baseline on identical participant splits.
+    \item Explanations shall be evaluated for faithfulness, consistency, sparsity and clinical relevance.
 \end{itemize}
 
 \section{Non-Functional Requirements}
 
 \subsection{Performance}
 \begin{itemize}
-    \item The trained model shall achieve competitive classification accuracy, targeting performance superior to the ADMGCN baseline across all primary evaluation metrics.
-    \item The preprocessing and inference pipeline shall complete within a clinically acceptable timeframe on standard GPU hardware (e.g., NVIDIA GPU available via Google Colab Pro).
+    \item Prediction and explanation for one uploaded scan shall complete within one minute on the reference machine (\cref{tab:hardware}) without a GPU.
+    \item Preprocessing of one scan shall complete within 15 minutes on the reference machine.
+    \item Model training shall be possible on a single GPU with 4\,GB of memory or on a cloud GPU service such as Google Colab Pro.
+    \item Classification results shall be reported as the mean and standard deviation over cross-validation folds, alongside the baselines.
 \end{itemize}
 
-\subsection{Scalability}
+\subsection{Reproducibility}
 \begin{itemize}
-    \item The system architecture shall be designed to accommodate additional neuroimaging datasets and atlas configurations beyond those used in the initial study.
-    \item The dynamic graph construction module shall support configurable sliding-window sizes and step lengths without requiring architectural modifications.
+    \item The atlas, window settings, random seeds and data splits shall be fixed and recorded, so that every experiment can be repeated exactly.
+    \item Every preprocessing step shall run with fixed software versions.
+    \item A trained model shall store all settings needed to use it, and inference shall reuse those settings.
 \end{itemize}
 
 \subsection{Reliability and Robustness}
 \begin{itemize}
-    \item The model shall generalize well across subjects through the application of Graph Contrastive Learning, reducing overfitting risks inherent in limited neuroimaging datasets such as ADNI.
-    \item The preprocessing pipeline shall handle variability in acquisition protocols across ADNI-2 and ADNI-3 dataset phases through standardized normalization and filtering procedures.
-\end{itemize}
-
-\subsection{Usability}
-\begin{itemize}
-    \item The web-based clinical decision support platform shall provide an intuitive interface accessible to clinicians and researchers without requiring specialized knowledge of deep learning or graph-based modeling.
-    \item Generated clinical reports shall present findings in a structured, human-readable format suitable for review in a clinical or research setting.
+    \item A failure in one scan shall not corrupt the results of other scans, and failing scans shall be reported.
+    \item The system shall handle the different repetition times and acquisition protocols of the ADNI-2 and ADNI-3 phases.
+    \item An interrupted preprocessing run shall be resumable without repeating completed steps.
 \end{itemize}
 
 \subsection{Interpretability}
 \begin{itemize}
-    \item All diagnostic predictions shall be accompanied by explainability outputs that are grounded in established neuroscientific knowledge, enabling clinicians to validate model decisions against known biomarkers of Alzheimer's disease.
+    \item No prediction shall be shown without its region, connection and time-window explanations.
+\end{itemize}
+
+\subsection{Usability}
+\begin{itemize}
+    \item Researchers without machine-learning expertise shall be able to upload a scan, read its result and download its report.
+    \item Results and reports shall use plain language and a consistent structure.
+\end{itemize}
+
+\subsection{Security and Privacy}
+\begin{itemize}
+    \item ADNI data shall be obtained through registered academic access and used according to the ADNI data use agreement; no attempt shall be made to re-identify participants.
+    \item The system shall store only pseudonymous subject labels and no personal identifiers.
+    \item Uploaded files shall be size-limited and read as numerical data only, so that they cannot execute code on the server.
+    \item Imaging data, uploaded scans and credentials shall be kept out of version control.
 \end{itemize}
 
 \subsection{Maintainability}
 \begin{itemize}
-    \item The system shall be implemented in a modular fashion, with clearly separated components for preprocessing, graph construction, model training, inference, explainability, and visualization, enabling independent updates and testing.
+    \item Preprocessing, graph construction, the model, explanation and the web platform shall be separate components that can be tested and updated independently.
+    \item Each component shall be covered by automated tests.
 \end{itemize}
 
 \subsection{Scope Constraints}
 \begin{itemize}
-    \item The system is intended for research and prototype purposes and is not designed for real-time clinical deployment in its current form.
-    \item The system shall operate on standard GPU hardware and remain feasible within the academic project timeline and a budget not exceeding Rs.~20,000.
+    \item The system is a research prototype, not a certified diagnostic tool; its outputs shall never be presented as a medical diagnosis, and every results page and report shall carry this disclaimer.
+    \item The system is not intended for real-time clinical use or integration with hospital record systems.
+    \item Only open-source software shall be used, and the project shall stay within a budget of Rs.~20,000.
 \end{itemize}
 
-% ─────────────────────────────────────────────
+\section{System Requirements}
 
+\subsection{Hardware Requirements}
+\cref{tab:hardware} lists the minimum hardware and the reference machine used for development.
 
-% \section{Functional Requirements}
-% List functional requirements using a consistent, testable format (e.g., IEEE 830 / “shall” statements).
+\begin{table}[htbp]
+    \centering
+    \caption{Hardware requirements}
+    \label{tab:hardware}
+    \begin{tabularx}{\textwidth}{@{}lXX@{}}
+        \toprule
+        \textbf{Component} & \textbf{Minimum} & \textbf{Reference machine} \\
+        \midrule
+        Processor & 64-bit, 4 cores & 16 logical cores \\
+        Memory & 12\,GB (single preprocessing steps use up to 8\,GB) & 14\,GB \\
+        GPU & Optional for prediction; NVIDIA GPU with 4\,GB or cloud GPU for training & NVIDIA GeForce RTX 3050 Laptop, 4\,GB \\
+        Storage & About 1.2\,GB per scan during preprocessing, plus about 11\,GB of container images & 473\,GB SSD \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
-% \begin{enumerate}
-%     \item \textbf{FR-001:} The system shall \emph{[describe capability]}.
-%     \item \textbf{FR-002:} The system shall \emph{[describe capability]}.
-% \end{enumerate}
+\subsection{Software Requirements}
+\cref{tab:software} lists the software used; all of it is open source or freely available for academic use.
 
-% \section{Non-Functional Requirements}
-% Capture performance, reliability, usability, maintainability, portability, and security constraints.
-
-% \begin{enumerate}
-%     \item \textbf{NFR-001 (Performance):} The system shall \emph{[state measurable latency/throughput target]}.
-%     \item \textbf{NFR-002 (Reliability):} The system shall \emph{[state uptime/robustness target]}.
-% \end{enumerate}
-
-% \section{System Requirements }
-% This section has answers for “what machine + what software stack is required to build/run the project?”
-
-% \subsection{Hardware Requirements}
-% \begin{itemize}
-%     \item \textbf{Minimum:} 64-bit CPU, 8 GB RAM, 5 GB free disk space.
-%     \item \textbf{Recommended:} 4+ core CPU, 16 GB RAM, SSD storage.
-%     \item \textbf{Optional (ML/large experiments):} Dedicated GPU with supported drivers and sufficient VRAM.
-% \end{itemize}
-
-% \subsection{Software Requirements}
-% \begin{itemize}
-%     \item Operating system: Windows / Linux / macOS (specify your target).
-%     \item Build tools: \emph{[e.g., GCC, CMake, Maven, etc.]}.
-%     \item Project runtime/development stack: \emph{[e.g., Python 3.x + required libraries, database, web framework]}.\newline
-%           (Replace this line with the exact stack used in your implementation.)
-% \end{itemize}
+\begin{table}[htbp]
+    \centering
+    \caption{Software requirements}
+    \label{tab:software}
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Purpose} & \textbf{Software} \\
+        \midrule
+        Operating system & Linux with Docker support (Windows through WSL2) \\
+        Preprocessing & Nextflow 26.04 (Java 17--25), Docker, SPM12, dcm2niix, NiBabel 5.5, SciPy 1.17 \\
+        Modelling & Python 3.11, PyTorch 2.15, PyTorch Geometric 2.8, NumPy 2.4, scikit-learn 1.9 \\
+        Backend & FastAPI 0.163, SQLAlchemy 2.1, SQLite or PostgreSQL, ReportLab 5.1 \\
+        Frontend & React 19, Vite 8, NiiVue 0.69, ECharts 6 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
