@@ -132,7 +132,6 @@ The dataset includes subjects categorized into following three defined groups:
     \subsubsection{1. Slice-Timing Correction}
     \label{sec:slice-timing}
 
-    \paragraph{Why the correction is needed.}
     The \gls{rsfmri} scans are acquired with two-dimensional echo-planar imaging, which records a volume one slice at a time. For the ADNI scans used here, each volume has $n = 48$ axial slices and a repetition time of $\mathrm{TR} = 3$\,s, so the last slice of a volume is recorded almost 3\,s after the first. All slices of a volume nevertheless share one time stamp in the image file. Without correction, the \gls{bold} signals of two regions in different slices would be compared as if they had been recorded at the same moment, although they may be up to one TR apart. Because functional connectivity is computed from the correlation between regional signals, such offsets distort the estimated connectivity, and the effect grows with the TR~\cite{sladky2011slicetiming}. Slice-timing correction removes these offsets by resampling the signal of every slice to the acquisition time of one reference slice. \Cref{fig:stc-flow} summarises how the correction is computed; each step is described below.
 
     \begin{figure}[H]
@@ -252,7 +251,6 @@ The dataset includes subjects categorized into following three defined groups:
     \subsubsection{2. Head-Motion Correction (Realignment)}
     \label{sec:realignment}
 
-    \paragraph{Why the correction is needed.}
     Participants move their heads slightly during the scan of about seven minutes, even when asked to lie still. A movement of a fraction of a millimetre is enough to shift the boundary between tissues of different brightness across a voxel, so that the voxel's signal changes because of the movement rather than because of brain activity. If the volumes are not realigned, a voxel no longer represents the same anatomical position throughout the scan, and the regional signals mix in signal from neighbouring regions. Motion also produces spurious but systematic changes in functional connectivity, typically stronger correlations between nearby regions and weaker correlations between distant ones~\cite{power2012spurious}. Realignment estimates the movement of the head in every volume and resamples all volumes so that they match one another. \Cref{fig:realign-flow} summarises the procedure; each step is described below.
 
     \begin{figure}[H]
@@ -385,13 +383,9 @@ The dataset includes subjects categorized into following three defined groups:
     \paragraph{Reslicing.}
     Each volume is then resampled once onto the grid of the first volume, using its estimated transformation and a B-spline of degree 4, which preserves image detail better than the degree-2 spline used for estimation. Resampling only once, after all parameters are known, avoids the blurring that repeated interpolation would cause. Voxels near the edge of the field of view can move outside it in some volumes, which leaves them without data in those volumes. With masking enabled, SPM12 removes such a voxel from every volume, so that no voxel has a time series that is partly missing, which would itself look like a movement-related signal change. SPM12 also writes the mean of the resliced volumes, which is used as the source image for spatial normalisation (\cref{sec:normalisation}). The realigned images carry the prefix \texttt{r}, so the output of the two steps so far is \texttt{ra*.nii}~\cite{spm12realign}.
 
-    \paragraph{Limitations.}
-    Realignment corrects the position of the head but not all effects of motion on the signal. Movement also changes how strongly the tissue is magnetised in the following volumes, and this effect remains after realignment~\cite{friston1996movement}. Such residual effects are usually reduced by regressing the motion parameters out of the signal or by removing volumes with large movements; neither is applied in the current pipeline, and the motion parameters are kept so that these steps can be added.
-
     \subsubsection{3. Spatial Normalisation}
     \label{sec:normalisation}
 
-    \paragraph{Why the correction is needed.}
     Every brain differs in size, shape and folding pattern, and every participant lies in the scanner in a slightly different position. After realignment, the volumes of one scan match each other, but a given voxel still corresponds to different anatomy in different participants. The 216 regions are defined by atlases in the standard space of the Montreal Neurological Institute (MNI), so each scan must be transformed into that space before the atlas can be applied. Spatial normalisation estimates a transformation that maps the participant's brain onto a template in MNI space and resamples every volume onto the template's grid. After this step, a voxel at a given position represents approximately the same anatomical location in every participant, and the same atlas region can be compared across participants. \Cref{fig:normalise-flow} summarises the procedure; each step is described below.
 
     \begin{figure}[H]
@@ -528,13 +522,9 @@ The dataset includes subjects categorized into following three defined groups:
     \paragraph{Match with the atlases.}
     The Schaefer and Tian atlases used for parcellation (\cref{sec:parcellation}) are provided in MNI space on the same $91 \times 109 \times 91$ grid of 2\,mm. Because the normalised images are written on this grid, each atlas label can be applied directly to the voxel at the same position, without a further resampling step. The parcellation step checks that the image and atlas grids have the same dimensions and stops with an error otherwise.
 
-    \paragraph{Limitations.}
-    The SPM12 EPI template and the atlases are both in MNI space, but they are based on different versions of the MNI template: the atlases use the FSL MNI152 template (MNI152NLin6Asym), whereas the SPM12 EPI template was built separately, from other images and with another registration method. Small offsets between the two, of the order of millimetres, are therefore possible. The atlas files and the template share the same grid, with identical voxel-to-MNI transformations, but the parcellation step itself compares only the grid dimensions of each scan, not their positions in space. In addition, registering a low-resolution functional image directly to a template is less precise than registering it through the participant's own structural scan, and the smooth DCT deformation cannot model fine differences in folding. At the regional scale used here, with regions of several hundred voxels, these errors are small compared with the size of the regions, but they may shift some voxels at region boundaries.
-
     \subsubsection{4. Spatial Smoothing}
     \label{sec:smoothing}
 
-    \paragraph{Why the step is needed.}
     The signal of a single voxel in a normalised \gls{rsfmri} image contains a large amount of random noise from the scanner and from physiological fluctuations, and the noise in neighbouring voxels is largely independent. The \gls{bold} signal of interest, in contrast, varies smoothly across the brain, because a region of neural activity is larger than one voxel of 2\,mm. Averaging each voxel with its neighbours therefore reduces the noise much more than the signal and increases the signal-to-noise ratio. Smoothing also reduces the effect of the residual misalignment between participants that remains after normalisation (\cref{sec:normalisation}): the smooth DCT deformation cannot match every fold of the cortex, and blurring the images makes the signal at a given position less dependent on the exact alignment. Spatial smoothing is applied to the normalised volumes, before they are divided into regions. \Cref{fig:smooth-flow} summarises the procedure; each step is described below.
 
     \begin{figure}[H]
@@ -639,13 +629,9 @@ The dataset includes subjects categorized into following three defined groups:
     \end{equation}
     SPM12 performs this convolution with its compiled function \texttt{spm\_conv\_vol}. A four-dimensional file is treated as a series of three-dimensional volumes, each of which is smoothed separately; smoothing acts only in space and never mixes different time points~\cite{spm12smooth}. At the top and bottom of the image, SPM12 assumes that no data exist outside the image, so the kernel is truncated there. The smoothed scan keeps the data type of the input and is written with the prefix \texttt{s}, giving \texttt{swra*.nii}, which is passed to parcellation (\cref{sec:parcellation}).
 
-    \paragraph{Limitations.}
-    Smoothing before parcellation is a trade-off. Averaging the voxels of a region during parcellation already reduces noise, and smoothing additionally mixes signal across region borders: with a kernel that spans several millimetres, voxels near a border receive part of the signal of the neighbouring region. This can make the signals of adjacent regions more similar and raise their correlation slightly. The effect is largest for small regions, such as some of the 16 subcortical regions, and for regions separated by a thin layer of tissue. The kernel of 6\,mm is a compromise between reducing noise and keeping regions distinct; it has not been tuned for this study.
-
 \subsubsection{5. Atlas-Based Parcellation and Regional Time Series}
 \label{sec:parcellation}
 
-\paragraph{Why the step is needed.}
 After smoothing, each scan is a four-dimensional image with one time series for each of the $91 \times 109 \times 91 = 902{,}629$ voxels of the template grid. Modelling connectivity between all pairs of voxels is not feasible, and single-voxel signals are noisy. Parcellation divides the brain into a fixed set of regions and replaces the voxels of each region by one average signal. The regions become the nodes of the brain graphs (\cref{sec:dl-framework}), and because every scan is divided by the same atlas in the same standard space, region $r$ refers to the same part of the brain in every participant. Averaging over the many voxels of a region also reduces the noise of the signal further.
 
 \paragraph{Atlases.}
@@ -690,13 +676,9 @@ The parcellation stops with an error, rather than produce a wrong result, in two
 \paragraph{Output.}
 The matrix $\mathbf{X}$ is saved together with the repetition time and passed to temporal filtering (\cref{sec:temporal-filtering}). After filtering, it forms the file that is used for training and that the web platform accepts (\cref{sec:web-platform}). The regions keep a fixed order, cortical regions 1--200 in the network order of the Schaefer atlas followed by the 16 subcortical regions, and the atlas label lists give each row its anatomical name and network, which are used to report explanations (\cref{sec:dl-framework}).
 
-\paragraph{Limitations.}
-The unweighted mean treats all voxels of a region equally, including voxels at its edges that, after normalisation and smoothing, partly contain signal from neighbouring regions or from white matter and cerebrospinal fluid. Voxels that lie outside the field of view of a scan contain no measured signal but are still averaged; a region that lies largely outside the field of view therefore has a weak or constant signal. This occurred in one scan of the dataset, in which 81 cortical regions had constant signals. No brain mask is applied to exclude such voxels at present. Finally, as discussed in \cref{sec:normalisation}, the atlases and the normalisation template are based on different versions of MNI space, and the parcellation checks only the dimensions of the grids, not their positions.
-
 \subsubsection{6. Temporal Filtering}
 \label{sec:temporal-filtering}
 
-\paragraph{Why the step is needed.}
 Each regional signal from parcellation (\cref{sec:parcellation}) still contains fluctuations that are not related to neural activity. At the slow end, the scanner signal drifts over minutes because of instrumental instability and heating. At the fast end, the signal contains thermal noise and the effects of the heartbeat (about 1\,Hz) and breathing (about 0.3\,Hz). The spontaneous fluctuations that define resting-state functional connectivity are concentrated at low frequencies, roughly between 0.01 and 0.1\,Hz~\cite{biswal1995functional, fox2007spontaneous}. A band-pass filter keeps this range and removes the rest, so that the correlations computed from the filtered signals reflect mainly these fluctuations rather than drift or noise. \Cref{fig:bandpass-flow} summarises the procedure; each step is described below.
 
 \begin{figure}[H]
@@ -819,14 +801,6 @@ A recursive filter needs previous samples, which do not exist at the start of th
 \paragraph{Output.}
 The filtered matrix and the repetition time are saved together in a compressed NumPy file, \texttt{roi\_timeseries\_filtered.npz}, under the keys \texttt{roi\_timeseries} and \texttt{tr}. This file is the final product of preprocessing: it is used for training, and it is the format that the web platform accepts (\cref{sec:web-platform}). The repetition time is kept because the model resamples every scan to a common repetition time before dividing it into time windows (\cref{sec:dl-framework}).
 
-\paragraph{Limitations.}
-\begin{itemize}
-    \item \textbf{Aliasing.} With $\mathrm{TR} = 3$\,s, the cardiac and respiratory frequencies lie far above the Nyquist frequency of 0.167\,Hz. Because they are sampled too slowly, they appear in the data at false lower frequencies, some of which fall inside the pass band, where the filter cannot remove them.
-    \item \textbf{Short scans.} A scan of 140 volumes lasts 420\,s and therefore contains only about four periods of the lowest retained frequency of 0.01\,Hz, so the filter's estimate of the slowest fluctuations is uncertain, especially near the ends of the scan.
-    \item \textbf{Window length.} For sliding-window connectivity, it has been recommended that the window be at least as long as the period of the lowest frequency kept by the filter, here $1/0.01 = 100$\,s; shorter windows can produce fluctuations in connectivity that arise from the filter rather than from the brain~\cite{leonardi2015spurious}. The default window of 90\,s is slightly shorter than this.
-    \item \textbf{Numerical form and versions.} SciPy recommends the second-order-section form (\texttt{sos} with \texttt{sosfiltfilt}) over the \texttt{ba} form for numerical robustness~\cite{scipysignal}. At order 4 the \texttt{ba} form is well conditioned, but the second-order-section form would be the safer choice. The SciPy version inside the pipeline's container is not pinned.
-\end{itemize}
-
 \section{Spatiotemporal Graph Transformer}
 \label{sec:dl-framework}
 
@@ -891,7 +865,6 @@ The encoders, pooling and classification head are trained together. During train
 \subsection{Dynamic Graph Construction}
 \label{sec:graph-construction}
 
-\paragraph{Why the step is needed.}
 Functional connectivity is the statistical dependence between the signals of different brain regions, usually measured by their correlation. Static analyses compute one correlation matrix from the whole scan and so describe only the average connectivity. Connectivity also varies during a scan~\cite{hutchison2013dynamic, calhoun2014chronnectome}, and this variation is lost in the average. Dynamic graph construction keeps it by dividing the scan into overlapping time windows and building one graph per window. The result is the sequence of graphs that the model receives as input. The step is a fixed calculation without trainable parameters. \Cref{fig:graph-construction} illustrates it, and \cref{tab:graph-settings} lists its settings.
 
 \begin{figure}[htbp]
@@ -1056,17 +1029,9 @@ Each window becomes a graph $G_w = (V, E_w, \mathbf{X}_w, \mathbf{c}_w)$, in whi
 \end{itemize}
 A scan is represented by the sequence $\mathcal{G} = (G_0, \dots, G_{T'-1})$. The settings are saved with the trained model and reused for every new scan, so that training and prediction use identical graphs. The procedure is given step by step in \cref{alg:dynamic_graph}.
 
-\paragraph{Limitations.}
-\begin{itemize}
-    \item \textbf{Window length.} Short windows follow changes more closely but give less reliable correlations. The 90\,s window is slightly shorter than the 100\,s recommended for signals filtered at 0.01\,Hz~\cite{leonardi2015spurious}, so part of the variation between windows may not reflect changes in the brain. The effect of the window length has not yet been tested.
-    \item \textbf{Few independent samples.} Neighbouring volumes of a filtered signal are strongly related. A 90\,s window of a signal with a bandwidth of 0.09\,Hz contains only about $2 \times 0.09 \times 90 \approx 16$ independent samples, fewer than its 30 volumes, so individual correlations are uncertain.
-    \item \textbf{Fixed number of connections.} Every region selects 10 connections even when some of them are weak. A region with a constant signal is also connected, through edges of weight zero that carry no information.
-\end{itemize}
-
 \subsection{Spatial Encoder}
 \label{sec:spatial-encoder}
 
-\paragraph{Why the step is needed.}
 Each graph from the previous step describes a region only by its own signal and its connections. The spatial encoder combines the two: it updates the representation of every region using the regions connected to it, so that the representation also reflects the region's place in the network. Not all connections are equally useful for this. A graph attention network~\cite{velickovic2018gat} learns how much each region should take from each of its neighbours, instead of giving all neighbours the same weight. The encoder processes each time window separately; changes over time are handled by the next stage. \Cref{fig:spatial-encoder} shows how one region is updated and how the layers are arranged.
 
 \begin{figure}[htbp]
@@ -1186,17 +1151,9 @@ The same encoder, with the same parameters, is applied to every window of every 
 \paragraph{Output.}
 The encoder describes each region in each window by a vector of 32 values. For one scan, the output has the size $T' \times 216 \times 32$, with $T' = 23$ for a scan of 140 volumes. The encoder holds about 83,000 of the model's 115,000 parameters. Its steps are summarised in \cref{alg:spatial_gat}.
 
-\paragraph{Limitations.}
-\begin{itemize}
-    \item \textbf{Signal values as node features.} At rest, brain activity is not synchronised to any external event, so the signal value at a given position in a window has no common meaning across participants. Information that can be compared between participants lies mainly in the connections.
-    \item \textbf{Role of the connection weights.} The correlations influence the attention scores in \cref{eq:gat-score} but are not part of the information passed between regions in \cref{eq:gat-update}. The model therefore uses connection strength only indirectly. Using each region's correlations with all other regions as node features is an alternative that addresses both points.
-    \item \textbf{Attention is not used as an explanation.} Attention weights show how the encoder combines its inputs, but they do not reliably show which inputs determined the prediction~\cite{jain2019attention}. Explanations are therefore computed with \gls{gbig}.
-\end{itemize}
-
 \subsection{Temporal Transformer}
 \label{sec:temporal-transformer}
 
-\paragraph{Why the step is needed.}
 The spatial encoder describes each region separately in every window and has no information about the order of the windows or the changes between them. The Temporal Transformer adds this information. For each region, it takes the sequence of window representations and updates each one using all the others, so that the result reflects how the region's connectivity develops during the scan. A Transformer encoder~\cite{vaswani2017attention} is used because its attention mechanism relates any two windows directly, however far apart they are, and does not need to pass information step by step along the sequence. This stage is what distinguishes the model from methods based on static connectivity. \Cref{fig:temporal-transformer} shows the direction of the attention and the structure of the layers.
 
 \begin{figure}[htbp]
@@ -1325,12 +1282,72 @@ Scans with fewer windows than the longest scan in a training batch contain padde
 \paragraph{Output.}
 The output has the same size as the input, $T' \times 216 \times 32$, but every vector now also carries information from the other windows of the same region. The stage has about 25,000 parameters, and its steps are summarised in \cref{alg:temporal_transformer}. No averaging over windows or regions takes place here; this is left to the next stage.
 
-\paragraph{Limitations.}
-\begin{itemize}
-    \item \textbf{Overlapping windows.} Successive windows share 25 of their 30 volumes, so their representations are strongly related. A scan of 420\,s holds fewer than five windows of 90\,s without overlap, so the 23 windows contain much less independent information than their number suggests.
-    \item \textbf{Regions are processed separately.} The Transformer cannot directly relate one region in an early window to another region in a later window. Such delayed relationships can be captured only indirectly, through the spatial encoder.
-    \item \textbf{Meaning of position.} Resting-state scans have no task or event that gives a position the same meaning in every participant. The position only states the time since the scan began, which may reflect general effects such as increasing drowsiness.
-\end{itemize}
+\subsection{Attention Pooling and Classification}
+\label{sec:pooling-classification}
+
+The Temporal Transformer gives one vector of 32 values for each of the 216 regions in each of the $T'$ windows. A prediction for the whole scan requires a single vector of fixed size, whatever the number of windows. The model obtains it by pooling first over windows and then over regions, and passes the result to a small classification network. This is the first point at which information from different regions and windows is merged, so both encoders work with the full detail of the data. \Cref{tab:pooling-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of pooling and classification}
+    \label{tab:pooling-settings}
+    \begin{tabularx}{\textwidth}{@{}Xl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Hidden size of each scoring network & 32, tanh activation \\
+        Pooling over windows & $T' \times 216 \times 32 \rightarrow 216 \times 32$ \\
+        Pooling over regions & $216 \times 32 \rightarrow 32$ \\
+        Layers of the classification head & $32 \rightarrow 64 \rightarrow 3$, ReLU activation \\
+        Dropout probability in the classification head & 0.3 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Attention pooling.}
+Averaging would give every window and every region the same influence, although some may be more informative than others. Attention pooling learns how much each one should contribute. For a set of vectors $\mathbf{h}_1, \dots, \mathbf{h}_n$, a small network first gives each vector a score,
+\begin{equation}
+    u_k = \mathbf{v}^{\top} \tanh\!\left( \mathbf{W} \mathbf{h}_k + \mathbf{b} \right) + b_0 ,
+    \label{eq:pool-score}
+\end{equation}
+where $\mathbf{W}$, $\mathbf{b}$, $\mathbf{v}$ and $b_0$ are learned. The scores are converted into weights that add up to one, and the pooled vector is the weighted sum:
+\begin{equation}
+    \beta_k = \frac{\exp(u_k)}{\sum_{l=1}^{n} \exp(u_l)}, \qquad
+    \mathrm{pool}(\mathbf{h}_1, \dots, \mathbf{h}_n) = \sum_{k=1}^{n} \beta_k\, \mathbf{h}_k .
+    \label{eq:attention-pooling}
+\end{equation}
+
+\paragraph{Pooling over windows.}
+The first step is applied to each region separately. With $\mathbf{h}_{w,r}$ the vector of region $r$ in window $w$, the region is represented by
+\begin{equation}
+    \mathbf{g}_r = \mathrm{pool}\left( \mathbf{h}_{0,r}, \dots, \mathbf{h}_{T'-1,r} \right) .
+    \label{eq:pool-windows}
+\end{equation}
+All regions use the same scoring network, but the weights are computed for each region from its own vectors, so different regions can rely on different windows. Padded windows receive a weight of exactly zero.
+
+\paragraph{Pooling over regions.}
+The second step combines the 216 region vectors into one vector for the scan,
+\begin{equation}
+    \mathbf{z}_G = \mathrm{pool}\left( \mathbf{g}_1, \dots, \mathbf{g}_{216} \right) ,
+    \label{eq:pool-regions}
+\end{equation}
+using a second scoring network with its own parameters. The vector $\mathbf{z}_G$ has 32 values and is the representation of the scan used for both classification and contrastive learning.
+
+\paragraph{Classification head.}
+The classification head is a network with one hidden layer. It expands $\mathbf{z}_G$ to 64 values, applies the ReLU activation function and, during training, dropout with a probability of 0.3, and reduces the result to three values, called logits:
+\begin{equation}
+    \mathbf{o} = \mathbf{W}_2\, \mathrm{ReLU}\!\left( \mathbf{W}_1 \mathbf{z}_G + \mathbf{b}_1 \right) + \mathbf{b}_2 .
+    \label{eq:classifier}
+\end{equation}
+The softmax function converts the logits into the probabilities of the three classes,
+\begin{equation}
+    \hat{y}_c = \frac{\exp(o_c)}{\sum_{c'} \exp(o_{c'})}, \qquad c \in \{\text{NC}, \text{MCI}, \text{AD}\},
+    \label{eq:class-probabilities}
+\end{equation}
+and the predicted class is the one with the highest probability.
+
+\paragraph{Output.}
+For each scan, the model returns the class probabilities, the vector $\mathbf{z}_G$ and the pooling weights of the windows and regions. Pooling and classification together have about 4,500 parameters. The pooling procedure is summarised in \cref{alg:delayed_pooling}.
 
 \subsection{Objective Function}
 Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
