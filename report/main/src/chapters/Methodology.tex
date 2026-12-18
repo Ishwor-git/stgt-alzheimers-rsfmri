@@ -1482,13 +1482,46 @@ The parameters are updated after every batch with the Adam optimiser~\cite{kingm
 \paragraph{Model selection.}
 After every epoch, the model is evaluated on the validation set without dropout, augmentation or contrastive loss. The parameters from the epoch with the highest macro F1-score on the validation set, which is the mean of the F1-scores of the three classes, are kept. Only this version is evaluated on the test set, once, after training has finished. The training, validation and test sets contain different participants, so repeated scans of one person never appear in more than one set. The calculation of the training loss is summarised in \cref{alg:contrastive_learning}.
 
-\subsection{Explainable Architecture}
-Explainability is the bridge between the black box of deep learning and the clinical requirements of a neurologist. It answers the Why and How behind the model's label of a patient as having Alzheimer’s Disease. 
-Model achieves explainability through two distinct layers: 
-Spatial Interpretability: As the model uses a Graph Attention Network (GAT), the attention weights ($\alpha_{ij}$) assigned to every connection (edge) between brain regions can be accessed. If the model identifies an AD patient, it will assign high attention weights to the connections within the Default Mode Network (DMN), a known biomarker for Alzheimer's.
+\subsection{Explanation with Graph-Based Integrated Gradients}
+\label{sec:explanation}
 
-Temporal Interpretability : Because a Temporal Transformer is used, the attention heads across the time-window sequence can be accessed. This reveals when in the resting-state scan the most pathological connectivity patterns occurred.
+Each prediction is accompanied by an explanation that shows which regions, connections and time windows contributed to it. The explanation is computed after training and does not change the model or its prediction. It uses Integrated Gradients~\cite{sundararajan2017axiomatic}, which gives every input value a share of the model's output. In this project, the method is applied to a sequence of graphs and is called \gls{gbig}. The attention weights of the model are not used as explanations, because they do not reliably show which inputs determined a prediction~\cite{jain2019attention}.
 
+\paragraph{Output and baseline.}
+Let $f(\mathbf{x})$ be the probability that the model gives to the explained class. By default, this is the predicted class, but any of the three classes can be chosen. The input $\mathbf{x}$ contains all signal values and all connection weights of all windows of one scan. Integrated Gradients compares this input with a baseline that represents the absence of information. Here, the baseline $\mathbf{x}^0$ has the same graphs as the scan, with all signal values and connection weights set to zero. Since the signals are standardised (\cref{sec:graph-construction}), a signal value of zero is the mean of the region over the scan, and a weight of zero means no correlation. The set of connections itself is kept fixed, so the explanation covers the strengths of the selected connections but not their selection.
+
+\paragraph{Attribution of each input value.}
+The input is changed gradually from the baseline to the real scan, and the gradient of $f$ is recorded along the way. The gradient states how strongly the output reacts to a small change of each input value. The attribution of input value $m$ is its difference from the baseline multiplied by its average gradient:
+\begin{equation}
+    \mathrm{IG}_m = \left( x_m - x^0_m \right) \int_0^1 \frac{\partial f\big( \mathbf{x}^0 + \alpha (\mathbf{x} - \mathbf{x}^0) \big)}{\partial x_m}\, d\alpha .
+    \label{eq:ig}
+\end{equation}
+The integral is approximated by the mean over $K = 32$ points, each in the middle of one of $K$ equal steps:
+\begin{equation}
+    \mathrm{IG}_m \approx \left( x_m - x^0_m \right) \frac{1}{K} \sum_{k=1}^{K} \frac{\partial f\big( \mathbf{x}^0 + \alpha_k (\mathbf{x} - \mathbf{x}^0) \big)}{\partial x_m}, \qquad \alpha_k = \frac{k - 0.5}{K} .
+    \label{eq:ig-sum}
+\end{equation}
+Dropout is switched off, so the same scan always gives the same explanation. A positive attribution means that the value raises the probability of the explained class relative to the baseline, and a negative attribution means that it lowers it.
+
+\paragraph{Importance of regions, windows and connections.}
+A scan has many thousands of input values, so the attributions are combined into scores that can be read. Let $\mathrm{IG}_{w,r,q}$ be the attribution of signal value $q$ of region $r$ in window $w$, and $\mathrm{IG}_{w,(i,j)}$ the attribution of the connection from region $j$ to region $i$. The scores are sums of absolute values, so that positive and negative contributions do not cancel:
+\begin{align}
+    I_r^{\mathrm{region}} &= \sum_{w} \sum_{q} \left| \mathrm{IG}_{w,r,q} \right| , \label{eq:importance-region} \\
+    I_w^{\mathrm{window}} &= \sum_{r} \sum_{q} \left| \mathrm{IG}_{w,r,q} \right| , \label{eq:importance-window} \\
+    I_{\{i,j\}}^{\mathrm{connection}} &= \sum_{w} \left( \left| \mathrm{IG}_{w,(i,j)} \right| + \left| \mathrm{IG}_{w,(j,i)} \right| \right) . \label{eq:importance-connection}
+\end{align}
+The connection score is summed over the windows in which the connection exists. Each group of scores is divided by its largest value, so that the most important region, window and connection each have a score of one. For regions, the sum of the signed attributions is also calculated. It shows whether the region as a whole supports or opposes the explained class.
+
+\paragraph{Completeness check.}
+Integrated Gradients has the property that all attributions together add up to the difference between the output for the scan and the output for the baseline~\cite{sundararajan2017axiomatic}. Because the integral is approximated, this holds only approximately, and the remaining difference
+\begin{equation}
+    \varepsilon = \left| \sum_{m} \mathrm{IG}_m - \big( f(\mathbf{x}) - f(\mathbf{x}^0) \big) \right|
+    \label{eq:completeness}
+\end{equation}
+is reported with every explanation. A value close to zero shows that the attributions account for the whole change in the output.
+
+\paragraph{Output.}
+The explanation lists the ten most important regions with their atlas name, hemisphere, functional network and direction, the three most important windows with their start and end times, and the ten most important connections. The predicted class, the class probabilities, the completeness error and the research-use disclaimer are included. The scores describe how the model reached its output for one scan; whether the highlighted regions agree with those known to be affected in Alzheimer's disease is examined separately (\cref{sec:evaluation}).
 
 \section{Web-Based Clinical Decision Support and Visualization Platform}
 \label{sec:web-platform}
