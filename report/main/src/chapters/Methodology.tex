@@ -888,6 +888,181 @@ Two design choices follow from the small number of labelled scans and the need f
 The encoders, pooling and classification head are trained together. During training, a projection head also maps $\mathbf{z}_G$ to the space in which the contrastive loss is computed; it is not used for prediction. After training, \gls{gbig} attributes each prediction to the node features and edge weights of the input graphs, and therefore to regions, connections and time windows. The following subsections describe these parts in order.
 
 
+\subsection{Dynamic Graph Construction}
+\label{sec:graph-construction}
+
+\paragraph{Why the step is needed.}
+Functional connectivity is the statistical dependence between the signals of different brain regions, usually measured by their correlation. Static analyses compute one correlation matrix from the whole scan and so describe only the average connectivity. Connectivity also varies during a scan~\cite{hutchison2013dynamic, calhoun2014chronnectome}, and this variation is lost in the average. Dynamic graph construction keeps it by dividing the scan into overlapping time windows and building one graph per window. The result is the sequence of graphs that the model receives as input. The step is a fixed calculation without trainable parameters. \Cref{fig:graph-construction} illustrates it, and \cref{tab:graph-settings} lists its settings.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize},
+    flow/.style={-{Stealth}, very thick},
+    win/.style={fill=orange!45, draw=orange!80!black},
+    posedge/.style={red!75!black, thick},
+    negedge/.style={blue!70!cyan, very thick, densely dashed},
+    roi/.style={circle, draw, fill=gray!25, inner sep=0pt, minimum size=0.2cm},
+]
+% shared example traces, 5 cm = 420 s
+\newcommand{\exampletraces}{%
+    \draw plot[domain=0:5, samples=140, smooth] ({\x}, {2.4 + 0.20*sin(deg(9.0*\x)) + 0.12*sin(deg(17*\x + 1))});
+    \draw plot[domain=0:5, samples=140, smooth] ({\x}, {1.6 + 0.18*sin(deg(9.0*\x + 0.5)) + 0.13*sin(deg(13*\x + 2))});
+    \draw plot[domain=0:5, samples=140, smooth] ({\x}, {0.4 + 0.19*sin(deg(7.0*\x + 2.5)) + 0.12*sin(deg(19*\x))});
+    \draw[-{Stealth}] (0, -0.1) -- (5.2, -0.1);
+    \node[note, below] at (2.5, -0.1) {time (420\,s)};
+}
+
+% (a) signals
+\begin{scope}[shift={(1.35, 0)}]
+    \node[ptitle] at (-1.45, 4.1) {(a) Regional signals};
+    \node[note, anchor=west] at (-1.45, 3.55) {resampled to 3\,s and standardised};
+    \exampletraces
+    \node[note, left] at (0, 2.4) {region 1};
+    \node[note, left] at (0, 1.6) {region 2};
+    \node[note, left] at (-0.35, 1.05) {$\vdots$};
+    \node[note, left] at (0, 0.4) {region 216};
+\end{scope}
+
+% (b) windows: 90 s = 1.071 cm, 15 s = 0.179 cm
+\begin{scope}[shift={(8.4, 0)}]
+    \node[ptitle] at (-0.1, 4.1) {(b) Overlapping windows};
+    \fill[orange!20] (0, -0.1) rectangle (1.071, 2.8);
+    \fill[orange!20] (3.929, -0.1) rectangle (5, 2.8);
+    \exampletraces
+    \draw[win] (0, 2.85) rectangle (1.071, 2.97);
+    \draw[win] (0.179, 3.02) rectangle (1.250, 3.14);
+    \draw[win] (0.357, 3.19) rectangle (1.428, 3.31);
+    \draw[win] (3.929, 2.85) rectangle (5, 2.97);
+    \node[note] at (2.6, 3.08) {$\cdots$};
+    \node[note, anchor=west] at (-0.1, 3.6) {length 90\,s, step 15\,s};
+    \node[note, anchor=east] at (5.1, 3.2) {$w = 22$};
+\end{scope}
+
+% (c) correlation matrices
+\begin{scope}[shift={(0, -4.4)}]
+    \node[ptitle] at (-0.1, 2.5) {(c) Correlation matrix per window};
+    \foreach \ox/\ph/\lab in {0/0/0, 2.1/0.7/1, 4.75/3.1/22} {
+        \foreach \i in {1,...,8} {
+            \foreach \j in {1,...,8} {
+                \pgfmathsetmacro{\val}{100*sin(deg(1.7*\i*\j + 0.9*(\i+\j) + \ph))}
+                \pgfmathtruncatemacro{\mag}{0.8*abs(\val)}
+                \pgfmathtruncatemacro{\kind}{\i==\j ? 0 : (\val>0 ? 1 : 2)}
+                \ifcase\kind
+                    \fill[white] (\ox + 0.2*\j - 0.2, 1.8 - 0.2*\i) rectangle ++(0.2, 0.2);
+                \or
+                    \fill[red!\mag!white] (\ox + 0.2*\j - 0.2, 1.8 - 0.2*\i) rectangle ++(0.2, 0.2);
+                \or
+                    \fill[blue!\mag!white] (\ox + 0.2*\j - 0.2, 1.8 - 0.2*\i) rectangle ++(0.2, 0.2);
+                \fi
+            }
+        }
+        \draw (\ox, 0.2) rectangle ++(1.6, 1.6);
+        \node[note] at (\ox + 0.8, -0.1) {$w = \lab$};
+    }
+    \node at (4.22, 1.0) {$\cdots$};
+\end{scope}
+
+% (d) graph sequence
+\begin{scope}[shift={(8.4, -4.4)}]
+    \node[ptitle] at (-0.1, 2.5) {(d) Sequence of brain graphs};
+    \foreach \ox/\g in {0.7/a, 2.5/b, 4.75/c} {
+        \foreach \n in {1,...,8} {
+            \node[roi] (\g\n) at ({\ox + 0.7*cos(45*\n)}, {1.0 + 0.75*sin(45*\n)}) {};
+        }
+    }
+    \foreach \u/\v in {1/2, 2/4, 3/7, 5/6, 6/8, 1/5} { \draw[posedge] (a\u) -- (a\v); }
+    \foreach \u/\v in {2/7, 4/8} { \draw[negedge] (a\u) -- (a\v); }
+    \foreach \u/\v in {1/2, 2/4, 3/7, 5/6, 6/8, 3/5} { \draw[posedge] (b\u) -- (b\v); }
+    \foreach \u/\v in {1/7, 4/8} { \draw[negedge] (b\u) -- (b\v); }
+    \foreach \u/\v in {2/3, 1/4, 5/8, 6/7, 3/6, 4/5} { \draw[posedge] (c\u) -- (c\v); }
+    \foreach \u/\v in {2/6, 1/8} { \draw[negedge] (c\u) -- (c\v); }
+    \node[note] at (0.7, -0.1) {$G_0$};
+    \node[note] at (2.5, -0.1) {$G_1$};
+    \node[note] at (4.75, -0.1) {$G_{22}$};
+    \node at (3.63, 1.0) {$\cdots$};
+\end{scope}
+
+% flow between panels
+\draw[flow] (6.75, 1.4) -- (8.1, 1.4);
+\draw[flow] (10.9, -0.65) -- (10.9, -1.2) -- (3.2, -1.2) -- (3.2, -1.6);
+\draw[flow] (6.75, -3.4) -- node[note, above] {top 10} (8.1, -3.4);
+\end{tikzpicture}
+\caption[Dynamic graph construction]{Dynamic graph construction for a scan of 420\,s. Red marks positive and blue negative correlations; in the graphs, negative connections are dashed. The signals, matrices and graphs are schematic examples, not measured data, and only a few of the 216 regions are drawn.}
+\label{fig:graph-construction}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of dynamic graph construction}
+    \label{tab:graph-settings}
+    \begin{tabularx}{\textwidth}{@{}lXl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Meaning} & \textbf{Default} \\
+        \midrule
+        Common TR & Repetition time to which every scan is resampled & 3\,s \\
+        Window length & Duration of each time window & 90\,s ($L = 30$ volumes) \\
+        Window step & Time between the starts of successive windows & 15\,s ($S = 5$ volumes) \\
+        $k$ & Strongest connections selected by each region & 10 \\
+        Edge ranking & Quantity by which connections are ranked & Absolute correlation \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Resampling to a common repetition time.}
+ADNI scans were acquired with different repetition times. The same number of volumes would therefore cover different durations in different scans, and the node features would not be comparable. Every scan is first resampled to a repetition time of 3\,s by linear interpolation between neighbouring volumes; scans that already have this repetition time are left unchanged. Linear interpolation is sufficient here because the signals have been band-pass filtered to at most 0.1\,Hz (\cref{sec:temporal-filtering}), well below the Nyquist frequency of 0.167\,Hz of the new sampling grid. For scans with a longer repetition time, resampling adds volumes but no new information.
+
+\paragraph{Standardisation.}
+The signal of each region is then standardised over the whole scan,
+\begin{equation}
+    \tilde{x}_r(t) = \frac{x_r(t) - \mu_r}{\sigma_r},
+    \label{eq:zscore}
+\end{equation}
+where $\mu_r$ and $\sigma_r$ are the mean and standard deviation of region $r$ over time. This removes differences in signal level and amplitude between regions and scanners, which have no direct physiological meaning. It affects only the node features, because correlation does not depend on the mean or scale of a signal. A region with a constant signal is set to zero.
+
+\paragraph{Sliding windows.}
+The window length and step are defined in seconds and converted to volumes on the common grid, which gives $L = 30$ and $S = 5$. Window $w$ contains the volumes from $wS + 1$ to $wS + L$, for $w = 0, \dots, T' - 1$. The number of windows in a scan of $T$ resampled volumes is
+\begin{equation}
+    T' = \left\lfloor \frac{T - L}{S} \right\rfloor + 1 .
+    \label{eq:num-windows}
+\end{equation}
+For $T = 140$, this gives $T' = 23$. Successive windows share 25 of their 30 volumes, so connectivity is followed in small steps. Longer scans give more windows, which the model can process without change.
+
+\paragraph{Connectivity within a window.}
+For each window, the Pearson correlation between every pair of regions $i$ and $j$ is computed from their signals in that window:
+\begin{equation}
+    c_{ij}^{(w)} = \frac{\sum_{t} \big( \tilde{x}_i(t) - \bar{x}_i^{(w)} \big) \big( \tilde{x}_j(t) - \bar{x}_j^{(w)} \big)}
+    {\sqrt{\sum_{t} \big( \tilde{x}_i(t) - \bar{x}_i^{(w)} \big)^2}\; \sqrt{\sum_{t} \big( \tilde{x}_j(t) - \bar{x}_j^{(w)} \big)^2}} ,
+    \label{eq:window-corr}
+\end{equation}
+where the sums run over the volumes of window $w$ and $\bar{x}_i^{(w)}$ is the mean of region $i$ in that window. The result is a symmetric $216 \times 216$ matrix with values between $-1$ and $1$. The diagonal is set to zero, as is any correlation that is undefined because a region has a constant signal.
+
+\paragraph{Selecting the edges.}
+A graph with all $216 \times 215 / 2 = 23{,}220$ connections would be dominated by weak correlations, many of which are due to noise. Each region therefore selects the $k = 10$ regions with which its correlation is strongest in absolute value. Ranking by absolute value keeps strong negative correlations as well as positive ones. Two regions $i$ and $j$ are connected if either has selected the other:
+\begin{equation}
+    (i, j) \in E_w \iff j \in \mathcal{K}_w(i) \;\text{ or }\; i \in \mathcal{K}_w(j),
+    \label{eq:topk-edges}
+\end{equation}
+where $\mathcal{K}_w(i)$ is the set of regions selected by region $i$ in window $w$. The graph is therefore undirected, and every region has at least 10 connections. Each graph has between 1,080 and 2,160 connections, or about 5--9\% of all possible ones. Selecting a fixed number per region, rather than applying one correlation threshold to the whole matrix, ensures that no region is left unconnected.
+
+\paragraph{Output.}
+Each window becomes a graph $G_w = (V, E_w, \mathbf{X}_w, \mathbf{c}_w)$, in which
+\begin{itemize}
+    \item the nodes $V$ are the 216 regions, the same in every window and scan;
+    \item the node features $\mathbf{X}_w \in \mathbb{R}^{216 \times 30}$ are the standardised signals of the regions within the window;
+    \item the edges $E_w$ are the selected connections, which can differ from window to window;
+    \item the edge weights $\mathbf{c}_w$ are the correlations of the selected connections, with their sign.
+\end{itemize}
+A scan is represented by the sequence $\mathcal{G} = (G_0, \dots, G_{T'-1})$. The settings are saved with the trained model and reused for every new scan, so that training and prediction use identical graphs. The procedure is given step by step in \cref{alg:dynamic_graph}.
+
+\paragraph{Limitations.}
+\begin{itemize}
+    \item \textbf{Window length.} Short windows follow changes more closely but give less reliable correlations. The 90\,s window is slightly shorter than the 100\,s recommended for signals filtered at 0.01\,Hz~\cite{leonardi2015spurious}, so part of the variation between windows may not reflect changes in the brain. The effect of the window length has not yet been tested.
+    \item \textbf{Few independent samples.} Neighbouring volumes of a filtered signal are strongly related. A 90\,s window of a signal with a bandwidth of 0.09\,Hz contains only about $2 \times 0.09 \times 90 \approx 16$ independent samples, fewer than its 30 volumes, so individual correlations are uncertain.
+    \item \textbf{Fixed number of connections.} Every region selects 10 connections even when some of them are weak. A region with a constant signal is also connected, through edges of weight zero that carry no information.
+\end{itemize}
+
 \subsection{Objective Function}
 Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
 
@@ -917,10 +1092,6 @@ Since AD and MCI cases often share similar neural patterns, the model needs to b
     \item \textbf{sim($z_i, z_j$)}: A similarity measure (usually Cosine Similarity) between the embeddings of two samples.
     \item \textbf{$\tau$ (Tau)}: The "temperature" parameter that controls how sensitive the model is to differences between samples.
 \end{itemize}
-
-\subsection{Functional Connectivity Construction}
-Functional Connectivity Construction step transforms temporal brain signals into a structured network representation that captures statistical dependencies between different brain regions. Functional connectivity forms the spatial backbone of the brain graph, which is later used for spatio-temporal modeling and graph transformer-based classification. 
-Functional connectivity refers to the statistical relationship or synchronization between the activity of different brain regions over time. In resting-state fMRI (rs-fMRI), even when the brain is not performing any explicit task, different regions exhibit correlated fluctuations in their Blood Oxygen Level Dependent (BOLD) signals. Each Region of Interest (ROI) represents a node in the brain network. The interaction between the ROI time series defines the edges of the graph. The strength of interaction reflects functional similarity or communication between brain regions. Thus, functional connectivity allows the brain to be modeled as a complex interaction between rather than isolated regions.
 
 \subsection{Spatio-Temporal Graph Attention Network}
 The Graph Attention Network (GAT) is a deep learning architecture designed to operate on graph-structured data \cite{velickovic2018gat}. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAT employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
