@@ -1063,6 +1063,136 @@ A scan is represented by the sequence $\mathcal{G} = (G_0, \dots, G_{T'-1})$. Th
     \item \textbf{Fixed number of connections.} Every region selects 10 connections even when some of them are weak. A region with a constant signal is also connected, through edges of weight zero that carry no information.
 \end{itemize}
 
+\subsection{Spatial Encoder}
+\label{sec:spatial-encoder}
+
+\paragraph{Why the step is needed.}
+Each graph from the previous step describes a region only by its own signal and its connections. The spatial encoder combines the two: it updates the representation of every region using the regions connected to it, so that the representation also reflects the region's place in the network. Not all connections are equally useful for this. A graph attention network~\cite{velickovic2018gat} learns how much each region should take from each of its neighbours, instead of giving all neighbours the same weight. The encoder processes each time window separately; changes over time are handled by the next stage. \Cref{fig:spatial-encoder} shows how one region is updated and how the layers are arranged.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small},
+    stepbox/.style={blk, text width=5.6cm, minimum height=0.8cm},
+    headbox/.style={blk, text width=1.3cm, minimum height=0.46cm, inner sep=1pt, font=\footnotesize},
+    iobox/.style={blk, fill=white, thick},
+    roi/.style={circle, draw, fill=gray!20, minimum size=0.75cm, inner sep=0pt, font=\small},
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    msg/.style={-{Stealth}, orange!85!black},
+]
+% (a) update of one region
+\node[ptitle] at (0, 0) {(a) Update of one region in one head};
+\node[roi, fill=orange!35, thick] (ci) at (3.0, -3.0) {$i$};
+\node[roi] (n1) at (0.9, -2.0) {$j_1$};
+\node[roi] (n2) at (3.0, -1.0) {$j_2$};
+\node[roi] (n3) at (5.1, -2.0) {$j_3$};
+\node[roi] (n4) at (0.9, -4.2) {$j_4$};
+\draw[msg, line width=2.8pt] (n1) -- node[note, black, above, pos=0.6] {0.35} (ci);
+\draw[msg, line width=0.8pt] (n2) -- node[note, black, right, pos=0.4] {0.10} (ci);
+\draw[msg, line width=2.0pt] (n3) -- node[note, black, above, pos=0.6] {0.25} (ci);
+\draw[msg, line width=0.8pt] (n4) -- node[note, black, below, pos=0.6] {0.10} (ci);
+\draw[msg, line width=1.6pt] (ci) to[out=-70, in=-10, looseness=6] node[note, black, right] {0.20 (itself)} (ci);
+
+\node[stepbox, iobox] (feat)  at (10.6, -0.9) {Features $\mathbf{h}_i$, $\mathbf{h}_j$ and correlation $c_{ij}$};
+\node[stepbox] (score) at (10.6, -2.1) {Score $s_{ij}$ (\cref{eq:gat-score})};
+\node[stepbox] (soft)  at (10.6, -3.3) {Softmax: weights $\alpha_{ij}$, sum 1 (\cref{eq:gat-softmax})};
+\node[stepbox, iobox] (upd) at (10.6, -4.5) {Weighted sum $\mathbf{h}_i'$ (\cref{eq:gat-update})};
+\draw[arrow] (feat) -- (score);
+\draw[arrow] (score) -- (soft);
+\draw[arrow] (soft) -- (upd);
+
+% (b) layers
+\node[ptitle] at (0, -5.9) {(b) Arrangement of the two layers};
+\node[iobox, text width=1.1cm, minimum height=1.0cm] (inp) at (0.75, -8.2) {Input\\30};
+\foreach \k/\y in {1/-7.3, 2/-7.9, 3/-8.5, 4/-9.1} {
+    \node[headbox] (p\k) at (3.1, \y) {head \k};
+    \node[headbox] (q\k) at (8.5, \y) {head \k};
+}
+\node[blk, text width=1.75cm, minimum height=1.5cm] (norma) at (5.8, -8.2) {Layer norm., ELU, dropout};
+\node[blk, text width=1.75cm, minimum height=1.5cm] (normb) at (11.2, -8.2) {Layer norm., ELU};
+\node[iobox, text width=1.1cm, minimum height=1.0cm] (outp) at (13.5, -8.2) {Output\\32};
+\foreach \k in {1,...,4} {
+    \draw[-{Stealth}] (inp.east) -- (p\k.west);
+    \draw[-{Stealth}] (p\k.east) -- (norma.west);
+    \draw[-{Stealth}] (norma.east) -- (q\k.west);
+    \draw[-{Stealth}] (q\k.east) -- (normb.west);
+}
+\draw[arrow] (normb) -- (outp);
+\node[note] at (3.1, -6.75) {\textbf{Layer 1}};
+\node[note] at (8.5, -6.75) {\textbf{Layer 2}};
+\node[note] at (3.1, -9.8) {$4 \times 64$ values,\\joined to 256};
+\node[note] at (8.5, -9.8) {$4 \times 32$ values,\\averaged to 32};
+\end{tikzpicture}
+\caption[Spatial encoder]{The spatial encoder. (a)~Region $i$ takes a weighted sum over its neighbours and itself; thicker arrows mean larger attention weights. The weights and the number of neighbours are examples; in the model, every region has at least 10 neighbours. (b)~Numbers give the features per region.}
+\label{fig:spatial-encoder}
+\end{figure}
+
+\paragraph{Layers and settings.}
+The encoder uses GATv2~\cite{brody2022gatv2}, a revised form of the graph attention network, as implemented in PyTorch Geometric~\cite{fey2019pyg}. In the original network, the order in which neighbours are ranked by attention is the same for every region. GATv2 removes this restriction, so that each region can rank its neighbours differently. This matters here, because a connection that is informative for one region need not be informative for another. The encoder has two layers, whose settings are listed in \cref{tab:gat-settings}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the spatial encoder}
+    \label{tab:gat-settings}
+    \begin{tabularx}{\textwidth}{@{}Xll@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Layer 1} & \textbf{Layer 2} \\
+        \midrule
+        Input features per region & 30 & 256 \\
+        Attention heads & 4 & 4 \\
+        Output features per head & 64 & 32 \\
+        Combination of the heads & Concatenated & Averaged \\
+        Output features per region & 256 & 32 \\
+        After the layer & Layer normalisation, ELU, dropout & Layer normalisation, ELU \\
+        Dropout probability (features) & 0.2 & -- \\
+        Dropout probability (attention weights) & 0.2 & 0.2 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Attention scores.}
+Let $\mathbf{h}_i$ be the features of region $i$ at the input of a layer; in the first layer, these are the 30 signal values of the region in the window. For every region $j$ connected to region $i$, the layer computes a score
+\begin{equation}
+    s_{ij} = \mathbf{a}^{\top}\, \mathrm{LeakyReLU}\!\left( \mathbf{W}_{\mathrm{r}} \mathbf{h}_i + \mathbf{W}_{\mathrm{s}} \mathbf{h}_j + \mathbf{w}_{\mathrm{e}}\, c_{ij} \right),
+    \label{eq:gat-score}
+\end{equation}
+where $\mathbf{W}_{\mathrm{r}}$ and $\mathbf{W}_{\mathrm{s}}$ are learned matrices applied to the receiving and the sending region, $c_{ij}$ is the correlation between the two regions, $\mathbf{w}_{\mathrm{e}}$ is a learned vector that brings the correlation into the score, and $\mathbf{a}$ is a learned vector that reduces the result to one number. LeakyReLU passes positive values unchanged and multiplies negative values by 0.2. The score therefore depends on the signals of both regions and on the strength and sign of their connection. Constant bias terms are omitted from the equations for clarity.
+
+Each region is also connected to itself, so that it keeps part of its own information. The connection weight of this self-loop is the mean weight of the region's other connections.
+
+\paragraph{Normalisation and update.}
+The scores of each region are converted into attention weights with the softmax function,
+\begin{equation}
+    \alpha_{ij} = \frac{\exp(s_{ij})}{\sum_{k \in \mathcal{N}(i) \cup \{i\}} \exp(s_{ik})},
+    \label{eq:gat-softmax}
+\end{equation}
+where $\mathcal{N}(i)$ is the set of regions connected to region $i$. The weights are positive and add up to one for each region. The new representation of the region is the weighted sum of the transformed features of its neighbours and itself:
+\begin{equation}
+    \mathbf{h}_i' = \sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}\, \mathbf{W}_{\mathrm{s}} \mathbf{h}_j .
+    \label{eq:gat-update}
+\end{equation}
+
+\paragraph{Multiple heads.}
+Each layer applies \cref{eq:gat-score,eq:gat-softmax,eq:gat-update} four times in parallel, with separate learned parameters. Each of these attention heads can focus on a different kind of relationship. In the first layer, the four outputs of 64 values are joined into one vector of 256 values. In the second layer, the four outputs of 32 values are averaged, which gives the final size of 32.
+
+\paragraph{Between the layers.}
+After each layer, layer normalisation brings the features of each region to a common scale, which makes training more stable, and the exponential linear unit (ELU) makes the transformation non-linear. During training, dropout sets a random 20\% of the features between the layers and of the attention weights to zero, which reduces overfitting. With one layer, a region receives information only from the regions directly connected to it; with two layers, it also receives information from the neighbours of those regions.
+
+\paragraph{Shared use across windows and scans.}
+The same encoder, with the same parameters, is applied to every window of every scan. A region's representations in different windows can therefore be compared directly, which the Temporal Transformer relies on. For efficiency, all windows in a training batch are joined into one large graph whose parts are not connected to each other, which gives the same result as processing them one at a time. Scans with fewer windows than the longest scan in the batch are filled up with zeros, and a mask records which windows are real so that the later stages ignore the rest.
+
+\paragraph{Output.}
+The encoder describes each region in each window by a vector of 32 values. For one scan, the output has the size $T' \times 216 \times 32$, with $T' = 23$ for a scan of 140 volumes. The encoder holds about 83,000 of the model's 115,000 parameters. Its steps are summarised in \cref{alg:spatial_gat}.
+
+\paragraph{Limitations.}
+\begin{itemize}
+    \item \textbf{Signal values as node features.} At rest, brain activity is not synchronised to any external event, so the signal value at a given position in a window has no common meaning across participants. Information that can be compared between participants lies mainly in the connections.
+    \item \textbf{Role of the connection weights.} The correlations influence the attention scores in \cref{eq:gat-score} but are not part of the information passed between regions in \cref{eq:gat-update}. The model therefore uses connection strength only indirectly. Using each region's correlations with all other regions as node features is an alternative that addresses both points.
+    \item \textbf{Attention is not used as an explanation.} Attention weights show how the encoder combines its inputs, but they do not reliably show which inputs determined the prediction~\cite{jain2019attention}. Explanations are therefore computed with \gls{gbig}.
+\end{itemize}
+
 \subsection{Objective Function}
 Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
 
@@ -1092,42 +1222,6 @@ Since AD and MCI cases often share similar neural patterns, the model needs to b
     \item \textbf{sim($z_i, z_j$)}: A similarity measure (usually Cosine Similarity) between the embeddings of two samples.
     \item \textbf{$\tau$ (Tau)}: The "temperature" parameter that controls how sensitive the model is to differences between samples.
 \end{itemize}
-
-\subsection{Spatio-Temporal Graph Attention Network}
-The Graph Attention Network (GAT) is a deep learning architecture designed to operate on graph-structured data \cite{velickovic2018gat}. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAT employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
-
-\textbf{Feature Transformation}: The input node features $h= \{h_1,\; h_2,\; \ldots,\;h_N\}$ are projected into a higher-level feature space using a shared linear transformation matrix W.
-\[
-    h_i'= {W} \times {h_i}
-\]
-
-\textbf{Attention Calculation}: For every connection between nodes i and j, the network computes an attention coefficient eij, representing the importance of node j's features to node i.
-\[
-    e_{ij} = a(h_i', h_j')\newline
-    E_{ij} = a({W}\times{h_i},{W}\times{h_j})
-\]
-where a is the attention mechanism (MLP).
-
-\textbf{Normalization}: A softmax function is applied to these coefficients to ensure they sum to 1 across all neighbors, making them comparable across the entire graph.
-\[
-    \alpha_{ij}= softmax_j(e_{ij}) = \frac{exp(e_{ij})}{\sum_{k\in N_i}exp(e_{ik})}
-\]
-
-\textbf{Weighted Aggregation}: The final representation of a node is computed as a weighted sum of the features of its neighbors, where the weights are determined by the learned attention coefficients.
-The output feature $h_i'$ for node i is generated by:
-\[
-    h_i'=\sigma(\sum_{j\in N_i}\alpha_{ij}Wh_j)
-\]
-where \gls{symb:alpha} is a non-linear activation function (e.g., ReLU or ELU).
-
-GAT solves following architectural issues:
-\begin{itemize}
-    \item Captures Topological Complexity: Traditional classifiers struggle with the non-Euclidean structure of the brain. GAT naturally treats the brain as a graph, preserving the connectivity patterns essential for diagnosing AD.
-    \item Biological Interpretability: By extracting the learned attention weights ($\alpha_(ij)$), our system can generate "Connectivity Heatmaps." These maps highlight the specific brain pathways that the model relies on for prediction, providing clinicians with evidence-based insights into where the neurodegeneration is most prominent.
-    \item Adaptive Feature Selection: In the MCI stage, connectivity changes can be subtle. The attention mechanism acts as a filter, automatically prioritizing connections that show the most statistically significant variance between classes while suppressing noisy or redundant edges.
-\end{itemize}
-
-
 
 \subsection{Graph transformer based classification}
 While GATs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
