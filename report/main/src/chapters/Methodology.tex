@@ -1523,140 +1523,219 @@ is reported with every explanation. A value close to zero shows that the attribu
 \paragraph{Output.}
 The explanation lists the ten most important regions with their atlas name, hemisphere, functional network and direction, the three most important windows with their start and end times, and the ten most important connections. The predicted class, the class probabilities, the completeness error and the research-use disclaimer are included. The scores describe how the model reached its output for one scan; whether the highlighted regions agree with those known to be affected in Alzheimer's disease is examined separately (\cref{sec:evaluation}).
 
-\section{Web-Based Clinical Decision Support and Visualization Platform}
+\section{Web-Based Visualisation Platform}
 \label{sec:web-platform}
-The proposed system incorporates a web-based clinical decision support and visualization platform. This enables clinicians and researchers to interact with the Alzheimer's disease detection framework through a user-friendly interface. The platform serves as the bridge between the end user and the underlying deep learning model, facilitating scan submission, prediction retrieval, visualization, and report generation.
 
-The primary components of the architecture are the Frontend Layer, Backend Layer, AI Inference Layer, and Database Layer.
-\begin{figure}[H]
+The trained model is made available through a web application, so that researchers can obtain and examine predictions without writing code. The application accepts a preprocessed scan, runs the model on it and presents the prediction together with its explanation. It is a research prototype and not a medical device: every result is shown with a disclaimer stating that it is not a medical diagnosis.
+
+\subsection{Main Functions}
+\begin{itemize}
+    \item \textbf{Scan upload.} The user uploads the file produced by the preprocessing pipeline (\cref{sec:temporal-filtering}), which contains the signals of the 216 regions and the repetition time. Raw scans are not accepted; they are preprocessed separately beforehand. The file is checked before it is stored, and the user is told the reason if it is rejected. A scan can be given a pseudonymous label, but no names or other personal details are requested.
+    \item \textbf{Prediction.} The user starts a prediction for a stored scan. It runs in the background, and the page shows whether it is waiting, running, finished or failed. The result is the predicted class and the probabilities of \gls{nc}, \gls{mci} and \gls{ad}.
+    \item \textbf{Explanation.} Each prediction is shown with its \gls{gbig} explanation (\cref{sec:explanation}): the most important regions, connections and time windows, and the completeness error.
+    \item \textbf{Visualisation.} An interactive three-dimensional brain shows the regions, coloured by importance or by functional network, and the most important connections. Charts show the importance of each time window and of each region in each window.
+    \item \textbf{Report.} The result and its explanation can be downloaded as a PDF document.
+    \item \textbf{History.} Earlier scans and predictions are stored and can be opened again.
+\end{itemize}
+
+\subsection{Platform Architecture}
+The platform is divided into a frontend, which runs in the user's web browser, and a backend, which runs on a server and has access to the model and the stored data. \Cref{fig:web-architecture} shows the parts and their connections.
+
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
-    block/.style={rectangle, draw, minimum width=3cm, minimum height=1cm, align=center},
-    groupbox/.style={rectangle, draw, inner sep=12pt},
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=3.0cm, minimum height=0.95cm, inner sep=2pt},
+    store/.style={blk, fill=white, thick},
+    model/.style={blk, fill=blue!10},
+    page/.style={blk, fill=orange!20},
+    grp/.style={rectangle, rounded corners=4pt, draw, dashed},
+    ptitle/.style={font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
     arrow/.style={-{Stealth}, thick},
-    darrow/.style={-{Stealth}, dashed, thick},
-    node distance=1.4cm and 4cm
+    darrow/.style={{Stealth}-{Stealth}, thick},
 ]
-
-% Database
-\node[block, minimum width=2.8cm] (db) at (5, 0) {\textbf{Database}};
-
-% Backend nodes
-\node[block] (preproc) at (9.5, -3) {Preprocessing};
-\node[block, below=1.4cm of preproc] (reportgen) {Report generation};
-
-\node[groupbox, fit=(preproc)(reportgen)] (backend) {};
-\node[font=\bfseries] at (backend.center) {Backend};
-
-
-% Frontend nodes
-\node[block] (displayreport) at (2, -3) {display report};
-\node[block, below=1.4cm of displayreport] (brain3d) {3D brain render};
-
-\node[groupbox, fit=(displayreport)(brain3d),
-      label={[font=\bfseries]center:Frontend}] (frontend) {};
-
-% Model Inference nodes
-\node[block] (gan) at (9.5, -9.6) {GAT model};
-\node[block, below=1.4cm of gan] (transformer) {Transformer model};
-
-% Group box
-\node[groupbox, fit=(gan)(transformer)] (modelinf) {};
-
-% Title placed slightly ABOVE the top edge (no overlap)
-\node[font=\bfseries, anchor=south] 
-at ([yshift=2mm]modelinf.north) {Model Inference};
-
-% Arrow 1 (dashed): Frontend displayreport -> Backend preproc (upper dashed, going right)
-\draw[darrow] ([yshift=20pt]frontend.east) -- node[above, font=\small]{req(report)+post(img)} ([yshift=20pt]backend.west);
-
-% Arrow 2 (solid): Backend preproc -> Frontend displayreport (upper solid, going left)
-\draw[arrow] ([yshift=15pt]backend.west) -- node[below, font=\small]{image + report} ([yshift=15pt]frontend.east);
-
-% Arrow 3 (dashed): Frontend brain3d -> Backend reportgen (lower dashed, going right)
-\draw[darrow] ([yshift=-15pt]frontend.east) -- node[above, font=\small]{req (atlas data)} ([yshift=-15pt]backend.west);
-
-% Arrow 4 (solid): Backend reportgen -> Frontend brain3d (lower solid, going left)
-\draw[arrow] ([yshift=-20pt]backend.west) -- node[below, font=\small]{Response + Atlas Data} ([yshift=-20pt]frontend.east);
-
-% ---- Database connections ----
-
-% Backend to Database: dashed arrow going up-right
-\draw[darrow]
-    (backend.north) ++(0.5,0)
-    -- ++(0,2.05)
-    -- (db.east)
-    node[pos=0.25, above, font=\small]{Query req (atlas data)};
-
-% Database to Backend: solid arrow going down
-\draw[arrow] (db.south) -- ++(0,-0.6) -| 
-    node[above, font=\small, pos=0.3]{req(atlas data)} ($(backend.north) + (-0.3,0)$);
-
-% ---- Model Inference connections ----
-
-% Preprocessing to GAT (right side vertical connection)
-\draw[arrow] (preproc.east) -- ++(1,0) -- ++(0,-6.6) -- (gan.east);
-
-
-
-% Transformer to GAT
-\draw[arrow] (gan.south) -- (transformer.north);
-
-\draw[arrow]
-(transformer.west) -- ++(-1.5,0) |- (reportgen.west);
-
+% frontend
+\draw[grp] (0, 0.1) rectangle (3.8, -7.0);
+\node[ptitle] at (1.9, -0.3) {Frontend (browser)};
+\node[page] (up) at (1.9, -1.4) {Upload page};
+\node[page] (sc) at (1.9, -3.0) {Scan pages};
+\node[page] (pr) at (1.9, -4.6) {Prediction page:\\charts, 3D brain};
+\node[blk] (cl) at (1.9, -6.2) {API client};
+% backend
+\draw[grp] (6.1, 0.1) rectangle (14.0, -7.0);
+\node[ptitle] at (10.05, -0.3) {Backend (server)};
+\node[blk] (api) at (8.0, -6.2) {REST API};
+\node[blk] (val) at (8.0, -4.6) {Upload checks};
+\node[blk] (job) at (8.0, -3.0) {Background prediction};
+\node[model] (ms) at (8.0, -1.4) {Model service:\\STGT and GB-IG};
+\node[store] (db) at (12.2, -3.0) {Database};
+\node[store] (fs) at (12.2, -4.6) {File storage:\\signals, PDFs};
+\node[blk] (pdf) at (12.2, -6.2) {PDF report};
+% links
+\draw[thick] (up.west) -- ++(-0.2, 0) |- (cl.west);
+\draw[thick] (sc.west) -- ++(-0.2, 0);
+\draw[thick] (pr.west) -- ++(-0.2, 0);
+\draw[darrow] ([yshift=0.0cm]cl.east) -- node[note, above] {HTTP} node[note, below] {JSON, files} (api.west);
+\draw[arrow] (api) -- (val);
+\draw[arrow] (api.west) ++(0, 0.25) -- ++(-0.15, 0) |- (job.west);
+\draw[darrow] (job) -- (ms);
+\draw[darrow] (job) -- (db);
+\draw[arrow] (val) -- (fs);
+\draw[arrow] (api) -- (pdf);
+\draw[arrow] (pdf) -- (fs);
 \end{tikzpicture}
-\caption{Web-Based Clinical Decision Support and Visualization Platform Architecture}
+\caption[Web platform architecture]{Architecture of the web platform. The frontend and the backend communicate only through the REST API. For clarity, only the main connections inside the backend are drawn.}
+\label{fig:web-architecture}
 \end{figure}
 
-\subsection{Frontend Layer}
-The frontend provides a web-based graphical user interface through which users can upload resting-state fMRI (rs-fMRI) scans and access analysis results. The interface includes a scan upload module for submitting neuroimaging data, a diagnostic dashboard, and an interactive brain visualization module. The dashboard serves for displaying predicted disease classes and confidence scores. The brain visualization module helps in exploring functional connectivity patterns. Additionally, a report viewer allows users to review and download generated clinical reports in PDF format.
+\paragraph{Frontend.}
+The frontend is a single-page application written with React: the browser loads the application once, and afterwards only data is exchanged with the server. It has pages for an overview, for uploading a scan, for the list and details of stored scans, and for each prediction. The frontend does no analysis of its own. It requests the results from the backend and presents them as tables, charts and the three-dimensional brain.
 
-\subsection{Backend Layer}
-The backend serves as the central processing and communication hub of the system. It manages incoming requests from the frontend, validates uploaded neuroimaging data, coordinates model inference, retrieves atlas information, and handles report generation. After receiving a scan, the backend forwards the processed graph representation to the trained Spatio-Temporal Graph Transformer model and subsequently returns prediction results and interpretability outputs to the frontend.
+\paragraph{Backend.}
+The backend is written in Python with the FastAPI framework, so it can use the graph construction, model and explanation code of the project directly. It loads the trained model once when it starts. It checks every uploaded file for its type, size, shape, repetition time and length before storing it. Predictions run in the background, one at a time through the model, so the application remains usable during a calculation. The model service builds the dynamic graphs with the settings that were saved with the trained model, calculates the class probabilities and the explanation, and passes them back to be stored.
 
-\subsection{Database Layer}
-The database stores reference atlas information, uploaded scan metadata, prediction records, generated reports, and visualization data. The Schaefer atlas used for brain parcellation is maintained within the database and can be retrieved when required for visualization and analysis purposes. The database also enables prediction history tracking and efficient retrieval of previously generated reports.
+\paragraph{Storage.}
+A database holds the details of the scans, the predictions with their explanations, the reports, and the names, networks and coordinates of the 216 atlas regions. SQLite is used by default. The uploaded signals and the PDF reports are kept as files.
 
-\subsection{Model Inference Layer}
-The model inference layer contains the trained Spatio-Temporal Graph Transformer responsible for Alzheimer's disease prediction. After receiving graph representations generated from rs-fMRI data, the model performs feature extraction, graph-based learning, and classification. The inference layer outputs the predicted disease category (CN, MCI, or AD), confidence scores, and explainability information such as attention weights and important brain regions.
+\subsection{Communication between Frontend and Backend}
+The two parts communicate over HTTP through a REST interface. Each request addresses a resource, such as a scan or a prediction, and the backend answers in JSON format, apart from the PDF report. \Cref{tab:web-api} lists the main requests, and \cref{fig:web-sequence} shows their order when a scan is analysed.
 
+\begin{table}[htbp]
+    \centering
+    \caption{Main requests from the frontend to the backend}
+    \label{tab:web-api}
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Request} & \textbf{Purpose} \\
+        \midrule
+        \texttt{POST /scans} & Upload a preprocessed scan \\
+        \texttt{GET /scans} & List the stored scans \\
+        \texttt{POST /scans/\{id\}/predictions} & Start a prediction for a scan \\
+        \texttt{GET /predictions/\{id\}} & Get the status and, when finished, the result \\
+        \texttt{GET /predictions/\{id\}/explanation} & Get the importance of all regions and windows \\
+        \texttt{GET /predictions/\{id\}/report.pdf} & Download the PDF report \\
+        \texttt{GET /atlas} & Get the names, networks and coordinates of the regions \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
-\subsection{Platform Workflow}
-The workflow begins when a user uploads an rs-fMRI scan through the web interface. The backend receives the input and initiates the preprocessing and analysis pipeline. The prepared graph representation is then sent to the AI inference layer for prediction.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    head/.style={rectangle, rounded corners=2pt, draw, thick, fill=gray!8, font=\small\bfseries,
+                 minimum width=2.6cm, minimum height=0.7cm},
+    life/.style={dashed, gray},
+    note/.style={font=\footnotesize, align=center},
+    req/.style={-{Stealth}, thick},
+    res/.style={-{Stealth}, thick, dashed},
+]
+\node[head, fill=orange!20] at (1.5, 0) {Frontend};
+\node[head] at (7.3, 0) {Backend};
+\node[head, fill=blue!10] at (12.4, 0) {Model service};
+\draw[life] (1.5, -0.35) -- (1.5, -9.6);
+\draw[life] (7.3, -0.35) -- (7.3, -9.6);
+\draw[life] (12.4, -0.35) -- (12.4, -9.6);
+\draw[req] (1.5, -1.1) -- node[note, above] {1. upload scan} (7.3, -1.1);
+\node[note, anchor=west] at (7.5, -1.45) {check and store file};
+\draw[res] (7.3, -1.9) -- node[note, above] {scan number} (1.5, -1.9);
+\draw[req] (1.5, -2.8) -- node[note, above] {2. start prediction} (7.3, -2.8);
+\draw[res] (7.3, -3.6) -- node[note, above] {prediction number, \emph{queued}} (1.5, -3.6);
+\draw[req] (7.3, -4.0) -- node[note, above] {signals} (12.4, -4.0);
+\draw[fill=blue!10] (12.25, -4.0) rectangle (12.55, -6.2);
+\node[note, anchor=east] at (12.15, -5.1) {graphs, prediction,\\explanation};
+\draw[req] (1.5, -4.7) -- node[note, above] {3. ask for status} (7.3, -4.7);
+\draw[res] (7.3, -5.5) -- node[note, above] {\emph{running}} (1.5, -5.5);
+\node[note, anchor=east] at (1.35, -5.1) {every\\2\,s};
+\draw[res] (12.4, -6.2) -- node[note, above] {results (stored)} (7.3, -6.2);
+\draw[req] (1.5, -6.8) -- node[note, above] {ask for status} (7.3, -6.8);
+\draw[res] (7.3, -7.5) -- node[note, above] {\emph{done}, class and probabilities} (1.5, -7.5);
+\draw[req] (1.5, -8.4) -- node[note, above] {4. get explanation or PDF report} (7.3, -8.4);
+\draw[res] (7.3, -9.2) -- node[note, above] {importance values or PDF file} (1.5, -9.2);
+\end{tikzpicture}
+\caption[Analysis of a scan in the web platform]{Order of the requests when a scan is analysed. Solid arrows are requests and dashed arrows are answers; time runs downwards.}
+\label{fig:web-sequence}
+\end{figure}
 
-Following model inference, diagnostic results, confidence scores, and explainability information are generated. These outputs are structured into a clinical report by the backend and returned to the frontend. Finally, the platform presents the classification results, brain visualizations, and downloadable report through an integrated dashboard, providing a comprehensive clinical decision support environment for Alzheimer's disease assessment.
+Because a prediction takes longer than a normal web request, the backend does not keep the user waiting for it. It answers immediately with the number of the new prediction, and the frontend asks for its status every two seconds until it is finished or has failed. If a request is not accepted, for example because a file is invalid, the backend returns an error message that the frontend displays.
 
-
-\section{Evaluation Metrics and Benchmarking}
+\section{Evaluation and Benchmarking}
 \label{sec:evaluation}
-\subsection{Evaluation Metrics for Disease Classification}
-The performance of the proposed framework will be evaluated using standard classification metrics commonly used in neuroimaging and medical diagnosis tasks.
+
+The evaluation answers three questions: how well the model separates the three classes in participants it has not seen, whether it performs better than existing approaches under the same conditions, and whether its explanations reflect what the model actually uses. This section defines the data split, the metrics, the reference models and the tests of the explanations.
+
+\subsection{Data Split and Cross-Validation}
+\label{sec:data-split}
+The data are divided by participant and not by scan. A participant may have been scanned several times, and these scans resemble each other. If they were placed in both the training and the test data, the model could recognise the person instead of the condition, and the results would be too optimistic.
+
+The model is evaluated with stratified five-fold cross-validation. The participants are divided into five groups with similar proportions of the three classes. Each group is used once as the test set, while the model is trained from the beginning on the remaining participants, some of whom are set aside as a validation set for choosing the best epoch. Every participant is therefore tested exactly once, which gives a more reliable estimate than a single small test set. Each metric is reported as the mean and standard deviation over the five folds. The folds are saved and used unchanged for every model that is compared.
+
+\subsection{Classification Metrics}
+Precision, recall, specificity and F1-score are calculated for each class $c$ by treating it as positive and the other two classes as negative. $\mathrm{TP}_c$, $\mathrm{FP}_c$, $\mathrm{TN}_c$ and $\mathrm{FN}_c$ are the resulting numbers of true positives, false positives, true negatives and false negatives. \Cref{tab:metrics} defines the metrics.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Classification metrics}
+    \label{tab:metrics}
+    \begin{tabularx}{\textwidth}{@{}llX@{}}
+        \toprule
+        \textbf{Metric} & \textbf{Definition} & \textbf{Meaning} \\
+        \midrule
+        \addlinespace[4pt]
+        Accuracy & $\dfrac{\text{correct predictions}}{\text{all predictions}}$ & Share of scans classified correctly \\
+        \addlinespace[8pt]
+        Precision & $\dfrac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FP}_c}$ & Share of predictions of class $c$ that are correct \\
+        \addlinespace[8pt]
+        Recall (sensitivity) & $\dfrac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FN}_c}$ & Share of scans of class $c$ that are found \\
+        \addlinespace[8pt]
+        Specificity & $\dfrac{\mathrm{TN}_c}{\mathrm{TN}_c + \mathrm{FP}_c}$ & Share of scans of other classes not assigned to $c$ \\
+        \addlinespace[8pt]
+        F1-score & $\dfrac{2\, \mathrm{TP}_c}{2\, \mathrm{TP}_c + \mathrm{FP}_c + \mathrm{FN}_c}$ & Balance of precision and recall \\
+        \addlinespace[8pt]
+        Balanced accuracy & $\dfrac{1}{C} \textstyle\sum_{c=1}^{C} \mathrm{Recall}_c$ & Mean recall of the $C$ classes \\
+        \addlinespace[8pt]
+        AUC-ROC & Area under the ROC curve & Separation of class $c$ from the others over all thresholds \\
+        \addlinespace[3pt]
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The values of the classes are averaged with equal weight (macro average), so that a small class counts as much as a large one. \textbf{Balanced accuracy} and \textbf{macro F1-score} are the main metrics, because accuracy can be high when a model merely favours the largest class. For three classes, a model that guesses has an expected balanced accuracy of one third. The recall of each class and the confusion matrix are also reported, since a good average can hide a poor result for \gls{mci}, the class that matters most for early detection.
+
+\subsection{Benchmark Models}
+The proposed model is compared with two reference models. All models use the same participants, preprocessed signals, atlas and folds, and are evaluated with the same metrics, so that differences in the results come from the models and not from the data.
+
 \begin{itemize}
-    \item Accuracy: Measures the overall percentage of correctly classified samples.
-    \item Precision: Evaluates the proportion of positive predictions that are correct.
-    \item Recall (Sensitivity): Measures the ability of the model to correctly identify Alzheimer's Disease and Mild Cognitive Impairment cases.
-    \item F1-Score: Provides a balanced measure of precision and recall, particularly useful for imbalanced datasets.
-    \item Specificity: Measures the ability of the model to correctly identify healthy control subjects.
-    \item Area Under the ROC Curve (AUC-ROC): Evaluates the discriminative capability of the model across different classification thresholds.
-    \item Confusion Matrix: Provides detailed insight into classification performance across AD, MCI, and Normal Control categories.
+    \item \textbf{Static connectivity baseline.} One correlation matrix is calculated over the whole scan, and its 23{,}220 distinct values are classified with regularised logistic regression. The strength of the regularisation is chosen on the validation participants. This simple model shows whether dynamic graphs and deep learning give an advantage over static connectivity.
+    \item \textbf{ADMGCN}~\cite{bioinformatics}. This published method for the same three classes also uses static connectivity, but arranges the participants themselves as the nodes of a graph, linked by age, sex and APOE4 status, and is trained by meta-learning. It shows how the proposed model compares with an existing deep learning method designed for small and unbalanced data. Its published results are not used for a direct comparison, since they were obtained with other participants, preprocessing and a different atlas; the released code is trained on the data of this project instead.
 \end{itemize}
 
-\subsection{Benchmarking against ADMGCN}
-The proposed Spatiotemporal Graph Transformer (STGT) framework will be benchmarked against ADMGCN, a graph-based Alzheimer's Disease diagnosis model that combines Graph Convolutional Networks (GCNs) with a meta-learning paradigm. ADMGCN is selected as the primary baseline because it is specifically designed for Alzheimer's Disease classification using functional brain connectivity data and demonstrates strong performance in limited-data settings.
-The comparison will evaluate whether the proposed framework can improve diagnostic performance by incorporating dynamic functional connectivity, Graph Contrastive Learning, Graph Attention Networks, and Transformer-based temporal modeling. Unlike ADMGCN, which represents each subject using a single static brain graph, the proposed model captures temporal variations in brain connectivity through dynamic graph sequences.
-Both models will be evaluated using identical datasets and train-test splits. Performance will be compared using Accuracy, Precision, Recall, F1-Score, Specificity, and Area Under the ROC Curve (AUC-ROC). In addition to classification performance, the ability of the proposed framework to provide clinically meaningful explanations will be analyzed and compared with the limited interpretability offered by ADMGCN.
+\Cref{tab:benchmark-models} summarises the differences between the models. The proposed model is considered better than a reference model if its balanced accuracy and macro F1-score are higher on average and in most of the folds. A permutation test examines whether a result is better than chance: the class labels are exchanged at random between participants, the evaluation is repeated many times, and the $p$-value is the share of repetitions that perform at least as well as the result with the true labels.
 
-\subsection{Evaluation and Benchmarking of Explainability}
-The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation \cite{sundararajan2017axiomatic}, the quality of explanations will be assessed using multiple criteria.
+\begin{table}[htbp]
+    \centering
+    \caption{Comparison of the proposed model and the benchmark models}
+    \label{tab:benchmark-models}
+    \begin{tabularx}{\textwidth}{@{}lXXX@{}}
+        \toprule
+        & \textbf{Static baseline} & \textbf{ADMGCN} & \textbf{Proposed STGT} \\
+        \midrule
+        Connectivity & Static & Static & Dynamic \\
+        Nodes of the graph & No graph & Participants & Brain regions \\
+        Classifier & Logistic regression & Graph convolutional network & Graph attention and Transformer \\
+        Small, unbalanced data & Class weights, regularisation & Meta-learning & Class weights, contrastive learning \\
+        Other data used & None & Age, sex, APOE4 & None \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Evaluation of the Explanations}
+An explanation can look plausible without describing what the model does. The \gls{gbig} explanations (\cref{sec:explanation}) are therefore evaluated on the test participants with the following criteria:
 \begin{itemize}
-    \item Brain Region Importance Analysis: Evaluate whether the model identifies neurologically significant regions associated with Alzheimer's Disease, such as the hippocampus, posterior cingulate cortex, and regions belonging to the Default Mode Network.
-    \item Faithfulness Evaluation: Measure the impact of removing highly important nodes or edges identified by the explanation method. A significant drop in prediction confidence will indicate that the explanations are faithful to the model's decision-making process.
-    \item Explanation Consistency: Assess whether similar subjects produce similar explanation patterns across multiple model runs, indicating stable and reliable interpretations.
-    \item Sparsity Assessment: Evaluate whether the explanation focuses on a small subset of influential brain regions and connections rather than assigning importance uniformly across the entire graph.
-    \item Clinical Relevance Assessment: Compare identified biomarkers and connectivity patterns with findings reported in neuroscience and Alzheimer's Disease literature to determine their medical significance.
-    \item  Comparison with ADMGCN: While ADMGCN primarily focuses on classification performance and provides limited interpretability, the proposed framework will be assessed on its ability to generate transparent and clinically meaningful explanations for diagnostic decisions.
+    \item \textbf{Completeness.} The completeness error in \cref{eq:completeness} shows whether the attributions add up to the change in the model's output. It should be close to zero.
+    \item \textbf{Faithfulness.} The signals and connection weights of the most important regions are set to zero, and the drop in the probability of the predicted class is measured. The same is done with equally many randomly chosen regions. The explanation is faithful if removing the important regions causes a clearly larger drop.
+    \item \textbf{Consistency.} The same scans are explained with models trained from different random seeds. The agreement of the region rankings is measured with Spearman's rank correlation, where a value of one means identical rankings.
+    \item \textbf{Sparsity.} The share of the total importance held by the 10\% most important regions is calculated. A share well above 10\% means that the explanation points to few regions and is easier to interpret.
+    \item \textbf{Agreement with known regions.} The mean importance of regions known to be affected in Alzheimer's disease, namely the hippocampus, the posterior cingulate cortex and the Default Mode Network, is compared with the mean importance of all regions. A ratio above one means that the model relies on these regions more than on others.
 \end{itemize}
-
-The explainability evaluation will help ensure that the proposed system is not only accurate but also interpretable and trustworthy for potential healthcare applications.
-
+The first four criteria examine the explanation itself, and the last compares it with clinical knowledge. The benchmark models are not included in this part, since they do not provide explanations over regions, connections and time windows.
