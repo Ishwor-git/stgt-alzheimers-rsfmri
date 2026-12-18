@@ -1193,6 +1193,145 @@ The encoder describes each region in each window by a vector of 32 values. For o
     \item \textbf{Attention is not used as an explanation.} Attention weights show how the encoder combines its inputs, but they do not reliably show which inputs determined the prediction~\cite{jain2019attention}. Explanations are therefore computed with \gls{gbig}.
 \end{itemize}
 
+\subsection{Temporal Transformer}
+\label{sec:temporal-transformer}
+
+\paragraph{Why the step is needed.}
+The spatial encoder describes each region separately in every window and has no information about the order of the windows or the changes between them. The Temporal Transformer adds this information. For each region, it takes the sequence of window representations and updates each one using all the others, so that the result reflects how the region's connectivity develops during the scan. A Transformer encoder~\cite{vaswani2017attention} is used because its attention mechanism relates any two windows directly, however far apart they are, and does not need to pass information step by step along the sequence. This stage is what distinguishes the model from methods based on static connectivity. \Cref{fig:temporal-transformer} shows the direction of the attention and the structure of the layers.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=1.55cm, minimum height=1.0cm, inner sep=2pt},
+    iobox/.style={blk, fill=white, thick},
+    cell/.style={rectangle, draw, fill=gray!10, minimum width=0.62cm, minimum height=0.5cm, inner sep=0pt},
+    hot/.style={cell, fill=orange!40, thick},
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    msg/.style={-{Stealth}, orange!85!black},
+]
+% (a) one sequence per region
+\node[ptitle] at (0, 0) {(a) One sequence per region};
+\foreach \x/\w in {2.0/0, 2.75/1, 3.5/2, 5.3/22} {
+    \node[note] at (\x, -0.65) {\w};
+    \node[cell] at (\x, -1.2) {};
+    \node[hot]  at (\x, -1.95) {};
+    \node[cell] at (\x, -3.4) {};
+}
+\foreach \y in {-0.65, -1.2, -1.95, -3.4} { \node[note] at (4.4, \y) {$\cdots$}; }
+\node[note, anchor=east] at (1.55, -0.65) {window};
+\node[note, anchor=east] at (1.55, -1.2) {region 1};
+\node[note, anchor=east] at (1.55, -1.95) {region 2};
+\node[note] at (1.0, -2.6) {$\vdots$};
+\node[note, anchor=east] at (1.55, -3.4) {region 216};
+\draw[{Stealth}-{Stealth}, thick, orange!85!black] (1.75, -2.4) -- node[note, black, below] {attention} (5.55, -2.4);
+
+% (b) attention of one window
+\node[ptitle] at (7.2, 0) {(b) Update of window 2 in one head};
+\foreach \x/\w/\k in {8.4/0/a, 9.6/1/b, 10.8/2/c, 13.2/22/d} {
+    \node[hot] (in\k) at (\x, -3.1) {};
+    \node[note] at (\x, -3.6) {\w};
+}
+\node[note] at (12.0, -3.1) {$\cdots$};
+\node[hot, fill=orange!75] (upd) at (10.8, -1.0) {};
+\node[note, right] at (11.15, -1.0) {updated window 2};
+\draw[msg, line width=0.9pt] (ina.north) -- node[note, black, above left, pos=0.4] {0.15} (upd);
+\draw[msg, line width=2.0pt] (inb.north) -- node[note, black, right, pos=0.22] {0.25} (upd);
+\draw[msg, line width=2.6pt] (inc.north) -- node[note, black, right, pos=0.3] {0.30} (upd);
+\draw[msg, line width=0.7pt] (ind.north) -- node[note, black, right, pos=0.35] {0.10} (upd);
+\node[note] at (10.8, -4.1) {input windows of one region};
+
+% (c) layers
+\node[ptitle] at (0, -5.1) {(c) Processing of one sequence};
+\node[iobox] (hin) at (0.9, -7.2) {Window vectors};
+\node[circle, draw, thick, inner sep=1pt, font=\small] (add) at (2.5, -7.2) {$+$};
+\node[blk] (pe) at (2.5, -8.7) {Positional encoding};
+\node[blk] (mha) at (4.7, -7.2) {Self-\\attention,\\4 heads};
+\node[blk] (na) at (6.85, -7.2) {Add, layer norm.};
+\node[blk] (ffn) at (9.2, -7.2) {Feed-\\forward\\network};
+\node[blk] (nb) at (11.35, -7.2) {Add, layer norm.};
+\node[iobox] (hout) at (13.5, -7.2) {Output vectors};
+\draw[arrow] (hin) -- (add);
+\draw[arrow] (pe) -- (add);
+\draw[arrow] (add) -- (mha);
+\draw[arrow] (mha) -- (na);
+\draw[arrow] (na) -- (ffn);
+\draw[arrow] (ffn) -- (nb);
+\draw[arrow] (nb) -- (hout);
+\draw[arrow] (3.55, -7.2) -- (3.55, -8.1) -- (6.85, -8.1) -- (na.south);
+\draw[arrow] (8.02, -7.2) -- (8.02, -8.1) -- (11.35, -8.1) -- (nb.south);
+\node[note] at (5.2, -8.32) {residual};
+\node[note] at (9.7, -8.32) {residual};
+\draw[dashed] (3.4, -5.8) rectangle (12.35, -8.6);
+\node[note, anchor=north east] at (12.3, -5.85) {\textbf{2 layers}};
+\end{tikzpicture}
+\caption[Temporal Transformer]{The Temporal Transformer. (a)~Attention runs along the windows of one region, never between regions. (b)~The updated window is a weighted sum over all windows of the scan; the weights are examples, and the windows not drawn hold the rest. (c)~The dashed part is applied twice, with separate parameters.}
+\label{fig:temporal-transformer}
+\end{figure}
+
+\paragraph{Input and settings.}
+The output of the spatial encoder, of size $T' \times 216 \times 32$, is rearranged into 216 sequences, one per region, each with $T'$ vectors of 32 values. The sequences are processed independently by the same Transformer, so its parameters are shared by all regions. Attention therefore runs across \emph{time windows} and not across regions; relationships between regions are handled by the spatial encoder. \Cref{tab:transformer-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the Temporal Transformer}
+    \label{tab:transformer-settings}
+    \begin{tabularx}{\textwidth}{@{}Xl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Size of each window vector, $D$ & 32 \\
+        Number of layers & 2 \\
+        Attention heads per layer & 4, each of size $d_k = 8$ \\
+        Hidden size of the feed-forward network & 128 \\
+        Activation function & GELU \\
+        Position of layer normalisation & After each residual connection \\
+        Dropout probability & 0.2 \\
+        Positional encoding & Sinusoidal, fixed \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Positional encoding.}
+Attention treats its input as an unordered set, so the position of each window must be added explicitly. A fixed vector that depends only on the position $w = 0, \dots, T'-1$ is added to the representation of window $w$. Its elements are sine and cosine waves of different frequencies~\cite{vaswani2017attention}:
+\begin{equation}
+    \mathrm{PE}(w, 2m) = \sin\!\left( \frac{w}{10000^{2m/D}} \right), \qquad
+    \mathrm{PE}(w, 2m+1) = \cos\!\left( \frac{w}{10000^{2m/D}} \right),
+    \label{eq:positional-encoding}
+\end{equation}
+for $m = 0, \dots, D/2 - 1$. Every position receives a different pattern. Because the window step is 15\,s for every scan, the position also corresponds to the same time since the start in every scan.
+
+\paragraph{Self-attention across windows.}
+Let $\mathbf{H} \in \mathbb{R}^{T' \times 32}$ contain the window vectors of one region, including the positional encoding. Each attention head computes three projections, the queries $\mathbf{Q} = \mathbf{H}\mathbf{W}^Q$, the keys $\mathbf{K} = \mathbf{H}\mathbf{W}^K$ and the values $\mathbf{V} = \mathbf{H}\mathbf{W}^V$, with learned matrices, and combines them as
+\begin{equation}
+    \mathrm{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \operatorname{softmax}\!\left( \frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}} \right) \mathbf{V} .
+    \label{eq:temporal-attention}
+\end{equation}
+The softmax gives a $T' \times T'$ matrix of weights. Row $w$ states how much window $w$ takes from every window of the scan, and its values add up to one. Dividing by $\sqrt{d_k}$ keeps the scores in a range in which the softmax can be trained well. Every window can attend to both earlier and later windows, since the whole scan is available when a prediction is made. The outputs of the four heads, of eight values each, are joined to 32 values and passed through a final learned matrix.
+
+\paragraph{Layer structure.}
+Each of the two layers applies self-attention (MHA) and then a small feed-forward network (FFN) to every window vector:
+\begin{align}
+    \mathbf{H}' &= \mathrm{LayerNorm}\big( \mathbf{H} + \mathrm{MHA}(\mathbf{H}) \big), \label{eq:encoder-mha} \\
+    \mathbf{H}'' &= \mathrm{LayerNorm}\big( \mathbf{H}' + \mathrm{FFN}(\mathbf{H}') \big). \label{eq:encoder-ffn}
+\end{align}
+The feed-forward network expands each vector from 32 to 128 values, applies the GELU activation function and reduces it to 32 values again. The residual connections, which add the input of each part to its output, preserve the original information and make training easier. Layer normalisation keeps the values in a stable range. Dropout is applied during training inside the attention, inside the feed-forward network and to the output of both parts.
+
+\paragraph{Scans of different length.}
+Scans with fewer windows than the longest scan in a training batch contain padded windows (\cref{sec:spatial-encoder}). The mask from the spatial encoder excludes them from the attention, so that no real window takes information from them, and their outputs are set to zero.
+
+\paragraph{Output.}
+The output has the same size as the input, $T' \times 216 \times 32$, but every vector now also carries information from the other windows of the same region. The stage has about 25,000 parameters, and its steps are summarised in \cref{alg:temporal_transformer}. No averaging over windows or regions takes place here; this is left to the next stage.
+
+\paragraph{Limitations.}
+\begin{itemize}
+    \item \textbf{Overlapping windows.} Successive windows share 25 of their 30 volumes, so their representations are strongly related. A scan of 420\,s holds fewer than five windows of 90\,s without overlap, so the 23 windows contain much less independent information than their number suggests.
+    \item \textbf{Regions are processed separately.} The Transformer cannot directly relate one region in an early window to another region in a later window. Such delayed relationships can be captured only indirectly, through the spatial encoder.
+    \item \textbf{Meaning of position.} Resting-state scans have no task or event that gives a position the same meaning in every participant. The position only states the time since the scan began, which may reflect general effects such as increasing drowsiness.
+\end{itemize}
+
 \subsection{Objective Function}
 Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
 
@@ -1222,33 +1361,6 @@ Since AD and MCI cases often share similar neural patterns, the model needs to b
     \item \textbf{sim($z_i, z_j$)}: A similarity measure (usually Cosine Similarity) between the embeddings of two samples.
     \item \textbf{$\tau$ (Tau)}: The "temperature" parameter that controls how sensitive the model is to differences between samples.
 \end{itemize}
-
-\subsection{Graph transformer based classification}
-While GATs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
-
-\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns \cite{vaswani2017attention}.
-The node features are projected into Queries(Q), Keys(K), and Values(V) using learnable matrices $W^Q, W^K, W^V$:
-\[
-    Attention(Q,K,V) = softmax(\frac{QK^T}{\sqrt{d_k}})V
-\]
-
-where $d_k$ is the scaling factor to stabilize gradients.
-
-\textbf{Positional Encoding}: Since graphs lack inherent order, the model injects structural information (e.g., via Laplacian Eigenmaps) so the Transformer understands the relative position of brain regions within the graph topology.
-
-\textbf{Classification Head}: The transformer output is passed to a Multi-Layer Perceptron (MLP) with a Softmax layer, which outputs the probability of a subject belonging to the "Normal," "MCI," or "AD" category.
-
-To maintain stability across deep layers, residual connections and layer normalization are applied:
-\[
-    LayerOutput= LayerNorm(h+MHA(h))\newline
-    FinalOutput= LayerNorm(LayerOutput+MLP(LayerOutput))
-\]
-
-The graph level representation \textit{$z_G$} is obtained via a readout function (e.g. global average pooling) and passed to the classifier: 
-\[
-    \hat{y}=softmax(MLP(z_G))
-\]
-
 
 \subsection{Explainable Architecture}
 Explainability is the bridge between the black box of deep learning and the clinical requirements of a neurologist. It answers the Why and How behind the model's label of a patient as having Alzheimer’s Disease. 
