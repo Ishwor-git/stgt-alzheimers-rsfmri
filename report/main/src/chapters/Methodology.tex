@@ -827,8 +827,66 @@ The filtered matrix and the repetition time are saved together in a compressed N
     \item \textbf{Numerical form and versions.} SciPy recommends the second-order-section form (\texttt{sos} with \texttt{sosfiltfilt}) over the \texttt{ba} form for numerical robustness~\cite{scipysignal}. At order 4 the \texttt{ba} form is well conditioned, but the second-order-section form would be the safer choice. The SciPy version inside the pipeline's container is not pinned.
 \end{itemize}
 
-\section{Deep Learning and Interpretable AI Framework}
+\section{Spatiotemporal Graph Transformer}
 \label{sec:dl-framework}
+
+\subsection{Model Overview}
+\label{sec:model-overview}
+
+The \gls{stgt} classifies a scan as \gls{nc}, \gls{mci} or \gls{ad} from the way its functional connectivity changes over time. Its input is the $216 \times T$ matrix of filtered regional signals produced by preprocessing (\cref{sec:preprocessing-pipeline}), together with the repetition time. \Cref{fig:model-overview} shows the stages of the model and the size of the data after each one, where $T'$ is the number of time windows in the scan. A scan of 140 volumes with a repetition time of 3\,s gives $T' = 23$ windows with the default settings.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=5.6cm,
+                minimum height=0.95cm, align=center, font=\small},
+    io/.style={blk, fill=white, thick},
+    side/.style={blk, text width=3.3cm},
+    train/.style={side, dashed, fill=white},
+    group/.style={rectangle, draw, inner sep=0.3cm},
+    dims/.style={right, font=\footnotesize},
+    arrow/.style={-{Stealth}, thick},
+    tarrow/.style={-{Stealth}, thick, dashed},
+]
+\node[io]  (in)    at (0, 0)     {Regional signals and TR};
+\node[blk] (graph) at (0, -1.6)  {Dynamic graph construction};
+\node[blk] (gat)   at (0, -3.6)  {Spatial encoder: two-layer GATv2,\\shared by all windows};
+\node[blk] (trans) at (0, -5.2)  {Temporal Transformer: two layers,\\shared by all regions};
+\node[blk] (poolw) at (0, -6.8)  {Attention pooling over windows};
+\node[blk] (poolr) at (0, -8.4)  {Attention pooling over regions};
+\node[blk] (head)  at (0, -10.0) {Classification head};
+\node[io]  (prob)  at (0, -12.0) {Probabilities of NC, MCI and AD};
+
+\node[train] (proj) at (6.6, -10.0) {Projection head and contrastive loss};
+\node[side]  (gbig) at (6.6, -12.0) {GB-IG explanation};
+\node[group, fit=(gat)(head)(proj)] (model) {};
+\node[anchor=north east, font=\bfseries\small] at ([xshift=-0.1cm, yshift=-0.1cm]model.north east) {Trained end to end};
+
+\draw[arrow] (in)    -- node[dims] {$216 \times T$} (graph);
+\draw[arrow] (graph) -- node[dims, pos=0.35] {$T'$ graphs, each with $216$ nodes $\times$ $30$ features} (gat);
+\draw[arrow] (gat)   -- node[dims] {$T' \times 216 \times 32$} (trans);
+\draw[arrow] (trans) -- node[dims] {$T' \times 216 \times 32$} (poolw);
+\draw[arrow] (poolw) -- node[dims] {$216 \times 32$} (poolr);
+\draw[arrow] (poolr) -- node[dims] (zg) {$\mathbf{z}_G$: $32$} (head);
+\draw[arrow] (head)  -- node[dims, pos=0.65] {$3$ logits, softmax} (prob);
+\draw[tarrow] (zg.east) -| (proj.north);
+\draw[arrow] (prob) -- (gbig);
+\end{tikzpicture}
+\caption[Architecture of the STGT]{Architecture of the \gls{stgt}, with the size of the data for one scan after each stage. $T$ is the number of volumes and $T'$ the number of time windows. The dashed branch is used only during training.}
+\label{fig:model-overview}
+\end{figure}
+
+The scan is first converted into a sequence of brain graphs, one per time window. In each graph, the 216 nodes are brain regions, the node features are the 30 signal values of the region within the window, and the edges are the strongest correlations between regions. This step has no trainable parameters. The graphs are then processed in three stages:
+\begin{enumerate}
+    \item \textbf{Spatial encoding.} A graph attention network of the GATv2 type~\cite{velickovic2018gat, brody2022gatv2} processes each window separately. It updates the representation of every region from the regions connected to it, and describes each region in each window by a vector of 32 values.
+    \item \textbf{Temporal encoding.} A Transformer encoder~\cite{vaswani2017attention} processes each region separately. It takes the region's 23 window vectors as a sequence and relates the windows to one another, so that each vector also reflects how the region's connectivity develops over the scan.
+    \item \textbf{Pooling and classification.} Two attention pooling steps combine the vectors, first over the windows of each region and then over the regions, into one vector $\mathbf{z}_G$ that represents the whole scan. A small neural network converts $\mathbf{z}_G$ into the three class probabilities.
+\end{enumerate}
+
+Two design choices follow from the small number of labelled scans and the need for explanations. First, the same spatial encoder is used for every window and the same Transformer for every region, which keeps the model small: with the default settings it has about 115,000 trainable parameters. It also allows scans with different numbers of windows to be processed. Second, pooling is delayed until both encoders have finished. Each region and each window therefore keeps its own representation through most of the model, rather than being averaged away early, when a weak and localised change could be lost.
+
+The encoders, pooling and classification head are trained together. During training, a projection head also maps $\mathbf{z}_G$ to the space in which the contrastive loss is computed; it is not used for prediction. After training, \gls{gbig} attributes each prediction to the node features and edge weights of the input graphs, and therefore to regions, connections and time windows. The following subsections describe these parts in order.
+
 
 \subsection{Objective Function}
 Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
