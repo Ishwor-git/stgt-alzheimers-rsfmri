@@ -1285,7 +1285,7 @@ The output has the same size as the input, $T' \times 216 \times 32$, but every 
 \subsection{Attention Pooling and Classification}
 \label{sec:pooling-classification}
 
-The Temporal Transformer gives one vector of 32 values for each of the 216 regions in each of the $T'$ windows. A prediction for the whole scan requires a single vector of fixed size, whatever the number of windows. The model obtains it by pooling first over windows and then over regions, and passes the result to a small classification network. This is the first point at which information from different regions and windows is merged, so both encoders work with the full detail of the data. \Cref{tab:pooling-settings} lists the settings.
+The Temporal Transformer gives one vector of 32 values for each of the 216 regions in each of the $T'$ windows. A prediction for the whole scan requires a single vector of fixed size, whatever the number of windows. The model obtains it by pooling first over windows and then over regions, and passes the result to a small classification network. This is the first point at which the separate vectors of the windows and regions are reduced to fewer vectors, so both encoders work with the full detail of the data. \Cref{tab:pooling-settings} lists the settings.
 
 \begin{table}[htbp]
     \centering
@@ -1349,35 +1349,138 @@ and the predicted class is the one with the highest probability.
 \paragraph{Output.}
 For each scan, the model returns the class probabilities, the vector $\mathbf{z}_G$ and the pooling weights of the windows and regions. Pooling and classification together have about 4,500 parameters. The pooling procedure is summarised in \cref{alg:delayed_pooling}.
 
-\subsection{Objective Function}
-Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
+\subsection{Training Objective and Procedure}
+\label{sec:training}
 
-The model should be trained by minimizing the sum of two distinct objective functions:
-
+The whole model, from the spatial encoder to the classification head, is trained together. Because the number of labelled scans is small, the model is trained on two tasks at the same time: predicting the class of each scan, and recognising that two altered versions of a scan come from the same scan. The second task needs no labels and acts as a regulariser, since it encourages representations that do not depend on small details of a single scan. The two losses are added:
 \begin{equation}
-    \mathcal{L}_{\text{total}} = \mathcal{L}_{\text{CE}} + \lambda \cdot \mathcal{L}_{\text{contrastive}}
+    \mathcal{L} = \mathcal{L}_{\mathrm{CE}} + \lambda\, \mathcal{L}_{\mathrm{con}} ,
+    \label{eq:total-loss}
 \end{equation}
+where $\mathcal{L}_{\mathrm{CE}}$ is the classification loss, $\mathcal{L}_{\mathrm{con}}$ is the contrastive loss and $\lambda = 0.5$ sets the influence of the contrastive loss. \Cref{fig:training} shows how the two losses are obtained.
 
-Where $\lambda$ is a hyperparameter (a scalar weight) that balances the importance of classification accuracy versus the quality of the learned graph embeddings.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=1.9cm, minimum height=1.0cm, inner sep=2pt},
+    iobox/.style={blk, fill=white, thick},
+    view/.style={blk, fill=orange!20},
+    lossbox/.style={blk, fill=blue!10, thick},
+    pt/.style={circle, draw, minimum size=0.62cm, inner sep=0pt, font=\footnotesize},
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    pull/.style={{Stealth}-{Stealth}, very thick, green!45!black},
+    push/.style={dashed, red!75!black, thick},
+]
+% (a) one training step
+\node[ptitle] at (0, 0) {(a) Calculation of the loss};
+\node[iobox] (orig) at (1.1, -1.3) {Graphs of one scan};
+\node[view] (v1) at (3.9, -3.0) {View 1};
+\node[view] (v2) at (3.9, -4.5) {View 2};
+\node[note] at (1.1, -3.95) {random\\masking and\\edge dropping};
+\node[blk, text width=1.8cm, minimum height=4.4cm] (model) at (6.7, -2.9) {Encoders and pooling\\[4pt](same parameters for all three)};
+\node[blk, text width=2.2cm] (cls) at (9.9, -1.3) {Classification head};
+\node[blk, text width=2.2cm] (proj) at (9.9, -4.3) {Projection head};
+\node[lossbox] (ce) at (12.9, -1.3) {$\mathcal{L}_{\mathrm{CE}}$\\uses label};
+\node[lossbox] (con) at (12.9, -4.3) {$\mathcal{L}_{\mathrm{con}}$\\no label};
+\node[iobox, text width=1.9cm, minimum height=0.8cm] (tot) at (12.9, -2.8) {$\mathcal{L}_{\mathrm{CE}} + \lambda \mathcal{L}_{\mathrm{con}}$};
+\draw[arrow] (orig.east) -- (orig.east -| model.west);
+\draw[arrow] (orig.south) |- (v1.west);
+\draw[arrow] (2.4, -3.0) |- (v2.west);
+\draw[arrow] (v1.east) -- (v1.east -| model.west);
+\draw[arrow] (v2.east) -- (v2.east -| model.west);
+\draw[arrow] (cls.west -| model.east) -- node[note, above] {$\mathbf{z}_G$} (cls.west);
+\draw[arrow] ([yshift=0.2cm]proj.west -| model.east) -- node[note, above] {$\mathbf{z}_G$} ([yshift=0.2cm]proj.west);
+\draw[arrow] ([yshift=-0.2cm]proj.west -| model.east) -- node[note, below] {$\mathbf{z}_G$} ([yshift=-0.2cm]proj.west);
+\draw[arrow] (cls) -- (ce);
+\draw[arrow] ([yshift=0.2cm]proj.east) -- node[note, above] {$\mathbf{p}$} ([yshift=0.2cm]con.west);
+\draw[arrow] ([yshift=-0.2cm]proj.east) -- node[note, below] {$\mathbf{p}^{+}$} ([yshift=-0.2cm]con.west);
+\draw[arrow] (ce) -- (tot);
+\draw[arrow] (con) -- (tot);
 
-\subsubsection{Cross-Entropy Loss ($\mathcal{L}_{\text{CE}}$)}
-This is the standard objective for classification tasks. It measures how closely the predicted class probabilities ($\hat{y}$) align with the ground truth labels ($y$) (e.g., NC, MCI, or AD).
+% (b) effect of the contrastive loss
+\node[ptitle] at (0, -6.0) {(b) Effect of the contrastive loss on the projected vectors};
+\node[pt, fill=orange!45] (a1) at (1.9, -7.2) {A1};
+\node[pt, fill=orange!45] (a2) at (1.9, -9.0) {A2};
+\node[pt, fill=gray!30] (b1) at (5.6, -7.2) {B1};
+\node[pt, fill=gray!30] (b2) at (5.6, -9.0) {B2};
+\draw[pull] (a1) -- (a2);
+\draw[pull] (b1) -- (b2);
+\draw[push] (a1) -- (b1);
+\draw[push] (a1) -- (b2);
+\draw[push] (a2) -- (b1);
+\draw[push] (a2) -- (b2);
+\node[note, left] at (1.6, -8.1) {scan A};
+\node[note, right] at (5.9, -8.1) {scan B};
+\draw[pull] (7.4, -7.6) -- (8.2, -7.6);
+\node[note, anchor=west] at (8.35, -7.6) {two views of one scan: made similar};
+\draw[push] (7.4, -8.5) -- (8.2, -8.5);
+\node[note, anchor=west] at (8.35, -8.5) {views of different scans: made different};
+\end{tikzpicture}
+\caption[Training objective]{Training of the model. (a)~The original graphs give the classification loss, and two altered views give the contrastive loss. (b)~A1 and A2 are the two views of scan A, and B1 and B2 those of scan B. The class of the scans plays no role. Two scans are drawn as an example; a full batch contains eight.}
+\label{fig:training}
+\end{figure}
 
+\paragraph{Classification loss.}
+The classification loss is the cross-entropy between the predicted probabilities and the true classes. The classes do not contain equal numbers of scans, and without a correction the model could reach a low loss by favouring the largest class. Each class $c$ therefore receives a weight that is larger when the class is rarer,
 \begin{equation}
-    \mathcal{L}_{\text{CE}} = -\sum_{i} y_i \log(\hat{y}_i)
+    \omega_c = \frac{N}{C\, N_c} ,
+    \label{eq:class-weights}
 \end{equation}
-
-\subsubsection{InfoNCE Contrastive Loss ($\mathcal{L}_{\text{contrastive}}$)}
-Since AD and MCI cases often share similar neural patterns, the model needs to be pushed to learn robust features. Contrastive learning encourages the model to map similar subjects (e.g., two different AD patients) closer together in the embedding space, while pushing different classes (e.g., AD vs. NC) further apart.
-
+where $N$ is the number of training scans, $N_c$ is the number of training scans in class $c$ and $C = 3$ is the number of classes. For a batch of $B$ scans with true classes $y_1, \dots, y_B$, the loss is the weighted mean
 \begin{equation}
-    \mathcal{L}_{\text{infoNCE}} = -\log \frac{\exp(\text{sim}(z_i, z_j)/\tau)}{\sum_{k \neq i} \exp(\text{sim}(z_i, z_k)/\tau)}
+    \mathcal{L}_{\mathrm{CE}} = - \frac{\sum_{b=1}^{B} \omega_{y_b} \log \hat{y}_{b, y_b}}{\sum_{b=1}^{B} \omega_{y_b}} ,
+    \label{eq:ce-loss}
 \end{equation}
+where $\hat{y}_{b, y_b}$ is the probability that the model gives to the true class of scan $b$. This loss is computed on the original, unaltered graphs.
 
+\paragraph{Augmented views.}
+For the contrastive loss, two altered copies, called views, are made of the graph sequence of every scan in the batch, following graph contrastive learning~\cite{you2020graph}. Two random changes are applied to every window independently:
 \begin{itemize}
-    \item \textbf{sim($z_i, z_j$)}: A similarity measure (usually Cosine Similarity) between the embeddings of two samples.
-    \item \textbf{$\tau$ (Tau)}: The "temperature" parameter that controls how sensitive the model is to differences between samples.
+    \item \textbf{Feature masking:} each signal value is set to zero with a probability of 0.2.
+    \item \textbf{Edge dropping:} each connection is removed with a probability of 0.2. Both directions of a connection are kept or removed together, so the graph remains symmetric.
 \end{itemize}
+The changes are drawn again for each view and each time a scan is used, so the model rarely sees the same view twice.
+
+\paragraph{Contrastive loss.}
+Both views pass through the same encoders and pooling as the original scan and give two vectors $\mathbf{z}_G$. A projection head, a small network with layers of $32 \rightarrow 32 \rightarrow 32$ values and ReLU activation, maps each of them to a vector $\mathbf{p}$. The loss is applied to $\mathbf{p}$ and not to $\mathbf{z}_G$, so that $\mathbf{z}_G$ can keep information that is useful for classification even if the contrastive task does not need it~\cite{chen2020simple}. The projection head is used only during training.
+
+A batch of $B$ scans gives $2B$ projected vectors. For vector $i$, let $i^{+}$ be the other view of the same scan. The loss is the normalised temperature-scaled cross-entropy (NT-Xent)~\cite{chen2020simple}, a form of the InfoNCE loss~\cite{oord2018representation}:
+\begin{equation}
+    \mathcal{L}_{\mathrm{con}} = - \frac{1}{2B} \sum_{i=1}^{2B} \log \frac{\exp\!\left( \mathrm{sim}(\mathbf{p}_i, \mathbf{p}_{i^{+}}) / \tau \right)}{\sum_{k \neq i} \exp\!\left( \mathrm{sim}(\mathbf{p}_i, \mathbf{p}_k) / \tau \right)} ,
+    \label{eq:contrastive-loss}
+\end{equation}
+where $\mathrm{sim}$ is the cosine similarity and $\tau = 0.5$ is the temperature, which controls how strongly the most similar vectors influence the loss. The loss is small when the two views of a scan are similar to each other and different from the $2B - 2$ views of the other scans in the batch. Class labels are not used: scans of the same class are not drawn together by this loss. If a batch contains only one scan, there is nothing to compare it with, and only the classification loss is used.
+
+\paragraph{Optimisation.}
+The parameters are updated after every batch with the Adam optimiser~\cite{kingma2015adam}. One pass through all training scans is an epoch, and the order of the scans is changed in every epoch. \Cref{tab:training-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Training settings}
+    \label{tab:training-settings}
+    \begin{tabularx}{\textwidth}{@{}Xl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Optimiser & Adam \\
+        Learning rate & $10^{-3}$, constant \\
+        Weight decay & $10^{-4}$ \\
+        Batch size & 8 scans \\
+        Number of epochs & 50 \\
+        Weight of the contrastive loss, $\lambda$ & 0.5 \\
+        Temperature, $\tau$ & 0.5 \\
+        Probability of feature masking & 0.2 \\
+        Probability of edge dropping & 0.2 \\
+        Random seed & 0 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Model selection.}
+After every epoch, the model is evaluated on the validation set without dropout, augmentation or contrastive loss. The parameters from the epoch with the highest macro F1-score on the validation set, which is the mean of the F1-scores of the three classes, are kept. Only this version is evaluated on the test set, once, after training has finished. The training, validation and test sets contain different participants, so repeated scans of one person never appear in more than one set. The calculation of the training loss is summarised in \cref{alg:contrastive_learning}.
 
 \subsection{Explainable Architecture}
 Explainability is the bridge between the black box of deep learning and the clinical requirements of a neurologist. It answers the Why and How behind the model's label of a patient as having Alzheimer’s Disease. 
@@ -1385,19 +1488,6 @@ Model achieves explainability through two distinct layers:
 Spatial Interpretability: As the model uses a Graph Attention Network (GAT), the attention weights ($\alpha_{ij}$) assigned to every connection (edge) between brain regions can be accessed. If the model identifies an AD patient, it will assign high attention weights to the connections within the Default Mode Network (DMN), a known biomarker for Alzheimer's.
 
 Temporal Interpretability : Because a Temporal Transformer is used, the attention heads across the time-window sequence can be accessed. This reveals when in the resting-state scan the most pathological connectivity patterns occurred.
-
-
-\subsection{Training and Contrastive Learning}
-To mitigate overfitting on small clinical sample sizes, we incorporate a self-supervised Graph Contrastive Learning (GCL) regularizer. During training, each dynamic brain graph sequence is subjected to two stochastic augmentations (node attribute masking and edge perturbation), yielding a positive pair of spatiotemporal representations $z_i$ and $z_i^+$. Representations of different subjects in the same batch are treated as negative pairs $z_j$.
-We employ the InfoNCE loss function to maximize the mutual information of positive pairs while minimizing that of negative pairs:
-$$\mathcal{L}_{InfoNCE}=-\log\frac{\exp(\text{sim}(z_i,z_i^+)/\tau)}{\sum_j\exp(\text{sim}(z_i,z_j)/\tau)}$$
-where $\tau$ is a temperature hyperparameter, and $\text{sim}(u,v)$ is the cosine similarity.
-The joint multi-task objective function is formulated as:
-
-$$\mathcal{L}_{total}=\mathcal{L}_{CE}+\lambda\mathcal{L}_{InfoNCE}$$
-where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and $\lambda$ is a regularization hyperparameter scaling the contrastive objective to control the trade-off between task-specific classification and generalized feature learning~\cite{you2020graph}~\cite{velickovic2019deep}.
-
-
 
 
 \section{Web-Based Clinical Decision Support and Visualization Platform}
