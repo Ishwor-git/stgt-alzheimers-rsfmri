@@ -1,156 +1,271 @@
-\chapter{RESULT AND ANALYSIS}
+\chapter{RESULTS AND ANALYSIS}
+\label{chap:results}
 
-This chapter documents the implementation progress achieved covering three parallel workstreams: low-level DICOM data inspection, implementation of the Spatiotemporal Graph
-Transformer (STGT) architecture, and development of a prototype web-based clinical decision support interface.
+This chapter presents the results obtained so far. Four approaches were evaluated on the same 47 participants: a simple baseline that uses static connectivity, the complete \gls{stgt}, a smaller version of it, and a smaller version with a different description of the brain regions. The results show the state of the model at an early stage with a small sample. They are not a measure of its final performance and must not be used for medical decisions.
 
-\section{DICOM Metadata Inspection and Dataset Structure Verification}
+\section{Experimental Setup}
+\label{sec:experimental-setup}
 
-Before any preprocessing step described in Section~4.2.2 can be applied
-reliably, the internal structure and timing metadata of the raw ADNI
-resting-state fMRI DICOM series had to be verified at the file level. A set
-of Python inspection scripts, built using the \texttt{pydicom} library, was
-developed to parse per-slice header information directly from a
-representative subject's rs-fMRI acquisition
-(subject \texttt{136\_S\_4269}, Resting State fMRI series).
+\paragraph{Participants and classes.}
+The experiments use one scan from each of 47 ADNI participants, listed by diagnostic group in \cref{tab:cohort}. Only three participants have \gls{ad}, which is too few to train and test a three-class model. The early, late and unspecified \gls{mci} groups and the \gls{ad} group were therefore combined into one class, called MCI/AD, and the models separate it from \gls{nc}. The results are for this two-class task and cannot be compared directly with three-class results.
 
-An initial structural scan of the raw acquisition folder confirmed a total
-of 6{,}720 individual DICOM files, decomposing cleanly into 48 unique slice
-positions and 140 unique temporal positions (i.e. 140 dynamic volumes),
-consistent with $48 \times 140 = 6{,}720$. This directly validates the
-expected 4D structure of the scan -- 48 axial slices per brain volume,
-repeated across 140 time points -- that underlies the $N \times T$ ROI
-time-series matrix described in Section~4.2.2.
-
-A closer inspection of standard DICOM header fields, however, revealed an
-important practical issue that will directly affect the preprocessing
-pipeline. The standard \texttt{InstanceNumber} field on this Philips scanner
-does not reliably encode slice order within a volume, and the standard
-\texttt{AcquisitionTime} field remains constant across all 48 slices of a
-given volume, offering no per-slice temporal resolution. The correct
-per-slice index is instead stored in a Philips-specific private DICOM tag,
-\texttt{(2001, 100a)} -- \emph{Slice Number MR} -- which had to be identified
-by systematically dumping all private tag groups (\texttt{0x2001} and
-\texttt{0x2005}) present in the file header. This same private tag block was
-also found to encode several acquisition parameters not exposed through
-standard fields, including the Repetition Time (\texttt{TR = 3000 ms}), the
-total number of dynamic scans (\texttt{140}), EPI Factor (\texttt{59}), flip
-angle (\texttt{80\textdegree}), and magnetic field strength (\texttt{3T}),
-along with confirmation that SPIR-based fat suppression and prospective
-motion correction were enabled during acquisition. Cross-referencing the
-private tag against the true \texttt{TriggerTime} field (obtained by
-inspecting all 140 dynamics rather than a single volume) confirmed that
-per-volume trigger times increase in fixed 3000~ms steps up to
-417{,}000~ms, consistent with $140 \times 3000\,\mathrm{ms} \approx
-420\,\mathrm{s}$, which matches the reported Acquisition Duration of
-423~s to within expected slice-timing tolerance.
-
-These findings confirm two things relevant to the remainder of the pipeline.
-First, the dataset's temporal structure is internally consistent and
-sufficient to support the sliding-window dynamic graph construction proposed
-in Section~3.1.3. Second, because standard DICOM timing fields alone are
-insufficient for slice-level temporal alignment on this scanner platform,
-slice-timing correction must be driven from the
-vendor-specific private tag rather than assumed default header ordering --
-an implementation detail that would not have surfaced without direct file
-level inspection, and one that has been incorporated into the preprocessing
-script design going forward.
-
-\section{Architecture Implementation}
-
-The spatial Graph Attention Network (GAT) and Temporal Transformer described
-in Sections~4.3.3 and 4.3.4 have been implemented as a modular PyTorch
-Geometric pipeline, following the layer structure and attention formulation
-specified in the proposal. The implementation currently supports the
-following stages end-to-end on synthetic input tensors shaped to match the
-expected ROI-based representation (\texttt{N = 200} Schaefer ROIs,
-configurable window length \texttt{T}):
-
-\begin{enumerate}
-  \item \textbf{Spatial encoding}: a multi-head GAT layer that ingests a
-  per-window brain graph (200 nodes, functional-connectivity-weighted
-  edges) and produces attention-weighted node embeddings, following the
-  feature transformation, attention computation, and softmax normalization
-  steps in Equations~4-1 through the weighted aggregation formula.
-  \item \textbf{Temporal encoding}: a Transformer encoder block that
-  consumes the sequence of per-window graph embeddings and applies
-  multi-head self-attention across the temporal axis, with residual
-  connections and layer normalization as specified in Section~4.3.4.
-  \item \textbf{Readout and classification}: global average pooling over
-  the final temporal representation, followed by an MLP classification
-  head producing softmax probabilities over the three diagnostic
-  categories (CN, MCI, AD).
-\end{enumerate}
-
-Forward-pass verification was carried out using randomly initialized,
-correctly-shaped dummy graphs to confirm dimensional consistency across the
-full pipeline, summarized in Table~\ref{tab:shape-check}. The current
-implementation contains approximately \texttt{[FILL: parameter count]}
-trainable parameters. This confirms that the architecture specified in
-Figure~4-1 is not only conceptually sound but executable end-to-end, and
-de-risks the model training phase, which now primarily requires the
-constructed dynamic connectivity graphs from Section~5.1's preprocessing
-pipeline rather than further architectural design work.
-
-\begin{table}[h]
-\centering
-\caption{Forward-pass tensor shape verification across pipeline stages}
-\label{tab:shape-check}
-\begin{tabular}{ll}
-\toprule
-\textbf{Stage} & \textbf{Output Shape} \\
-\midrule
-Input (per window) & $[N{=}200,\ F]$ \\
-GAT output & $[N{=}200,\ d]$ \\
-Temporal stack & $[T,\ N,\ d]$ \\
-Temporal Transformer output & $[T,\ d]$ \\
-Global pooled representation & $[d]$ \\
-Classification output & $[3]$ \\
-\bottomrule
-\end{tabular}
+\begin{table}[htbp]
+    \centering
+    \caption{Participants used in the experiments}
+    \label{tab:cohort}
+    \begin{tabularx}{\textwidth}{@{}lXr@{}}
+        \toprule
+        \textbf{Class} & \textbf{ADNI groups} & \textbf{Participants} \\
+        \midrule
+        NC & Cognitively normal (17) & 17 \\
+        MCI/AD & Early MCI (13), late MCI (12), MCI (2), AD (3) & 30 \\
+        \midrule
+        Total & & 47 \\
+        \bottomrule
+    \end{tabularx}
 \end{table}
 
-The Cross-Entropy and InfoNCE loss terms defined in Equation~3-1 have also
-been implemented and confirmed callable against the model output, though
-end-to-end training has not yet been executed pending completion of the
-dynamic graph construction stage.
+\paragraph{Evaluation.}
+All approaches were evaluated with the same five folds (\cref{sec:data-split}). In each fold, 29 or 30 participants were used for training, 8 for validation and 9 or 10 for testing. The metrics are the mean and standard deviation over the five test folds. With two classes, random guessing gives an expected balanced accuracy of 0.50, and always choosing the larger class gives an accuracy of 0.638.
 
-\section{Web-Based Clinical Decision Support Prototype}
+\paragraph{Approaches.}
+The approaches build on each other. The baseline (A) shows what a simple method achieves with static connectivity. The full \gls{stgt} (B) is the proposed model. The small \gls{stgt} (C) tests whether the full model is too large for the amount of data, and the small \gls{stgt} with connectivity features (D) tests whether the signal values are an unsuitable description of the regions. \Cref{tab:approach-settings} lists the settings of the three \gls{stgt} versions.
 
-A functional prototype of the frontend described in Section~4.4.1 has been
-implemented using React, and currently operates against representative mock
-patient data structured to match the intended output schema of the
-inference layer (Section~6). The prototype confirms that the interface
-design proposed in Figure~4-2 is technically achievable using standard
-web tooling and validates several of the Functional Requirements listed in
-Section~3.1.6 ahead of backend integration.
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the three STGT versions}
+    \label{tab:approach-settings}
+    \begin{tabularx}{\textwidth}{@{}Xlll@{}}
+        \toprule
+        \textbf{Setting} & \textbf{B. Full} & \textbf{C. Small} & \textbf{D. Connectivity} \\
+        \midrule
+        Description of a region & 30 signal values & 30 signal values & 216 correlations \\
+        Trainable parameters & 115{,}236 & 9{,}956 & 21{,}860 \\
+        Size of the region vectors & 32 & 16 & 16 \\
+        Spatial encoder, first layer & $4 \times 64$ & $2 \times 16$ & $2 \times 16$ \\
+        Transformer layers & 2 & 1 & 1 \\
+        Transformer heads & 4 & 2 & 2 \\
+        Dropout probability & 0.2 & 0.4 & 0.4 \\
+        Weight decay & $10^{-4}$ & $10^{-3}$ & $10^{-3}$ \\
+        Batch size & 2 & 8 & 8 \\
+        Epochs & 50 & 30 & 30 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
-The interface consists of a subject navigation sidebar supporting search by
-ADNI subject ID and filtering by diagnostic class (CN / MCI / AD), alongside
-a live count summary in the header view. Selecting a subject renders three
-coordinated visualizations, mirroring the interpretability outputs specified
-in Section~3.1.5:
+\section{Preprocessing Results}
+All 47 scans passed through the complete pipeline. Each gave a matrix of 216 regions and 140 volumes with a repetition time of 3\,s and no missing values, from which 23 time windows were formed. Three further participants were left out beforehand because their scans are stored as multi-frame files (\cref{sec:challenges}).
 
+Two findings affect the quality of the data. First, 81 cortical regions of one scan contain no signal. The scan was kept, and these regions were treated as described in \cref{sec:challenges}. Second, the slice order used for slice-timing correction was not valid, because it could not be determined from the file headers. This concerns all four approaches equally, but it may have reduced the quality of the signals.
+
+\section{Results of the Four Approaches}
+
+\subsection{A. Static Connectivity Baseline}
+The baseline answers a basic question: do the preprocessed scans contain information about the class at all? It is kept as simple as possible, as shown in \cref{fig:baseline-architecture}. The correlations between all pairs of regions are calculated once over the whole scan. The matrix is symmetric, so only its 23{,}220 distinct values are used. They are transformed with the Fisher transformation, scaled, and classified by logistic regression with strong regularisation and class weights. The baseline uses no time windows, no graph and no deep learning.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=2.15cm, minimum height=1.5cm, inner sep=2pt},
+    iobox/.style={blk, fill=white, thick},
+    model/.style={blk, fill=blue!10},
+    dims/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+]
+\node[iobox] (sig) at (0, 0) {Signals of the whole scan};
+\node[blk] (cor) at (2.95, 0) {Correlation matrix};
+\node[blk] (vec) at (5.9, 0) {Distinct values, scaled};
+\node[model] (lr) at (8.85, 0) {Logistic regression};
+\node[iobox] (out) at (11.8, 0) {NC or\\MCI/AD};
+\draw[arrow] (sig) -- (cor);
+\draw[arrow] (cor) -- (vec);
+\draw[arrow] (vec) -- (lr);
+\draw[arrow] (lr) -- (out);
+\node[dims] at (0, -1.1) {$216 \times 140$};
+\node[dims] at (2.95, -1.1) {$216 \times 216$};
+\node[dims] at (5.9, -1.1) {23{,}220 values};
+\node[dims] at (11.8, -1.1) {2 probabilities};
+\end{tikzpicture}
+\caption{Architecture of the static connectivity baseline}
+\label{fig:baseline-architecture}
+\end{figure}
+
+The baseline reached a balanced accuracy of $0.667 \pm 0.147$ and an AUC of $0.725 \pm 0.163$. It recognised 9 of the 17 \gls{nc} participants and 23 of the 30 MCI/AD participants. In a permutation test with 1{,}000 repetitions, the $p$-value was 0.024, so a result this good is unlikely to occur by chance. The scans therefore contain some information about the class, although the result differs considerably between folds (0.542 to 0.917). The test does not show where this information comes from: besides the disease, the groups may also differ in age or head movement, which were not controlled.
+
+One point must be considered when reading this result. A first run with four regularisation strengths gave a balanced accuracy of 0.608. The range was then extended to stronger regularisation, which is suitable for this number of features, and gave 0.667. Within each fold, the strength was chosen on the validation participants only, but since the range was extended after the first result was known, the value of 0.667 may be slightly too optimistic.
+
+\subsection{B. Full STGT}
+The second approach is the model described in \cref{sec:dl-framework} and \cref{fig:model-overview}, with two output classes instead of three. The batch size was reduced from 8 to 2 scans because of the limited memory of the graphics card.
+
+The model reached a balanced accuracy of $0.433 \pm 0.063$ and an AUC of $0.392 \pm 0.179$, which is not better than guessing. It recognised 6 of the 17 \gls{nc} participants and 15 of the 30 MCI/AD participants. No fold was above 0.50. At the same time, the macro F1-score on the training participants rose to between 0.92 and 1.00 by the last epoch. The model thus learned the training participants almost perfectly, but what it learned did not apply to new participants. This is strong overfitting.
+
+\subsection{C. Small STGT}
+With about 30 training participants, a model with 115{,}236 parameters can easily memorise its training data. The third approach therefore keeps the design of the model but reduces it to 9{,}956 parameters, with stronger dropout and weight decay and fewer epochs (\cref{tab:approach-settings}).
+
+Overfitting became weaker: the final macro F1-score on the training participants was between 0.60 and 0.81. The results on new participants did not improve, however. The balanced accuracy was $0.425 \pm 0.162$ and the AUC $0.375 \pm 0.226$, and the numbers of correctly recognised participants in the two classes were the same as for the full model. The size of the model alone does not explain the poor result.
+
+\subsection{D. Small STGT with Connectivity Features}
+In approaches B and C, each region is described by its signal values in the window. At rest, these values follow no common time course, so the same position in a window has no shared meaning across participants. The correlations, which the baseline uses successfully, enter these models only as weights of the connections. The fourth approach therefore changes the description of the regions, as shown in \cref{fig:connectivity-architecture}. Each region is described by its correlations with all 216 regions in the window, with its correlation with itself set to zero. The windows, the connections and all other settings are the same as in approach C, so a difference between C and D can be attributed to this change. The larger number of parameters results only from the longer input.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=2.0cm, minimum height=1.3cm, inner sep=2pt},
+    iobox/.style={blk, fill=white, thick},
+    model/.style={blk, fill=blue!10},
+    changed/.style={blk, fill=orange!35, thick, text width=3.2cm},
+    old/.style={blk, text width=3.2cm},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+]
+% input
+\node[iobox] (win) at (0, -1.5) {Signals of one window\\$216 \times 30$};
+\node[old] (sigf) at (4.3, 0) {\textbf{C:} 30 signal values per region};
+\node[changed] (corf) at (4.3, -3.0) {\textbf{D:} 216 correlations per region};
+\node[blk] (gr) at (8.6, -1.5) {Graph of the window};
+\node[note] at (9.2, -2.6) {10 strongest links\\per region};
+\draw[arrow] (win.north) |- (sigf.west);
+\draw[arrow] (win.south) |- (corf.west);
+\draw[arrow] (sigf.east) -| ([xshift=-0.3cm]gr.north);
+\draw[arrow] (corf.east) -- (6.9, -3.0) |- (gr.west);
+% shared network
+\node[model] (enc) at (0, -5.3) {Spatial encoder};
+\node[model] (tr) at (3.1, -5.3) {Temporal Transformer};
+\node[model] (po) at (6.2, -5.3) {Attention pooling};
+\node[model] (cl) at (9.3, -5.3) {Classifica-\\tion head};
+\node[iobox] (out) at (12.2, -5.3) {NC or\\MCI/AD};
+\draw[arrow] (gr.east) -- (10.9, -1.5) |- (5.5, -4.25) -| (enc.north);
+\node[note, anchor=south] at (8.6, -4.25) {sequence of 23 graphs};
+\draw[arrow] (enc) -- (tr);
+\draw[arrow] (tr) -- (po);
+\draw[arrow] (po) -- (cl);
+\draw[arrow] (cl) -- (out);
+\node[note] at (4.65, -6.25) {same small network in C and D};
+\end{tikzpicture}
+\caption[Architecture with connectivity features]{Architecture with connectivity features. The highlighted box is the only change from approach C; the windows, the connections and the network are the same.}
+\label{fig:connectivity-architecture}
+\end{figure}
+
+The balanced accuracy was $0.483 \pm 0.113$ and the AUC $0.411 \pm 0.115$, which is again not better than guessing. The model recognised 24 of the 30 MCI/AD participants but only 3 of the 17 \gls{nc} participants, so it assigned most scans to the larger class. The balanced accuracy is slightly higher than for B and C, but the difference of about 0.05 is smaller than the variation between folds and is not evidence of an improvement.
+
+\section{Comparison of the Approaches}
+\label{sec:comparison}
+\Cref{tab:comparison} compares the four approaches. \Cref{fig:results-folds} shows how the scores vary between the folds, \cref{tab:per-fold} gives the exact balanced accuracy of each fold, and \cref{fig:results-confusion} shows which classes are confused.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{results_folds.pdf}
+    \caption[Test scores of the four approaches]{Test scores of the four approaches. Each dot is one fold, the black bars show the mean, and the dashed line is the level of random guessing.}
+    \label{fig:results-folds}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Results of the four approaches (mean $\pm$ standard deviation over five folds)}
+    \label{tab:comparison}
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{@{}Xllll@{}}
+        \toprule
+        \textbf{Metric} & \textbf{A. Baseline} & \textbf{B. Full} & \textbf{C. Small} & \textbf{D. Connectivity} \\
+        \midrule
+        Balanced accuracy & $\mathbf{0.667 \pm 0.147}$ & $0.433 \pm 0.063$ & $0.425 \pm 0.162$ & $0.483 \pm 0.113$ \\
+        Macro F1-score & $\mathbf{0.641 \pm 0.144}$ & $0.415 \pm 0.080$ & $0.400 \pm 0.184$ & $0.458 \pm 0.121$ \\
+        AUC-ROC & $\mathbf{0.725 \pm 0.163}$ & $0.392 \pm 0.179$ & $0.375 \pm 0.226$ & $0.411 \pm 0.115$ \\
+        Accuracy & $\mathbf{0.682 \pm 0.129}$ & $0.449 \pm 0.101$ & $0.453 \pm 0.175$ & $0.571 \pm 0.092$ \\
+        \midrule
+        NC found (of 17) & 9 & 6 & 6 & 3 \\
+        MCI/AD (of 30) & 23 & 15 & 15 & 24 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Balanced accuracy in each fold}
+    \label{tab:per-fold}
+    \begin{tabularx}{\textwidth}{@{}Xccccc@{}}
+        \toprule
+        \textbf{Approach} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} \\
+        \midrule
+        A. Static baseline & 0.542 & 0.625 & 0.583 & 0.917 & 0.667 \\
+        B. Full STGT & 0.375 & 0.375 & 0.417 & 0.500 & 0.500 \\
+        C. Small STGT & 0.250 & 0.375 & 0.667 & 0.500 & 0.333 \\
+        D. Connectivity features & 0.542 & 0.625 & 0.500 & 0.417 & 0.333 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The static baseline has the highest mean value for every metric and is the only approach above 0.50 in all folds. Its balanced accuracy is higher than that of the full \gls{stgt} in every fold. Approach C is better than the baseline in one fold, and approach D equals it in two folds and is lower in the other three. By the criterion defined in \cref{sec:evaluation}, none of the \gls{stgt} versions is better than the baseline.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{results_confusion.pdf}
+    \caption[Confusion matrices]{Confusion matrices, summed over the five test folds. Each participant is counted once. The percentages refer to the true class, and darker cells mean a larger share.}
+    \label{fig:results-confusion}
+\end{figure}
+
+The confusion matrices show different kinds of errors. The baseline recognises most of the MCI/AD participants and about half of the \gls{nc} participants. Approaches B and C assign \gls{nc} participants to MCI/AD more often than MCI/AD participants themselves, so their predictions carry no useful information. Approach D assigns about 80\% of both groups to MCI/AD, which means that it hardly distinguishes between them.
+
+\Cref{fig:results-roc} shows the ROC curves, which do not depend on a fixed decision threshold. Only the mean curve of the baseline lies clearly above the diagonal. The curves of the \gls{stgt} versions lie mostly on or below it, so choosing a different threshold would not solve the problem. Mean AUC values below 0.5 do not mean that the predictions could simply be reversed: in B and C, single folds lie on both sides of 0.5, and such variation is expected with so few participants.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{results_roc.pdf}
+    \caption[ROC curves]{ROC curves with MCI/AD as the positive class. Thin lines are the five test folds, thick lines are their mean, and the dashed line is the level of random guessing. The AUC is the mean over the folds.}
+    \label{fig:results-roc}
+\end{figure}
+
+Accuracy alone would give a misleading picture. Approach D appears clearly better than B and C with an accuracy of 0.571, but this value is below the 0.638 that is reached by always choosing MCI/AD. This confirms the choice of balanced accuracy and macro F1-score as the main metrics.
+
+All values are uncertain. Each test fold contains only 9 or 10 participants, so a single additional error changes the balanced accuracy of a fold by 0.08 to 0.17. Small differences between the approaches should therefore not be interpreted.
+
+\section{Training Behaviour}
+\label{sec:training-behaviour}
+\Cref{fig:results-training} shows the classification loss and the macro F1-score during training for the three \gls{stgt} versions.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{results_training.pdf}
+    \caption[Training curves of the three STGT versions]{Training curves of the three STGT versions. Thin lines are the five folds, and thick lines are their mean. Approach B was trained for 50 epochs, and C and D for 30.}
+    \label{fig:results-training}
+\end{figure}
+
+The full model shows clear overfitting. Its training loss falls almost to zero, while its validation loss starts to rise after about 10 epochs and exceeds 2 on average by the end. The validation F1-score stays near 0.4 throughout, so training beyond the first epochs brings no benefit for new participants.
+
+In the smaller models, the validation loss stays close to its starting value of about 0.69, which corresponds to equal probabilities for both classes. Overfitting is much weaker, but the models also learn little that applies to new participants. Their training F1-score rises slowly, while the validation F1-score shows no lasting improvement.
+
+The validation scores change strongly from one epoch to the next, because each validation set contains only eight participants. The best epoch is therefore partly chosen by chance, which adds to the uncertainty of the test results.
+
+\section{Analysis}
+\label{sec:analysis}
+The baseline shows that the preprocessed scans contain information related to the class, but none of the \gls{stgt} versions could use it for new participants. The experiments and the design of the model suggest several reasons. They are possible explanations and have not been tested separately.
+
+\paragraph{Too few participants.}
+Each model was trained on only 29 or 30 participants. The full model has about 4{,}000 parameters per training participant and memorised them. Reducing the model weakened the overfitting but did not improve the results, which suggests that the amount of data and not only the size of the model is the limit. The baseline has many input values too, but its strong regularisation keeps it simple.
+
+\paragraph{Description of the regions.}
+The raw signal values differ between participants for reasons unrelated to the class. Replacing them with correlations (approach D) was expected to help, since the baseline uses correlations as well. The result did not improve clearly. The description of the regions is therefore not the only cause, although its effect may be hidden by the small sample.
+
+\paragraph{Noisy connectivity in short windows.}
+The baseline calculates each correlation from 140 volumes, whereas the \gls{stgt} uses only 30 volumes per window. Correlations from short windows vary more by chance. The model has to separate these random changes from real ones, which requires more data than a single stable matrix per scan.
+
+\paragraph{Influence of the contrastive loss.}
+The contrastive loss does not use the class labels. It teaches the model to recognise individual scans, which does not necessarily help to separate the classes when there are few of them. Its effect has not been measured, because no version was trained without it.
+
+\paragraph{What can be concluded.}
+With 47 participants, a simple model with static connectivity is the better choice, and the additional complexity of the \gls{stgt} is not justified by the results so far. The results do not show that dynamic connectivity or the architecture are unsuitable in general. This can only be decided with more participants and corrected preprocessing. The experiments also show the value of the simple baseline: without it, it would not have been clear whether the data or the model was responsible for the poor results.
+
+\section{Limitations}
+\label{sec:limitations}
+The following limitations must be considered when the results are interpreted:
 \begin{itemize}
-  \item A \textbf{diagnostic spectrum bar} that positions the subject along
-  a continuous CN--MCI--AD axis based on softmax confidence scores, with
-  per-class probability cards.
-  \item A \textbf{dual-mode brain visualization panel}, toggling between (i)
-  a schematic anatomical brain map that overlays ROI importance as scaled,
-  color-coded markers at approximate anatomical coordinates, and (ii) an
-  animated connectome view rendered on an HTML canvas, which projects a
-  procedurally generated 3D node layout and draws weighted edges between the
-  top contributing ROIs, with edge thickness and node radius scaled by
-  attention/importance score.
-  \item An \textbf{ROI importance list} and a \textbf{temporal attention
-  chart}, the latter plotting attention weight across the eight sliding
-  time windows described in Section~3.1.3, directly corresponding to the
-  temporal interpretability output format specified in Section~6.3.2.
+    \item \textbf{Small sample.} With 47 participants and test folds of 9 or 10, all scores are uncertain, and only large differences can be detected.
+    \item \textbf{Mixed classes.} The MCI/AD class contains mostly early and late \gls{mci} and only three participants with \gls{ad}. Early \gls{mci} is difficult to distinguish from \gls{nc}. The results say nothing about the three-class task for which the system is designed.
+    \item \textbf{Invalid slice order.} The slice-timing correction was carried out with an order that does not match the acquisition (\cref{sec:challenges}). The scans must be preprocessed again with the order from the ADNI protocol.
+    \item \textbf{Head movement and other differences.} Movement was corrected by realignment only, without removing its remaining effect on the signals, which is known to influence connectivity~\cite{friston1996movement}. Age, sex and scanner were not controlled either. Part of the result of the baseline may come from such differences.
+    \item \textbf{Window length.} The window of 90\,s is shorter than the 100\,s recommended for signals above 0.01\,Hz~\cite{leonardi2015spurious}, so some of the changes between windows may not be real.
+    \item \textbf{Single training run.} Each version was trained with one random seed and one set of hyperparameters. A permutation test was carried out only for the baseline.
+    \item \textbf{Incomplete evaluation.} The comparison with ADMGCN, the three-class evaluation and the tests of the explanations defined in \cref{sec:evaluation} have not yet been performed. No conclusions about brain regions are drawn, because explanations of a model that does not perform better than guessing are not meaningful.
 \end{itemize}
-
-At present, all visualizations are driven by a mock dataset of eight
-representative ADNI-style subjects spanning all three diagnostic categories,
-constructed to exercise the full range of the interface (e.g. high- and
-low-confidence predictions, varying ROI importance distributions). No live
-model inference is connected yet. This deliberately decouples frontend
-development from model training progress, allowing the visualization layer
-to be fully built, tested with the remaining integration work confined to replacing the mock data source with live API responses from the trained model.
