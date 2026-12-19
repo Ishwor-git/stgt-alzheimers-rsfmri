@@ -1,82 +1,58 @@
 \chapter{REMAINING TASKS}
+\label{chap:remaining-tasks}
 
-The following tasks remain to complete the system as specified in the
-proposal, organized according to the project phases defined in the Gantt
-chart (Appendix~D, Figure~D-1). Each task builds directly on the
-implementation groundwork described in Chapter~7.
+All parts of the system have been built, from preprocessing to the web application, and the first experiments have been carried out. The main remaining task is to train and evaluate the model on a larger set of data for the three classes \gls{nc}, \gls{mci} and \gls{ad}. The problems found in the first experiments (\cref{sec:limitations}) have to be corrected beforehand, so that they do not affect the new results. \Cref{tab:status} summarises the current status.
 
-\section{Preprocessing Pipeline Completion}
+\begin{table}[htbp]
+    \centering
+    \caption{Current status of the project}
+    \label{tab:status}
+    \begin{tabularx}{\textwidth}{@{}lXX@{}}
+        \toprule
+        \textbf{Part} & \textbf{Completed} & \textbf{Remaining} \\
+        \midrule
+        Preprocessing & Complete pipeline; 47 scans processed & Correct the slice order; process all scans again \\
+        \addlinespace
+        Model & Graph construction, \gls{stgt} and contrastive learning & Training on three classes with more participants \\
+        \addlinespace
+        Evaluation & Cross-validation, metrics and static baseline on two classes & Three-class evaluation and comparison with ADMGCN \\
+        \addlinespace
+        Explanations & \gls{gbig} and completeness check & Faithfulness, consistency, sparsity and agreement with known regions \\
+        \addlinespace
+        Web application & Frontend, backend, database and PDF report & Use of the final trained model \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\section{Data and Preprocessing}
 \begin{itemize}
-  \item Apply the full preprocessing sequence described in
-  Section~4.2.2: slice-timing correction, head motion correction,
-  spatial normalization to MNI152 space, spatial smoothing, and temporal
-  band-pass filtering across the complete ADNI-2 and ADNI-3 rs-fMRI
-  cohort.
-  \item Perform Schaefer atlas parcellation (200 ROIs) and extract ROI-wise
-  BOLD time series for each subject, producing the $N \times T$ matrix
-  representation required for graph construction.
-  \item Implement sliding-window dynamic functional connectivity graph
-  construction (Section~3.1.3), including selection and justification of
-  window size and step length.
+    \item \textbf{Slice order.} Obtain the acquisition order from the ADNI scanner protocol and enter it as a setting of the pipeline. If it cannot be obtained, slice-timing correction will be left out for these scans.
+    \item \textbf{Repetition time.} Check the scans whose headers contain two different repetition times, and confirm the correct value before filtering.
+    \item \textbf{Head movement.} Remove the remaining effects of head movement from the signals with the movement parameters that the pipeline already saves.
+    \item \textbf{More participants.} Add scans from ADNI-2 and ADNI-3, above all from participants with \gls{ad}, and include scans stored as multi-frame files if possible.
+    \item \textbf{New preprocessing.} Process all scans again with the corrected pipeline, including the 47 scans used so far.
 \end{itemize}
 
 \section{Model Training}
 \begin{itemize}
-  \item Train the implemented GAT + Temporal Transformer architecture
-  (Section~7.2) end-to-end on the constructed dynamic graph dataset.
-  \item Implement and integrate the self-supervised Graph Contrastive
-  Learning module, including node attribute masking and edge perturbation
-  augmentations and the InfoNCE loss term, as specified in
-  Section~4.3.6.
-  \item Conduct hyperparameter tuning, including the contrastive loss
-  weighting term $\lambda$ (Equation~4-1), learning rate, number of
-  attention heads, and sliding-window configuration.
+    \item Train the \gls{stgt} on three classes with five-fold cross-validation (\cref{sec:data-split}).
+    \item Compare signal values and connectivity features as the description of the regions, since the first experiment did not give a clear answer.
+    \item Train the model without the contrastive loss to measure its contribution.
+    \item Choose the size of the model and the training settings with the validation participants only, so that the test results remain unbiased.
 \end{itemize}
 
-\section{Explainability Module}
+\section{Evaluation}
 \begin{itemize}
-  \item Implement Graph-Based Integrated Gradients (GB-IG) for node- and
-  edge-level attribution across temporal windows, as described in
-  Section~4.3.5.
-  \item Evaluate explanation faithfulness, consistency, and sparsity
-  according to the criteria defined in Section~4.5.3.
-  \item Cross-reference top attributed ROIs and connections against known
-  Alzheimer's disease biomarkers (hippocampus, posterior cingulate cortex,
-  Default Mode Network) to assess clinical plausibility.
+    \item Evaluate the static baseline and ADMGCN~\cite{bioinformatics} on the same participants and folds as the \gls{stgt}. ADMGCN also requires the age, sex and APOE4 status of each participant.
+    \item Carry out the permutation test for the \gls{stgt} as well as for the baseline.
+    \item Implement and apply the tests of the explanations defined in \cref{sec:evaluation}, provided that the model performs better than guessing.
 \end{itemize}
 
-\section{Evaluation and Benchmarking}
+\section{Integration and Documentation}
 \begin{itemize}
-  \item Compute Accuracy, Precision, Recall, Specificity, F1-Score, and
-  AUC-ROC on a held-out test split.
-  \item Benchmark the trained STGT model against the ADMGCN baseline
-  \cite{bioinformatics} under identical dataset splits, as specified in
-  Section~4.5.2.
-  \item Compare the interpretability outputs of the proposed framework
-  against the limited explainability offered by ADMGCN.
+    \item Use the final three-class model in the web application and test the complete process from upload to report with it.
+    \item Update the description of the dataset, the results and the conclusion in this report.
+    \item Prepare the final defence.
 \end{itemize}
 
-\section{System Integration}
-\begin{itemize}
-  \item Connect the trained model's inference API to the existing frontend
-  prototype (Section~7.3), replacing the current mock data source with live
-  prediction, confidence, ROI importance, and temporal attention outputs.
-  \item Implement the backend scan-upload validation, preprocessing
-  coordination, and structured clinical report generation described in
-  Section~4.4.2.
-  \item Implement the database layer for atlas reference data, scan
-  metadata, and prediction history, as specified in Section~4.4.3.
-\end{itemize}
-
-\section{Documentation and Final Defense Preparation}
-\begin{itemize}
-  \item Incorporate final training results, benchmarking outcomes, and
-  explainability findings into the final report.
-  \item Prepare deliverables for the Part~B checkpoint (December 2026) and
-  the final defense (March 2027), per the schedule in Appendix~D.
-\end{itemize}
-
-The team remains on track relative to the timeline established in
-Appendix~D, with the current preprocessing-inspection and architecture
-implementation work corresponding directly to the "Data \& Preprocessing"
-and "Model Development" phases of the original project schedule.
+The tasks build on each other: the corrected preprocessing is needed for training, and the trained model is needed for the evaluation, the explanations and the web application. The preprocessing is therefore the first priority. More data and better preprocessing do not guarantee that the \gls{stgt} will perform better than the static baseline. If it does not, this will be reported as a result of the project.
