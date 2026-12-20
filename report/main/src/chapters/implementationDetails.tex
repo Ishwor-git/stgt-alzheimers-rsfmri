@@ -216,7 +216,14 @@ Uploaded files are treated as untrusted. Only \texttt{.npz} files of at most 50\
 
 The frontend is written in TypeScript. Its data types are generated from the interface description of the backend, so a mismatch between the two parts is found when the code is checked and not during use. ECharts draws the charts, and Niivue draws the brain from a standard MNI template and the coordinates of the atlas regions. PDF reports are created in the backend with ReportLab.
 
-\textbf{[Placeholder: screenshots of the upload page and the prediction page, with no participant identifiers visible.]}
+\Cref{fig:web-upload} shows the upload page. The result pages are shown in \cref{sec:web-results}.
+
+\begin{figure}[htbp]
+    \centering
+    {\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.88\textwidth]{web_upload.png}}}
+    \caption[Upload page of the web application]{Upload page of the web application with an artificial scan selected}
+    \label{fig:web-upload}
+\end{figure}
 
 \section{Testing}
 The repository contains 31 Python and 31 frontend test files, which follow the folder structure of the code. They use synthetic data, so no ADNI data are needed to run them. \Cref{tab:tests} gives examples of what is checked.

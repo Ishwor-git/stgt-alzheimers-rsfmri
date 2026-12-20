@@ -1,7 +1,7 @@
 \chapter{RESULTS AND ANALYSIS}
 \label{chap:results}
 
-This chapter presents the results obtained so far. Four approaches were evaluated on the same 47 participants: a simple baseline that uses static connectivity, the complete \gls{stgt}, a smaller version of it, and a smaller version with a different description of the brain regions. The results show the state of the model at an early stage with a small sample. They are not a measure of its final performance and must not be used for medical decisions.
+This chapter presents the results obtained so far. Four approaches were evaluated on the same 47 participants: a simple baseline that uses static connectivity, the complete \gls{stgt}, a smaller version of it, and a smaller version with a different description of the brain regions. The web application was tested separately with artificial data. The results show the state of the model at an early stage with a small sample. They are not a measure of its final performance and must not be used for medical decisions.
 
 \section{Experimental Setup}
 \label{sec:experimental-setup}
@@ -237,6 +237,44 @@ The full model shows clear overfitting. Its training loss falls almost to zero, 
 In the smaller models, the validation loss stays close to its starting value of about 0.69, which corresponds to equal probabilities for both classes. Overfitting is much weaker, but the models also learn little that applies to new participants. Their training F1-score rises slowly, while the validation F1-score shows no lasting improvement.
 
 The validation scores change strongly from one epoch to the next, because each validation set contains only eight participants. The best epoch is therefore partly chosen by chance, which adds to the uncertainty of the test results.
+
+\section{Web-Based Visualisation Platform}
+\label{sec:web-results}
+The web application (\cref{sec:web-platform}) was tested from the upload of a scan to the PDF report. The test shows that the software works. It says nothing about the quality of the predictions.
+
+\paragraph{Demonstration model.}
+The application is built for the three classes \gls{nc}, \gls{mci} and \gls{ad}. The models in the previous sections have only two classes and were therefore not used. Instead, a model with the architecture of the full \gls{stgt} was trained for 15 epochs on artificial signals, and the uploaded scan, \texttt{demo-01}, is artificial as well. No ADNI data were used. The model is no better than guessing, even on artificial test scans. The predicted class and the highlighted regions in the following figures therefore have no medical meaning.
+
+\paragraph{Prediction.}
+\Cref{fig:web-prediction} shows the result page. The application gives the predicted class, the probability of every class and details of the calculation. The three probabilities are almost equal (33.1\%, 34.2\% and 32.6\%), which shows why they are displayed together with the class: the class \gls{mci} alone would hide that the model is undecided. The scan had in fact been generated as an example of the class \gls{ad}, so the prediction is wrong. The disclaimer is displayed at the top of the page, above the part shown here.
+
+\begin{figure}[htbp]
+    \centering
+    {\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.88\textwidth]{web_prediction.png}}}
+    \caption[Prediction page of the web application]{Prediction page of the web application. The model and the scan are artificial, so the result has no medical meaning.}
+    \label{fig:web-prediction}
+\end{figure}
+
+\paragraph{Explanation.}
+The explanation is shown as tables, charts and a three-dimensional brain. \Cref{fig:web-explanation} shows the ten most important regions, with a direction that tells whether a region supports or opposes the explained class, and the three most important time windows. \Cref{fig:web-brain} shows the brain, which can be rotated and limited to selected networks. From one viewpoint, only regions near the visible surface can be seen. The completeness error was $2.5 \times 10^{-7}$, so the importance values add up to the output of the model almost exactly, as required by \cref{eq:completeness}.
+
+\begin{figure}[htbp]
+    \centering
+    {\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.85\textwidth]{web_regions.png}}}\\[4pt]
+    {\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.85\textwidth]{web_windows.png}}}
+    \caption[Most important regions and time windows in the web application]{Most important regions (top) and time windows (bottom) for the artificial scan}
+    \label{fig:web-explanation}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.75\textwidth]{web_brain.png}
+    \caption[Three-dimensional brain view]{Three-dimensional brain view. Coloured points mark important regions for the artificial scan.}
+    \label{fig:web-brain}
+\end{figure}
+
+\paragraph{Report and calculation time.}
+The PDF report contains the same information and repeats the disclaimer on every page. The complete report is given in \cref{app:demo-report}. The prediction and its explanation took 10.6\,s on the reference machine without a graphics card, which is within the required limit of one minute. This is a single measurement with one scan of 140 volumes.
 
 \section{Analysis}
 \label{sec:analysis}
