@@ -29,7 +29,7 @@ The experiments use one scan from each of 47 ADNI participants, listed by diagno
 All approaches were evaluated with the same five folds (\cref{sec:data-split}). In each fold, 29 or 30 participants were used for training, 8 for validation and 9 or 10 for testing. The metrics are the mean and standard deviation over the five test folds. With two classes, random guessing gives an expected balanced accuracy of 0.50, and always choosing the larger class gives an accuracy of 0.638.
 
 \paragraph{Approaches.}
-The approaches build on each other. The baseline (A) shows what a simple method achieves with static connectivity. The full \gls{stgt} (B) is the proposed model. The small \gls{stgt} (C) tests whether the full model is too large for the amount of data, and the small \gls{stgt} with connectivity features (D) tests whether the signal values are an unsuitable description of the regions. \Cref{tab:approach-settings} lists the settings of the three \gls{stgt} versions.
+The approaches build on each other. The baseline (A) shows what a simple method achieves with static connectivity. The full \gls{stgt} (B) is the proposed model. The small \gls{stgt} (C) tests whether the full model is too large for the amount of data, and the small \gls{stgt} with connectivity features (D) tests whether the signal values are an unsuitable description of the regions. \Cref{tab:approach-settings} lists the main settings of the three \gls{stgt} versions, and \cref{app:settings} gives all of them.
 
 \begin{table}[htbp]
     \centering
@@ -152,7 +152,7 @@ The balanced accuracy was $0.483 \pm 0.113$ and the AUC $0.411 \pm 0.115$, which
 
 \section{Comparison of the Approaches}
 \label{sec:comparison}
-\Cref{tab:comparison} compares the four approaches. \Cref{fig:results-folds} shows how the scores vary between the folds, \cref{tab:per-fold} gives the exact balanced accuracy of each fold, and \cref{fig:results-confusion} shows which classes are confused.
+\Cref{tab:comparison} compares the four approaches. \Cref{fig:results-folds} shows how the scores vary between the folds, \cref{tab:per-fold} gives the exact balanced accuracy of each fold, and \cref{fig:results-confusion} shows which classes are confused. All metrics of every fold are listed in \cref{app:results}.
 
 \begin{figure}[htbp]
     \centering
