@@ -221,8 +221,8 @@ neuroimaging data \cite{worsley1996unified}. Temporal band-pass filtering
 fluctuations associated with intrinsic neural activity from physiological
 noise and scanner drift, a practice grounded in Fox and Raichle's review of
 spontaneous BOLD fluctuations and their neurophysiological basis
-\cite{fox2007spontaneous}. Finally, this report adopts DPARSF, a MATLAB
-toolbox built on SPM12 that automates the full resting-state fMRI
-preprocessing pipeline from slice-timing correction through
-nuisance regression and filtering into a single reproducible workflow
-\cite{yan2010dparsf}.
+\cite{fox2007spontaneous}. Toolboxes such as DPARSF, which
+is written in MATLAB and based on SPM, combine these steps into a single
+workflow \cite{yan2010dparsf}. This project does not use DPARSF. It runs
+the SPM12 steps in its own automated pipeline
+(\cref{sec:preprocessing-pipeline}).

@@ -8,7 +8,8 @@ This chapter states what the system must do (functional requirements), how well 
 \subsection{Data Input}
 \begin{itemize}
     \item The preprocessing pipeline shall accept raw \gls{rsfmri} scans as DICOM series, as distributed by ADNI.
-    \item The pipeline shall take each scan's repetition time and slice acquisition order from its image headers and shall stop with an error, rather than use a guessed value, when either is missing.
+    \item The pipeline shall take each scan's repetition time from its image headers and shall stop with an error, rather than use a guessed value, when it is missing.
+    \item The slice acquisition order shall be taken from the image headers or, when they do not contain it, from the scanner protocol.
     \item The system shall detect scans in formats that the pipeline cannot process and exclude them before preprocessing, recording every exclusion so that it can be reversed.
     \item The training data shall be described by a manifest linking each scan to its participant and ADNI diagnostic group.
     \item The web platform shall accept preprocessed scans, each consisting of a region-by-time signal matrix and its repetition time.
