@@ -22,7 +22,7 @@ data/ADNI/**/series_*/   ──►  data/ADNI_NIFTI/<subject>/<subject>_rest.nii
    each unique directory that contains DICOM files (one per scan series).
 3. For each DICOM directory:
    - **Subject ID** = the path component 3 levels up from the series dir
-     (`awk -F'/' '{print $(NF-3)}'`), e.g. `136_S_4269`.
+     (`awk -F'/' '{print $(NF-3)}'`), e.g. `000_S_0001`.
    - `mkdir -p data/ADNI_NIFTI/<subject>`.
    - Run `dcm2niix`.
 

@@ -9,10 +9,10 @@ def upload(client, data, filename="scan.npz", subject_label=None):
 
 
 def test_valid_upload(client, make_npz, backend_settings):
-    resp = upload(client, make_npz(), subject_label="130_S_4589")
+    resp = upload(client, make_npz(), subject_label="000_S_0008")
     assert resp.status_code == 201, resp.text
     body = resp.json()
-    assert body["subject_label"] == "130_S_4589"
+    assert body["subject_label"] == "000_S_0008"
     assert (body["n_rois"], body["n_volumes"], body["tr"], body["duration_s"]) == (216, 140, 3.0, 420.0)
     assert body["duplicate_scan_ids"] == []
     assert "file_path" not in body and "sha256" not in body

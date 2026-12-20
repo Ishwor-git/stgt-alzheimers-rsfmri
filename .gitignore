@@ -20,6 +20,7 @@ outputs/*.pt
 work/
 .nextflow/
 .nextflow.log*
+nextflow.log*
 results/
 
 # Backend runtime data (uploads, generated reports, SQLite DB) and local env

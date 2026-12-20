@@ -28,7 +28,7 @@ def done(backend_settings, tiny_service):
     factory = init_db(backend_settings)
     ts = np.random.default_rng(0).standard_normal((216, 60))
     with factory() as db:
-        scan, _ = store_scan(db, backend_settings, ts, 3.0, "130_S_4589")
+        scan, _ = store_scan(db, backend_settings, ts, 3.0, "000_S_0008")
         pid = queue_prediction(db, scan.id, "v").id
     run_prediction(pid, factory, tiny_service, backend_settings.storage_dir)
     return factory, pid
@@ -49,7 +49,7 @@ def test_pdf_content(done, backend_settings):
 
     assert DISCLAIMER in first_page
     assert all(_norm(DISCLAIMER) in _norm(p.extract_text()) for p in reader.pages)  # footer
-    assert top_roi in text and predicted in text and "130_S_4589" in text
+    assert top_roi in text and predicted in text and "000_S_0008" in text
     for citation in ATLAS_CITATIONS:
         assert _norm(citation)[:60] in text
     # "diagnosis" only ever appears inside the disclaimer

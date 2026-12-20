@@ -3,7 +3,7 @@ import glob
 import warnings
 warnings.filterwarnings("ignore")
 
-files = glob.glob("../../../../data/ADNI/136_S_4269/Resting_State_fMRI/2011-10-31_09_47_22.0/I264214/*.dcm")
+files = glob.glob("../../../../data/ADNI/000_S_0001/Resting_State_fMRI/2000-01-01_00_00_00.0/I000001/*.dcm")
 
 records = []
 for f in files:

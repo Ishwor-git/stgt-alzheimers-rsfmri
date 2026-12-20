@@ -73,7 +73,7 @@ whole cohort.
 ## Status
 
 All eight stages are implemented and **verified end-to-end** on a 3-subject smoke
-test (`002_S_0295`, `002_S_0413`, `002_S_0685`): `CONVERT_DICOM →
+test: `CONVERT_DICOM →
 DETECT_SLICE_ORDER → SLICE_TIMING → REALIGN → NORMALIZE → SMOOTH → PARCELLATE →
 BANDPASS`, 0 failed tasks, final `roi_timeseries_filtered.npz` of shape
 `(200, 140)` for every subject. *(Before the Tian S1 / DICOM-TR change; outputs
@@ -95,7 +95,7 @@ Key verification fixes applied:
 ## Isolating Enhanced multi-frame scans
 
 Some Philips scans (Ingenia / Achieva) are stored as one **Enhanced MR** DICOM
-holding every frame (e.g. 006_S_4150, 006_S_4153, 130_S_4250 in the local 50).
+holding every frame (three scans in the local set of 50).
 `DETECT_SLICE_ORDER` reads only top-level tags, so these fail with
 "RepetitionTime (0018,0080) missing" and, with `errorStrategy = 'retry'`, abort
 the whole run. Until multi-frame support is added, move those subjects (all

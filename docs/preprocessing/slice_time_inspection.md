@@ -7,7 +7,7 @@ Source: `src/preprocessing/slice_time/inspection/`
 One-off exploratory tools that read Philips rs-fMRI DICOM headers to figure out
 how slice timing information is stored — the prerequisite for implementing
 slice-time correction. They were written against a single real ADNI scan
-(`136_S_4269`, series `I264214`) and are not part of the production pipeline.
+(`000_S_0001`, series `I000001`) and are not part of the production pipeline.
 The logic they establish (slice order from `TriggerTime`, private tag
 `(0x2001,0x100a)`) is replicated automatically by the `DETECT_SLICE_ORDER`
 process (see [slice_timing.md](slice_timing.md)).
@@ -15,7 +15,7 @@ process (see [slice_timing.md](slice_timing.md)).
 All four scripts share a common DICOM glob:
 
 ```
-data/ADNI/136_S_4269/Resting_State_fMRI/2011-10-31_09_47_22.0/I264214/*.dcm
+data/ADNI/000_S_0001/Resting_State_fMRI/2000-01-01_00_00_00.0/I000001/*.dcm
 ```
 
 ## Files

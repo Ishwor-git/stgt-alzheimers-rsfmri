@@ -27,7 +27,7 @@ output: <subject>_rest.nii.gz  →  data/ADNI_NIFTI/<subject>/   (publishDir)
 | Input | Type | Meaning |
 |---|---|---|
 | `dcm_dir` | `path` | scan series directory (from the main.nf channel) |
-| `subject_id` | `val` | subject ID, e.g. `136_S_4269` |
+| `subject_id` | `val` | subject ID, e.g. `000_S_0001` |
 
 ## Outputs
 

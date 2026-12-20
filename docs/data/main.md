@@ -21,10 +21,10 @@ of the pipeline expects.
 ```
 data/
 ├── ADNI/                          # raw DICOM, one directory per scan series
-│   └── <subject_id>/              # e.g. 136_S_4269
+│   └── <subject_id>/              # e.g. 000_S_0001
 │       └── Resting_State_fMRI/
 │           └── <date>/
-│               └── <series_id>/   # e.g. I264214  (contains *.dcm)
+│               └── <series_id>/   # e.g. I000001  (contains *.dcm)
 └── ADNI_NIFTI/                    # pipeline output
     └── <subject_id>/
         ├── <subject_id>_rest.nii.gz   # dcm2niix output (conversion)
