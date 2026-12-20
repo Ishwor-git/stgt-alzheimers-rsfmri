@@ -1,17 +1,104 @@
 \chapter{METHODOLOGY}
 \section{System Overview}
-The proposed system has several important applications in healthcare and research. It can assist in the early diagnosis of Alzheimer's disease and Mild Cognitive Impairment, helping doctors identify patients at risk before severe symptoms develop. It can also be used as a clinical decision support system, providing AI-based second opinions to reduce diagnostic errors.
-In neuroscience research, the model can help in understanding how brain connectivity changes over time and contribute to the study of the chronnectome. It can also aid in identifying important neurobiological biomarkers such as the hippocampus and default mode network that are associated with Alzheimer's disease progression. Additionally, the system contributes to the field of explainable artificial intelligence in healthcare by making deep learning decisions more transparent and interpretable for clinicians and researchers.
-
-
 \begin{figure}[H]
 \centering
-\includegraphics[scale=0.9]{src/images/figures/sysarch.png}
-\caption{System Architecture}
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                minimum height=1.0cm, align=center, font=\small},
+    io/.style={blk, fill=white, thick},
+    train/.style={blk, dashed, fill=white},
+    group/.style={rectangle, draw, inner sep=0.2cm},
+    gtitle/.style={anchor=north east, font=\bfseries\small},
+    arrow/.style={-{Stealth}, thick},
+    tarrow/.style={-{Stealth}, thick, dashed},
+]
+\def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+% input
+\node[io] (input) at (\xa, 0.6) {Raw \gls{rsfmri} scan (DICOM)};
+
+% preprocessing
+\node[gtitle] (tprep) at (\xr, -0.45) {Preprocessing};
+\node[blk] (conv)    at (\xa, -1.5) {DICOM to NIfTI};
+\node[blk] (slice)   at (\xb, -1.5) {Slice-timing correction};
+\node[blk] (realign) at (\xc, -1.5) {Head-motion correction};
+\node[blk] (norm)    at (\xd, -1.5) {Normalisation to MNI space};
+\node[blk] (smooth)  at (\xa, -3.1) {Spatial smoothing};
+\node[blk] (parc)    at (\xb, -3.1) {Parcellation into 216 regions};
+\node[blk] (bp)      at (\xc, -3.1) {Band-pass filter 0.01--0.1\,Hz};
+\node[io]  (roi)     at (\xd, -3.1) {Regional signals $216 \times T$};
+\node[group, fit=(tprep)(conv)(norm)(smooth)(roi)] {};
+
+% graph construction
+\node[gtitle] (tgraph) at (\xr, -4.4) {Dynamic graph construction};
+\node[blk] (resample) at (\xa, -5.45) {Resampling to a common TR};
+\node[blk] (windows)  at (\xb, -5.45) {Sliding windows (seconds)};
+\node[blk] (graphs)   at (\xc, -5.45) {Connectivity graph per window};
+\node[io]  (seq)      at (\xd, -5.45) {Graph sequence};
+\node[group, fit=(tgraph)(resample)(seq)] {};
+
+% STGT
+\node[gtitle] (tstgt) at (\xr, -6.75) {Spatiotemporal Graph Transformer};
+\node[blk]   (gat)   at (\xa, -7.8) {Spatial \acrshort{GAT} per window};
+\node[blk]   (trans) at (\xb, -7.8) {Temporal Transformer};
+\node[blk]   (pool)  at (\xc, -7.8) {Global pooling};
+\node[io]    (cls)   at (\xd, -7.8) {Class probabilities};
+\node[train] (aug)   at (\xa, -9.4) {Augmented graph views};
+\node[train] (loss)  at (\xc, -9.4) {Cross-entropy + $\lambda\,$InfoNCE};
+\node[group, fit=(tstgt)(gat)(cls)(aug)(loss)] {};
+
+% explanation
+\node[gtitle] (texp) at (\xr, -10.7) {Explanation};
+\node[blk, text width=13.24cm] (gbig) at (5.25, -11.75)
+    {\gls{gbig}: importance of regions, connections and time windows};
+\node[group, fit=(texp)(gbig)(conv.west |- gbig.center)(roi.east |- gbig.center)] {};
+
+% web platform
+\node[gtitle] (tweb) at (\xr, -13.05) {Web platform};
+\node[blk] (upload)  at (\xa, -14.1) {Upload of a preprocessed scan};
+\node[blk] (predict) at (\xb, -14.1) {Prediction and explanation};
+\node[blk] (view)    at (\xc, -14.1) {Results and 3D brain view};
+\node[io]  (pdf)     at (\xd, -14.1) {PDF report};
+\node[group, fit=(tweb)(upload)(pdf)] {};
+
+% flow
+\draw[arrow] (input) -- (conv);
+\draw[arrow] (conv) -- (slice);
+\draw[arrow] (slice) -- (realign);
+\draw[arrow] (realign) -- (norm);
+\draw[arrow] (norm.south) -- ++(0,-0.3) -| (smooth.north);
+\draw[arrow] (smooth) -- (parc);
+\draw[arrow] (parc) -- (bp);
+\draw[arrow] (bp) -- (roi);
+\draw[arrow] (roi.south) -- ++(0,-0.5) -| (resample.north);
+\draw[arrow] (resample) -- (windows);
+\draw[arrow] (windows) -- (graphs);
+\draw[arrow] (graphs) -- (seq);
+\draw[arrow] (seq.south) -- ++(0,-0.5) -| (gat.north);
+\draw[arrow] (gat) -- (trans);
+\draw[arrow] (trans) -- (pool);
+\draw[arrow] (pool) -- (cls);
+\draw[tarrow] (aug) -- (gat);
+\draw[tarrow] (pool) -- (loss);
+\draw[tarrow] (cls.south) |- (loss.east);
+\draw[arrow] (cls.east) -- ++(0.4,0) |- (gbig.east);
+\draw[arrow] (gbig.south -| predict.north) -- (predict.north);
+\draw[arrow] (upload) -- (predict);
+\draw[arrow] (predict) -- (view);
+\draw[arrow] (view) -- (pdf);
+\end{tikzpicture}
+\caption{Overview of the proposed system, from a raw \gls{rsfmri} scan to an explained prediction. Dashed elements are used only during training.}
+\label{fig:system-overview}
 \end{figure}
+
+The proposed system turns a raw \gls{rsfmri} scan into a class prediction with an explanation, in five stages (\cref{fig:system-overview}). The \textbf{preprocessing} stage corrects each scan for acquisition and motion effects, maps it to MNI standard space and reduces it to 216 regional signals using the Schaefer-200 and Tian S1 atlases. The \textbf{dynamic graph construction} stage brings every scan to a common repetition time, divides it into overlapping time windows and builds one connectivity graph per window. The \textbf{\gls{stgt}} learns spatial patterns within each window with a graph attention network and their evolution across windows with a Transformer, and outputs the probability of each class. The \textbf{explanation} stage uses \gls{gbig} to attribute each prediction to regions, connections and time windows. Finally, the \textbf{web platform} lets researchers upload preprocessed scans, view predictions and explanations, including a three-dimensional brain view, and download a report.
+
+Training and inference follow the same path with two differences. During training, augmented views of each graph sequence and the ADNI diagnostic labels drive the joint cross-entropy and contrastive objective, shown dashed in \cref{fig:system-overview}; during inference, only the trained model is used. Preprocessing is described in \cref{sec:preprocessing-pipeline}, graph construction and the model in \cref{sec:dl-framework}, the web platform in \cref{sec:web-platform} and the evaluation in \cref{sec:evaluation}.
+
 
 
 \section{Data Acquisition and Neuroimaging Preprocessing Pipeline}
+\label{sec:preprocessing-pipeline}
 \subsection{Dataset}
 Alzheimer’s Disease Neuroimaging Initiative (ADNI) dataset is a longitudinal multicenter research project, coordinated through the Laboratory of Neuro Imaging. It was started in 2004 with the goal of enabling early detection of Alzheimer’s Disease. It was designed to improve understanding of the disease at its initial stages.
 In addition to early diagnosis, the project focuses on monitoring the progression of Alzheimer’s Disease over time. This helps researchers and clinicians track how the condition evolves in different individuals. The important objective is the development of reliable biomarkers that can assist in diagnosis, prognosis, and treatment evaluation. These biomarkers play an important role in improving the accuracy and consistency of Alzheimer’s research.
@@ -42,331 +129,1613 @@ The dataset includes subjects categorized into following three defined groups:
 \end{enumerate}
 
 \subsection{Preprocessing}
-     \subsubsection{Slice time correction}
-     In most fMRI sequences (like Echo Planar Imaging, or EPI), the scanner does not capture the entire volume of the brain simultaneously. Instead, it acquires data one slice (or a small set of slices) at a time.  As slices are acquired at different moments, there is a temporal shift between the top and bottom of the brain. As we are trying to find the relationship between the different brain regions using bold signals. If the model assumes the whole brain was scanned at time t, but slice 1 was scanned at t  and slice 30 was scanned at t+1.5 seconds, our model will be misaligned with the actual neural activity. STC shifts the time series of each slice to align them all to a single reference time point.\\
-    To shift the time series of a slice that was acquired at time \textit{t\_slice} to the reference time \textit{t\_ref}, we must interpolate the data points.\\
-    SPM12 (and most other neuroimaging packages) typically uses Fourier-phase shift interpolation (often implemented as a Sinc interpolation).\\
-    Let y(t) be the measured BOLD signal for a specific voxel over time. We have discrete measurements at intervals of the Repetition Time (TR). We want to estimate $y(t+\Delta t)$, where $\Delta t = t_{ref} - t_{slice}$.
+    \subsubsection{1. Slice-Timing Correction}
+    \label{sec:slice-timing}
 
-    In signal processing, the ideal reconstruction of a continuous signal from discrete samples is performed by convolution with a sinc function:
-    \[
-        sinc(x)= \frac{sin(\pi x)}{\pi x}
-    \]
-    To compute the value at the new time point t', we take the sum of the surrounding measured points, weighted by the sinc function:
-    \[
-        y(t')= \sum_{k=-\infty}^{\infty}y(k\cdot TR) \times sinc(\frac{t'-k\cdot TR}{TR})
-    \]
+    The \gls{rsfmri} scans are acquired with two-dimensional echo-planar imaging, which records a volume one slice at a time. For the ADNI scans used here, each volume has $n = 48$ axial slices and a repetition time of $\mathrm{TR} = 3$\,s, so the last slice of a volume is recorded almost 3\,s after the first. All slices of a volume nevertheless share one time stamp in the image file. Without correction, the \gls{bold} signals of two regions in different slices would be compared as if they had been recorded at the same moment, although they may be up to one TR apart. Because functional connectivity is computed from the correlation between regional signals, such offsets distort the estimated connectivity, and the effect grows with the TR~\cite{sladky2011slicetiming}. Slice-timing correction removes these offsets by resampling the signal of every slice to the acquisition time of one reference slice. \Cref{fig:stc-flow} summarises how the correction is computed; each step is described below.
 
-    \subsubsection{Head Motion Correction (Realignment)} 
-    Head Motion Correction (often called Realignment) is a mandatory preprocessing step in fMRI analysis. Because fMRI scans are sensitive to movement even as small as a fraction of a millimeter, patient or participant motion during the scan can create significant artifacts that corrupt the data. The primary goal is to align all volumes in a functional time series to a single reference volume (usually the first volume, the middle volume, or the mean of all volumes). By doing this, we ensure that a specific voxel (e.g., in the prefrontal cortex) represents the same anatomical location across the entire experiment.
-    
-    Realignment assumes that the head is a rigid object. Each volume is transformed using a rigid-body transformation matrix. This involves 6 parameters:
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, dashed, inner sep=0.25cm},
+        gtitle/.style={anchor=north west, font=\bfseries\small},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5}
 
-    3 Translations: x,y,z (shifting the brain in space).
-    3 Rotations: Pitch, Roll, and Yaw (tilting or turning the head).
-    To find these parameters, the software minimizes the difference (often the Sum of Squared Differences) between the current volume and the reference volume. 
+    % inputs
+    \node[io] (img)   at (\xa, 0) {4D NIfTI image\\($n$ slices, $T$ volumes)};
+    \node[io] (tr)    at (\xb, 0) {TR from DICOM header};
+    \node[io] (order) at (\xc, 0) {Slice acquisition order};
+    \node[io] (ref)   at (\xd, 0) {Reference slice\\$\lfloor n/2 \rfloor + 1$};
 
-    The transformation for a voxel at position \textit{$\vec{v}=[x,y,z]^T$} to a new position $\vec{v'}$ is defined as: $\vec{v'}= R\cdot \vec{v} + \vec{T}$
+    % timing and shifts
+    \node[blk] (timing) at (\xb, -1.9) {Time between slices\\\mbox{$\Delta = \mathrm{TR}/n$}};
+    \node[blk, text width=6.35cm] (shift) at (8.75, -1.9)
+        {Shift of each slice $k$ in TRs (\cref{eq:stc-shift})\\[2pt] \mbox{$\delta_k = (p_k - p_{\mathrm{ref}})\,\Delta / \mathrm{TR}$}};
 
-    where:
-    R is a 3$\times$3 Rotation Matrix (a function of the three rotation angles $\theta_x,\theta_y,\theta_z$).
+    % per-voxel processing
+    \node[blk] (pad)  at (\xa, -4.0) {Pad to $N$ samples with a linear ramp};
+    \node[blk] (fft)  at (\xb, -4.0) {Fourier transform $\mathcal{F}(\mathbf{x})$};
+    \node[blk] (mult) at (\xc, -4.0) {Multiply by $e^{\,i\boldsymbol{\phi}}$\\$\phi_m = -2\pi m \delta_k / N$};
+    \node[blk] (ifft) at (\xd, -4.0) {Inverse transform, keep real part};
+    \node[blk] (crop) at (\xd, -5.8) {Keep the first $T$ samples};
+    \node[anchor=west, text width=8.6cm, font=\small\itshape, align=left] (gt) at (-1.45, -5.8)
+        {Repeated for every slice $k$ and every voxel in it, where $\mathbf{x}$ is the voxel's time series of $T$ samples and $N = 2^{\lfloor \log_2 T \rfloor + 1}$};
+    \node[group, fit=(pad)(ifft)(crop)(gt)] (loop) {};
 
-    T is the Translation Vector $[t_x,\;t_y,\;t_z]^T$.
+    % output
+    \node[io] (out) at (\xd, -7.7) {Corrected image \texttt{a*.nii}, to realignment};
 
-    \subsubsection{Spatial Normalization}
-    Spatial Normalization is the process of mapping an individual's brain scan onto a standardized  template.This allows researchers to compare brain images across different subjects, as every individual's brain has a unique size, shape, and sulcal/gyral pattern. Without normalization, you cannot perform group analysis because you would not be able to identify which voxel in Subject A corresponds to the same anatomical region in Subject B. The MNI152 template is used as a standard for spatial normalization.
-    An image $I_subject$ is mapped to template space via a spatial transformation $\phi:
-    I_{normalized}(X)=I_{subject}(\phi(X))$
+    % flow
+    \draw[arrow] (tr) -- (timing);
+    \draw[arrow] (timing) -- (shift);
+    \draw[arrow] (order.south) -- (order.south |- shift.north);
+    \draw[arrow] (ref.south) -- (ref.south |- shift.north);
+    \draw[arrow] (img) -- (pad);
+    \draw[arrow] (shift.south -| mult.north) -- (mult.north);
+    \draw[arrow] (pad) -- (fft);
+    \draw[arrow] (fft) -- (mult);
+    \draw[arrow] (mult) -- (ifft);
+    \draw[arrow] (ifft) -- (crop);
+    \draw[arrow] (crop) -- (out);
+    \end{tikzpicture}
+    \caption[Slice-timing correction in SPM12]{Slice-timing correction as computed by SPM12~\cite{spm12slicetiming}. Every voxel's time series is shifted by the fraction of a TR that separates its slice from the reference slice.}
+    \label{fig:stc-flow}
+    \end{figure}
 
-    \subsubsection{Spatial smoothing}
-    Spatial Smoothing is the final common step in the fMRI preprocessing pipeline. It involves applying a mathematical filter to the images to blur them slightly. 
-    The primary goal is to increase the Signal-to-Noise Ratio (SNR) and satisfy the mathematical assumptions required for statistical inference.\\
-    \subsubsection{Signal Enhancement}
-    It helps average out high-frequency noise (random voxel fluctuations) while retaining the "true" signal, which is typically spread across a cluster of neighboring voxels.
-    Improving Overlap: Despite normalization, no two brains are perfectly aligned. Smoothing ensures that when we compare across subjects, we are comparing signals from functionally equivalent areas, even if they are slightly shifted anatomically.
-    Gaussian Random Field Theory (GRFT): SPM12 uses GRFT to correct for multiple comparisons (i.e., the "family-wise error" that happens when testing thousands of voxels). This theory assumes that the data is a continuous, smooth random field. Smoothing forces the data to conform to these assumptions.\\
-    Spatial smoothing is performed by convolving the 3D brain image with a Gaussian Kernel.
-    The Gaussian kernel is a 3D bell-shaped function. The most important parameter here is the Full Width at Half Maximum (FWHM), which determines how much blurring is applied (typically measured in millimeters, e.g., 6mm or 8mm).
-    \[
-        G(x,y,z)=\frac{1}{(2\pi\sigma^2)^{3/2}} e^{-\frac{x^2+y^2+z^2}{2\sigma^2}}
-    \]
-    where \gls{symb:sigma} is the standard deviation, which relates to the FWHM by the formula:
-    \[
-        FWHM=2\sqrt{2ln(2)}\cdot \sigma \approx 2.355\cdot \sigma
-    \]
+    \paragraph{Inputs.}
+    The correction is performed with the SPM12 function \texttt{spm\_slice\_timing}~\cite{spm12slicetiming}, called as
+    \begin{center}
+        \texttt{spm\_slice\_timing(P, sliceorder, refslice, timing, 'a')}
+    \end{center}
+    where \texttt{P} is the converted four-dimensional NIfTI image and \texttt{'a'} is the prefix of the corrected output file. \Cref{tab:stc-inputs} lists the values passed for the remaining arguments.
 
-    \subsubsection{Temporal Filtering}
-    Temporal Filtering is the final crucial preprocessing step for fMRI time series. While spatial smoothing works across space (voxels), temporal filtering works across time.
-    The goal is to remove signal components that are not related to neural activity by focusing on specific frequency bands.
-    fMRI data is riddled with "noise" that exists at specific frequencies:
+    \begin{table}[htbp]
+        \centering
+        \caption{Inputs passed to \texttt{spm\_slice\_timing}}
+        \label{tab:stc-inputs}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Argument} & \textbf{Meaning in SPM12~\cite{spm12slicetiming}} & \textbf{Value used} \\
+            \midrule
+            \texttt{sliceorder} & Slice numbers in the order in which they were acquired & See below \\
+            \texttt{refslice} & Slice whose acquisition time becomes time zero & $\lfloor n/2 \rfloor + 1 = 25$ \\
+            \texttt{timing(1)} & Time between successive slices, $\mathrm{TA}/(n-1)$ & $\mathrm{TR}/n = 0.0625$\,s \\
+            \texttt{timing(2)} & Time from the last slice to the next volume, $\mathrm{TR} - \mathrm{TA}$ & $\mathrm{TR}/n = 0.0625$\,s \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
 
-    Low-Frequency Drift: Caused by scanner heating, physiological cycles (breathing, heart rate), and slow subject movement. This often looks like a long-term "up-and-down" trend in the signal.
+    Here $\mathrm{TA}$ is the acquisition time of one volume, from the start of the first slice to the start of the last. The pipeline sets $\mathrm{TA} = \mathrm{TR} - \mathrm{TR}/n$, which assumes that the slices are spread evenly over the whole TR with no pause between volumes. SPM12 recovers the TR from these two values as $\mathrm{TR} = (n-1)\,\mathtt{timing(1)} + \mathtt{timing(2)}$. The TR is read from the DICOM \texttt{RepetitionTime} tag (0018,0080), and the pipeline stops with an error if the tag is missing rather than guess a value.
 
-    High-Frequency Noise: Caused by thermal noise in the scanner electronics.
+    The acquisition order \texttt{sliceorder} is a list of the $n$ slice numbers, where each number is a slice's position in the image file and the position of the number in the list is the order in which that slice was acquired~\cite{spm12slicetiming}. The Philips scans used here do not record per-slice acquisition times in their DICOM headers (\cref{chap:implementation}), so the order cannot be read from the data and has to be taken from the ADNI scanner protocol.
 
-    By applying a Band-Pass Filter, we keep only the frequencies that likely contain our BOLD signal (typically 0.01 Hz to 0.1 Hz) and discard the rest.
+    \paragraph{Shift of each slice.}
+    Let $p_k$ be the position of slice $k$ in the acquisition order ($p_k = 1$ for the first slice acquired) and $p_{\mathrm{ref}}$ the position of the reference slice. Slice $k$ is then recorded $(p_k - p_{\mathrm{ref}})\,\Delta$ seconds after the reference slice, where $\Delta = \mathtt{timing(1)}$ is the time between slices. SPM12 expresses this offset as a fraction of the TR:
+    \begin{equation}
+        \delta_k = \frac{(p_k - p_{\mathrm{ref}})\,\Delta}{\mathrm{TR}}.
+        \label{eq:stc-shift}
+    \end{equation}
+    The reference slice has $\delta_{\mathrm{ref}} = 0$ and is left unchanged. A slice acquired after the reference has $\delta_k > 0$; its $t$-th sample was recorded at $(t + \delta_k)\,\mathrm{TR}$ relative to the reference, so the value it would have had at the reference time $t\,\mathrm{TR}$ is obtained by delaying its time series by $\delta_k$ samples. Slices acquired before the reference are advanced in the same way. The same shift is applied to every voxel of a slice.
 
+    \paragraph{Fourier phase shift.}
+    A shift by a fraction of a sample cannot be done by moving samples, so it is computed in the frequency domain. By the shift theorem of the discrete Fourier transform, delaying a sequence $x[t]$ of length $N$ by $\delta$ samples multiplies its transform $X[m]$ by a phase factor:
+    \begin{equation}
+        y[t] = x[t - \delta] \quad \Longleftrightarrow \quad Y[m] = X[m]\, e^{-i\,2\pi m \delta / N}.
+        \label{eq:stc-phase}
+    \end{equation}
+    For each slice, SPM12 builds the phase angles $\phi_m = -2\pi m \delta_k / N$ for the frequencies $m = 1, \dots, N/2$, sets $\phi_0 = 0$ so that the mean signal is unchanged, and gives the negative frequencies the opposite angles $-\phi_m$, so that the result is a real signal. It then computes the corrected series as
+    \begin{equation}
+        \mathbf{y} = \operatorname{Re}\!\left( \mathcal{F}^{-1}\!\left[ \mathcal{F}(\mathbf{x}) \odot e^{\,i\boldsymbol{\phi}} \right] \right),
+        \label{eq:stc-fft}
+    \end{equation}
+    where $\mathcal{F}$ is the fast Fourier transform along time and $\odot$ is element-wise multiplication. Keeping only the real part removes the small imaginary component left by the Nyquist frequency, which has no matching negative frequency~\cite{spm12slicetiming}.
 
+    This phase shift is equivalent to sinc interpolation, which is why SPM12 describes the method as ``shifting the time-series data on each slice using sinc-interpolation''~\cite{spm12slicetiming}. For a signal containing no frequencies above the Nyquist limit, the value between samples is reconstructed exactly by
+    \begin{equation}
+        x(t') = \sum_{j} x[j]\, \operatorname{sinc}\!\left( \frac{t' - j\,\mathrm{TR}}{\mathrm{TR}} \right), \qquad \operatorname{sinc}(u) = \frac{\sin(\pi u)}{\pi u},
+        \label{eq:stc-sinc}
+    \end{equation}
+    and multiplying by the phase factor in \cref{eq:stc-phase} applies this reconstruction to the whole series at once.
 
-\subsubsection{Atlas-Based Brain Parcellation and ROI Time-Series Extraction}
-Atlas-based brain parcellation is a fundamental preprocessing step in rs-fMRI analysis. It  converts the continuous 3D brain volume into a structured set of discrete and anatomically and functionally meaningful regions called Regions of Interest (ROIs). Raw rs-fMRI data consists of voxel level signals. These signals are high-dimensional and noisy. So, parcellation simplifies the brain representation by grouping voxels into predefined regions and enables efficient analysis of brain connectivity and graph-based modeling.
-The system proposes to replace millions of individual voxels with a smaller number of representative brain regions. Each ROI aggregates the activity of multiple voxels and serves as a node in a brain network graph. This makes it possible to model the brain as a structured system rather than a complex, unorganized voxel grid.
-In this study, the Schaefer atlas is used as the primary parcellation strategy because it provides a functionally informed division of the brain based on resting state connectivity patterns. The Schaefer atlas ensures that each region is functionally homogeneous and it makes it more suitable for capturing subtle changes in brain connectivity associated with Alzheimer’s disease progression~\cite{schaefer2018local}. A configuration such as 200 ROIs is typically used to balance spatial resolution and computational efficiency. 
-Before applying atlas mapping, rs-fMRI data is preprocessed and aligned to a standard brain template (such as MNI space) to ensure consistency across subjects. For improved spatial accuracy, structural MRI is used as an anatomical reference for registration and normalization, allowing precise alignment of functional data across individuals. 
-Once alignment is completed, the Schaefer atlas is overlaid onto the normalized brain volume, and each voxel is assigned to a specific ROI based on its spatial location. After this step, voxel-level signals are no longer analyzed individually but they are aggregated within each ROI.For each region, the Blood Oxygen Level Dependent (BOLD) signal is averaged across all voxels at each time point. This produces a representative time-series signal for that ROI. This time series captures the temporal dynamics of neural activity in that specific functional brain region during the resting state. 
-Thus each subject’s rs-fMRI is transformed from a 4D voxel space into a compact matrix representation of size N x T, where N is the number of ROIs and T is the number of time points in the scan. In the final representation, nodes correspond to Schaefer defined ROIs and node features correspond to ROI wise BOLD time series signals, capturing temporal brain activity patterns. 
-\section{Deep Learning and Interpretable AI Framework}
+    \paragraph{Padding against edge effects.}
+    The discrete Fourier transform treats the series as periodic, so the end of the scan is joined to its beginning. If the last and first samples differ, the shift would carry part of the end of the scan into the beginning and the reverse. To avoid this, SPM12 lengthens each voxel's series of $T$ samples to $N = 2^{\lfloor \log_2 T \rfloor + 1}$ samples, filling the added samples with a straight line from the last measured value back to the first. After the shift, only the first $T$ samples are kept~\cite{spm12slicetiming}. For the scans used here, $T = 140$ volumes, so $N = 256$.
 
-\subsection{Objective Function}
-Since the proposal aims to move beyond simple classification to clinically interpretable detection, a standard loss function is insufficient.A Multi-Objective Loss Function that combines accuracy with feature consistency is needed.
+    \paragraph{Choice of reference slice and order in the pipeline.}
+    The reference slice, number 25 of 48, lies at the centre of the brain along the slice direction. The corrected data therefore represent the moment at which the centre of the brain was recorded, and in each volume slices recorded before and after it are shifted towards it. Slice-timing correction is the first step applied to the converted images, before head-motion correction (\cref{fig:system-overview}). The corrected image is written with the prefix \texttt{a} and passed to realignment.
 
-The model should be trained by minimizing the sum of two distinct objective functions:
+    \subsubsection{2. Head-Motion Correction (Realignment)}
+    \label{sec:realignment}
 
-\begin{equation}
-    \mathcal{L}_{\text{total}} = \mathcal{L}_{\text{CE}} + \lambda \cdot \mathcal{L}_{\text{contrastive}}
-\end{equation}
+    Participants move their heads slightly during the scan of about seven minutes, even when asked to lie still. A movement of a fraction of a millimetre is enough to shift the boundary between tissues of different brightness across a voxel, so that the voxel's signal changes because of the movement rather than because of brain activity. If the volumes are not realigned, a voxel no longer represents the same anatomical position throughout the scan, and the regional signals mix in signal from neighbouring regions. Motion also produces spurious but systematic changes in functional connectivity, typically stronger correlations between nearby regions and weaker correlations between distant ones~\cite{power2012spurious}. Realignment estimates the movement of the head in every volume and resamples all volumes so that they match one another. \Cref{fig:realign-flow} summarises the procedure; each step is described below.
 
-Where $\lambda$ is a hyperparameter (a scalar weight) that balances the importance of classification accuracy versus the quality of the learned graph embeddings.
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, dashed, inner sep=0.25cm},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5}
 
-\subsubsection{Cross-Entropy Loss ($\mathcal{L}_{\text{CE}}$)}
-This is the standard objective for classification tasks. It measures how closely the predicted class probabilities ($\hat{y}$) align with the ground truth labels ($y$) (e.g., NC, MCI, or AD).
+    % input and preparation
+    \node[io]  (in)     at (\xa, 0) {Slice-time corrected image \texttt{a*.nii}};
+    \node[blk] (smooth) at (\xb, 0) {Smooth with 5\,mm Gaussian kernel};
+    \node[blk] (pts)    at (\xc, 0) {Sample points every 4\,mm, with jitter};
+    \node[blk] (elim)   at (\xd, 0) {Keep most informative points (quality 0.9)};
 
-\begin{equation}
-    \mathcal{L}_{\text{CE}} = -\sum_{i} y_i \log(\hat{y}_i)
-\end{equation}
+    % Gauss-Newton loop
+    \node[anchor=west, font=\small\itshape] (gt) at (-1.45, -1.6)
+        {For every volume: Gauss--Newton estimation of its six parameters $\mathbf{q}$};
+    \node[blk] (res)   at (\xd, -2.9) {Resample volume (B-spline, degree 2)};
+    \node[blk] (diff)  at (\xc, -2.9) {Residual $\mathbf{r}$: reference $-$ scaled volume};
+    \node[blk] (solve) at (\xb, -2.9) {Solve for update $\Delta\mathbf{q}$ (\cref{eq:gauss-newton})};
+    \node[blk] (conv)  at (\xa, -2.9) {Converged, or 64 iterations?};
+    \coordinate (lb) at ([yshift=-0.75cm]conv.south);
+    \node[group, fit=(gt)(res)(conv)(lb)] (loop) {};
 
-\subsubsection{InfoNCE Contrastive Loss ($\mathcal{L}_{\text{contrastive}}$)}
-Since AD and MCI cases often share similar neural patterns, the model needs to be pushed to learn robust features. Contrastive learning encourages the model to map similar subjects (e.g., two different AD patients) closer together in the embedding space, while pushing different classes (e.g., AD vs. NC) further apart.
+    % two passes
+    \node[blk] (pass1) at (\xa, -5.7) {Pass 1: register every volume to the first};
+    \node[blk] (mean)  at (\xb, -5.7) {Mean of the aligned volumes};
+    \node[blk] (pass2) at (\xc, -5.7) {Pass 2: register every volume to the mean};
+    \node[io]  (rp)    at (\xd, -5.7) {Motion parameters \texttt{rp\_*.txt}};
 
-\begin{equation}
-    \mathcal{L}_{\text{infoNCE}} = -\log \frac{\exp(\text{sim}(z_i, z_j)/\tau)}{\sum_{k \neq i} \exp(\text{sim}(z_i, z_k)/\tau)}
-\end{equation}
+    % reslicing
+    \node[blk] (resl) at (\xc, -7.6) {Reslice and mask (B-spline, degree 4)};
+    \node[io]  (out)  at (\xd, -7.6) {Realigned \texttt{ra*.nii} and mean image};
 
+    % flow
+    \draw[arrow] (in) -- (smooth);
+    \draw[arrow] (smooth) -- (pts);
+    \draw[arrow] (pts) -- (elim);
+    \draw[arrow] (elim) -- (res);
+    \draw[arrow] (res) -- (diff);
+    \draw[arrow] (diff) -- (solve);
+    \draw[arrow] (solve) -- (conv);
+    \draw[arrow] (conv.south) -- ++(0,-0.35) -| node[pos=0.25, below, font=\scriptsize]{no: update $\mathbf{q}$ and repeat} (res.south);
+    \draw[arrow] (conv.west) -- ++(-0.3,0) |- node[pos=0.44, right, font=\scriptsize]{yes} (pass1.west);
+    \draw[arrow] (pass1) -- (mean);
+    \draw[arrow] (mean) -- (pass2);
+    \draw[arrow] (pass2) -- (rp);
+    \draw[arrow] (pass2) -- (resl);
+    \draw[arrow] (resl) -- (out);
+    \end{tikzpicture}
+    \caption[Head-motion correction in SPM12]{Head-motion correction as computed by SPM12~\cite{spm12realign}. The six rigid-body parameters of every volume are estimated in two passes, and all volumes are then resampled once.}
+    \label{fig:realign-flow}
+    \end{figure}
+
+    \paragraph{Rigid-body model.}
+    The head is treated as a rigid body, so its position in each volume differs from the reference only by three translations and three rotations. SPM12 describes these with the parameter vector $\mathbf{q} = (t_x, t_y, t_z, \theta_x, \theta_y, \theta_z)$, the translations in millimetres along the $x$, $y$ and $z$ axes and the rotations in radians about these axes, called pitch, roll and yaw~\cite{spm12realign}. A point $\mathbf{v} = (x, y, z)$ in millimetres is moved to
+    \begin{equation}
+        \begin{bmatrix} \mathbf{v}' \\ 1 \end{bmatrix} = \mathbf{T}\,\mathbf{R}_x\,\mathbf{R}_y\,\mathbf{R}_z \begin{bmatrix} \mathbf{v} \\ 1 \end{bmatrix},
+        \label{eq:rigid}
+    \end{equation}
+    where $\mathbf{T}$ is the translation matrix and the rotation matrices are constructed by SPM12 as
+    \begin{equation}
+        \mathbf{T} = \begin{bmatrix} 1 & 0 & 0 & t_x \\ 0 & 1 & 0 & t_y \\ 0 & 0 & 1 & t_z \\ 0 & 0 & 0 & 1 \end{bmatrix}, \quad
+        \mathbf{R}_x = \begin{bmatrix} 1 & 0 & 0 & 0 \\ 0 & \cos\theta_x & \sin\theta_x & 0 \\ 0 & -\sin\theta_x & \cos\theta_x & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix},
+    \end{equation}
+    \begin{equation}
+        \mathbf{R}_y = \begin{bmatrix} \cos\theta_y & 0 & \sin\theta_y & 0 \\ 0 & 1 & 0 & 0 \\ -\sin\theta_y & 0 & \cos\theta_y & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}, \quad
+        \mathbf{R}_z = \begin{bmatrix} \cos\theta_z & \sin\theta_z & 0 & 0 \\ -\sin\theta_z & \cos\theta_z & 0 & 0 \\ 0 & 0 & 1 & 0 \\ 0 & 0 & 0 & 1 \end{bmatrix}.
+    \end{equation}
+    The four-by-four form allows the rotation and the translation to be combined in a single matrix product. SPM12's general affine matrix also has three scaling and three shear parameters; for realignment these are fixed at one and zero, so only the six rigid-body parameters are estimated~\cite{spm12realign}.
+
+    \paragraph{Inputs and settings.}
+    Realignment is performed by two SPM12 functions: \texttt{spm\_realign} estimates the parameters, and \texttt{spm\_reslice} resamples the images~\cite{spm12realign}. \Cref{tab:realign-settings} lists the settings used. They are the SPM12 defaults, except that the sampling distance, which is not set by the pipeline, takes its default value from SPM12's configuration file.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Settings passed to \texttt{spm\_realign} and \texttt{spm\_reslice}}
+        \label{tab:realign-settings}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Setting} & \textbf{Meaning in SPM12~\cite{spm12realign}} & \textbf{Value} \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Estimation (\texttt{spm\_realign})}} \\
+            \texttt{quality} & Trade-off between precision and speed; controls how many sampling points are kept & 0.9 \\
+            \texttt{fwhm} & Width of the Gaussian kernel applied before estimation & 5\,mm \\
+            \texttt{sep} & Distance between sampling points & 4\,mm \\
+            \texttt{rtm} & Register to mean: use a second pass that aligns the volumes to their mean & Yes \\
+            \texttt{interp} & Degree of the B-spline used to resample during estimation & 2 \\
+            \texttt{wrap} & Directions in which the image wraps around & None \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Reslicing (\texttt{spm\_reslice})}} \\
+            \texttt{which} & Which images to write & All volumes and their mean \\
+            \texttt{interp} & Degree of the B-spline used for the final resampling & 4 \\
+            \texttt{mask} & Remove voxels that move outside the field of view in any volume & Yes \\
+            \texttt{prefix} & Prefix of the output files & \texttt{r} \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    \paragraph{Preparing the images.}
+    Before estimation, each volume is smoothed with a Gaussian kernel of 5\,mm full width at half maximum. Smoothing removes fine detail and noise that would otherwise create many local minima in the matching criterion, so that the optimisation moves steadily towards the correct position. The parameters are not estimated from every voxel. SPM12 places sampling points on a grid with a spacing of 4\,mm and moves each point by a small random amount to avoid regular sampling patterns. When more than two volumes are realigned, it then removes the points that contribute least to the precision of the estimate, judged by their effect on the determinant of $\mathbf{A}^{\top}\mathbf{A}$ defined below, until the remaining precision falls to the fraction set by \texttt{quality}, here 0.9~\cite{spm12realign}.
+
+    \paragraph{Matching criterion.}
+    For a volume $f$ and the reference volume $g$, SPM12 seeks the parameters $\mathbf{q}$ and an intensity scale $s$ that minimise the mean squared difference over the sampling points $\mathbf{v}_j$:
+    \begin{equation}
+        E(\mathbf{q}) = \frac{1}{J} \sum_{j=1}^{J} \Big( g(\mathbf{v}_j) - s\, f\big(\mathbf{M}(\mathbf{q})\,\mathbf{v}_j\big) \Big)^2,
+        \label{eq:realign-ssd}
+    \end{equation}
+    where $\mathbf{M}(\mathbf{q})$ is the rigid-body transformation of \cref{eq:rigid} and $J$ is the number of sampling points. The value of $f$ at a moved point, which in general lies between voxel centres, is computed by B-spline interpolation of degree 2. The scale $s$ is recomputed at each iteration as the ratio of the summed intensities, which absorbs global changes in brightness between volumes~\cite{friston1995spatial, spm12realign}.
+
+    \paragraph{Gauss--Newton optimisation.}
+    \Cref{eq:realign-ssd} depends on $\mathbf{q}$ in a non-linear way, so it is minimised iteratively. At each iteration the change in the image caused by a small change of each parameter is approximated linearly, using the spatial gradient of the reference image. This gives a matrix $\mathbf{A}$ with one row per sampling point and one column per parameter, where each column holds the derivative of the image intensity with respect to that parameter. SPM12 computes these derivatives numerically by changing each parameter by $10^{-6}$. With $\mathbf{r}$ the vector of residuals $g(\mathbf{v}_j) - s\, f(\mathbf{M}(\mathbf{q})\,\mathbf{v}_j)$, the parameter update is the least-squares solution
+    \begin{equation}
+        \Delta\mathbf{q} = \left( \mathbf{A}^{\top}\mathbf{A} \right)^{-1} \mathbf{A}^{\top}\mathbf{r},
+        \label{eq:gauss-newton}
+    \end{equation}
+    and the transformation of the volume is updated by $\Delta\mathbf{q}$. The iteration stops when the relative decrease of $E$ falls below $10^{-8}$, after which three further iterations are made, or after at most 64 iterations~\cite{spm12realign}.
+
+    \paragraph{Two passes: to the first volume and to the mean.}
+    In the first pass, every volume is registered to the first volume of the scan. While doing so, SPM12 accumulates the average of the aligned volumes. In the second pass, every volume is registered again, this time to this mean image~\cite{spm12realign}. The mean is less noisy than any single volume and does not depend on the position of the head at the start of the scan, so the second pass gives more consistent estimates. Finally, all transformations are expressed relative to the first volume, so that the first volume has zero motion.
+
+    \paragraph{Outputs of estimation.}
+    Estimation does not resample the data; it writes the estimated transformation of each volume into the image header. It also saves the motion parameters as a text file \texttt{rp\_*.txt} with one row per volume and six columns: the translations $t_x$, $t_y$, $t_z$ in millimetres and the rotations $\theta_x$, $\theta_y$, $\theta_z$ in radians, all relative to the first volume~\cite{spm12realign}. The pipeline keeps this file for every scan as a record of how much the participant moved.
+
+    \paragraph{Reslicing.}
+    Each volume is then resampled once onto the grid of the first volume, using its estimated transformation and a B-spline of degree 4, which preserves image detail better than the degree-2 spline used for estimation. Resampling only once, after all parameters are known, avoids the blurring that repeated interpolation would cause. Voxels near the edge of the field of view can move outside it in some volumes, which leaves them without data in those volumes. With masking enabled, SPM12 removes such a voxel from every volume, so that no voxel has a time series that is partly missing, which would itself look like a movement-related signal change. SPM12 also writes the mean of the resliced volumes, which is used as the source image for spatial normalisation (\cref{sec:normalisation}). The realigned images carry the prefix \texttt{r}, so the output of the two steps so far is \texttt{ra*.nii}~\cite{spm12realign}.
+
+    \subsubsection{3. Spatial Normalisation}
+    \label{sec:normalisation}
+
+    Every brain differs in size, shape and folding pattern, and every participant lies in the scanner in a slightly different position. After realignment, the volumes of one scan match each other, but a given voxel still corresponds to different anatomy in different participants. The 216 regions are defined by atlases in the standard space of the Montreal Neurological Institute (MNI), so each scan must be transformed into that space before the atlas can be applied. Spatial normalisation estimates a transformation that maps the participant's brain onto a template in MNI space and resamples every volume onto the template's grid. After this step, a voxel at a given position represents approximately the same anatomical location in every participant, and the same atlas region can be compared across participants. \Cref{fig:normalise-flow} summarises the procedure; each step is described below.
+
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, inner sep=0.2cm},
+        gtitle/.style={anchor=north east, font=\bfseries\small},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+    % inputs
+    \node[io]  (mean)   at (\xa, 0) {Mean realigned image};
+    \node[io]  (tpl)    at (\xb, 0) {SPM12 EPI template (MNI space)};
+    \node[blk] (prior)  at (\xc, 0) {MNI prior on stretch and shear};
+    \node[blk] (smooth) at (\xa, -1.8) {Smooth source with 8\,mm kernel};
+
+    % affine
+    \node[gtitle] (taff) at (\xr, -2.65) {Affine registration};
+    \node[blk] (coarse) at (\xa, -3.9) {Coarse fit, points every 8\,mm};
+    \node[blk] (fine)   at (\xb, -3.9) {Fine fit, points every 4\,mm};
+    \node[io]  (aff)    at (\xc, -3.9) {Affine matrix $\mathbf{M}$ (12 parameters)};
+    \node[group, fit=(taff)(coarse)(aff)] (gaff) {};
+
+    % non-linear
+    \node[gtitle] (tnl) at (\xr, -5.35) {Non-linear registration};
+    \node[blk] (basis) at (\xa, -6.6) {DCT basis, $7 \times 9 \times 7$ per direction};
+    \node[blk] (iter)  at (\xb, -6.6) {16 regularised Gauss--Newton iterations};
+    \node[blk] (coef)  at (\xc, -6.6) {Warp coefficients $\mathbf{t}$ (1323)};
+    \node[io]  (sn)    at (\xd, -6.6) {Parameters \texttt{sn\_*.mat}};
+    \node[group, fit=(tnl)(basis)(sn)] {};
+
+    % writing
+    \node[gtitle] (twr) at (\xr, -8.05) {Writing the normalised images};
+    \node[io]  (ra)     at (\xa, -9.55) {Realigned volumes \texttt{ra*.nii}};
+    \node[blk] (map)    at (\xb, -9.55) {For each template voxel $\mathbf{x}$: $\mathbf{y} = \mathbf{M}(\mathbf{x} + \mathbf{u}(\mathbf{x}))$};
+    \node[blk] (interp) at (\xc, -9.55) {B-spline interpolation at $\mathbf{y}$, degree 4};
+    \node[io]  (out)    at (\xd, -9.55) {Normalised \texttt{wra*.nii}, 2\,mm grid};
+    \node[group, fit=(twr)(ra)(out)] {};
+
+    % flow
+    \draw[arrow] (mean) -- (smooth);
+    \draw[arrow] (smooth) -- (coarse);
+    \draw[arrow] (tpl.south) -- (tpl.south |- gaff.north);
+    \draw[arrow] (prior.south) -- (prior.south |- gaff.north);
+    \draw[arrow] (coarse) -- (fine);
+    \draw[arrow] (fine) -- (aff);
+    \draw[arrow] (aff.south) -- ++(0,-0.5) -| (iter.north);
+    \draw[arrow] (basis) -- (iter);
+    \draw[arrow] (iter) -- (coef);
+    \draw[arrow] (coef) -- (sn);
+    \draw[arrow] (sn.south) -- ++(0,-0.5) -| (map.north);
+    \draw[arrow] (ra) -- (map);
+    \draw[arrow] (map) -- (interp);
+    \draw[arrow] (interp) -- (out);
+    \end{tikzpicture}
+    \caption[Spatial normalisation in SPM12]{Spatial normalisation as computed by the Old Normalise toolbox of SPM12~\cite{spm12oldnorm}. The transformation is estimated once from the mean image and then applied to every realigned volume.}
+    \label{fig:normalise-flow}
+    \end{figure}
+
+    \paragraph{Method and inputs.}
+    Normalisation is performed with the Old Normalise toolbox of SPM12, which implements the method of Ashburner and Friston~\cite{ashburner1999nonlinear, spm12oldnorm}. Two functions are used: \texttt{spm\_normalise} estimates the transformation, and \texttt{spm\_write\_sn} applies it. The transformation is estimated from the \textbf{mean realigned image} written during realignment (\cref{sec:realignment}), not from the individual volumes, because the mean has a much better signal-to-noise ratio and all volumes are already aligned with it. The target is the SPM12 EPI template, an image of average echo-planar contrast in MNI space. An EPI template is used because no structural scan is used in the pipeline, and matching the functional image to a template of the same contrast avoids registering between different image types. The estimated transformation is then applied to every realigned volume. \Cref{tab:normalise-settings} lists the settings.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Settings of \texttt{spm\_normalise} and \texttt{spm\_write\_sn}}
+        \label{tab:normalise-settings}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Setting} & \textbf{Meaning in SPM12~\cite{spm12oldnorm}} & \textbf{Value} \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Estimation (\texttt{spm\_normalise}), all SPM12 defaults}} \\
+            \texttt{smosrc} & Smoothing of the source image (FWHM) & 8\,mm \\
+            \texttt{smoref} & Smoothing of the template & 0\,mm \\
+            \texttt{regtype} & Prior used to regularise the affine step & \texttt{mni} \\
+            \texttt{cutoff} & Shortest wavelength of the cosine basis functions & 25\,mm \\
+            \texttt{nits} & Number of non-linear iterations & 16 \\
+            \texttt{reg} & Strength of the regularisation of the non-linear warp & 1 \\
+            Weighting & Images that weight parts of the source or template & None \\
+            \midrule
+            \multicolumn{3}{@{}l}{\textit{Writing (\texttt{spm\_write\_sn}), set by the pipeline}} \\
+            \texttt{interp} & Degree of the B-spline used for resampling & 4 \\
+            \texttt{vox} & Voxel size of the output; non-finite means that of the template & Template (2\,mm) \\
+            \texttt{bb} & Bounding box of the output; non-finite means that of the template & Template \\
+            \texttt{wrap} & Directions in which the image wraps around & None \\
+            \texttt{preserve} & Scale intensities to preserve total signal & No (default) \\
+            \texttt{prefix} & Prefix of the output files & \texttt{w} (default) \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    The pipeline calls \texttt{spm\_normalise} without a settings argument, so all estimation settings take their SPM12 default values. For the writing step, it passes only the interpolation degree, the wrapping and non-finite voxel size and bounding box; the remaining settings take their defaults, because SPM12 fills every setting that is not given from its configuration file~\cite{spm12oldnorm}.
+
+    \paragraph{Model of the transformation.}
+    The transformation maps each point $\mathbf{x}$ of the template to a point $\mathbf{y}$ of the source image. It combines a 12-parameter affine transformation with a smooth non-linear deformation~\cite{ashburner1999nonlinear}:
+    \begin{equation}
+        \mathbf{y} = \mathbf{M}\left( \mathbf{x} + \mathbf{u}(\mathbf{x}) \right),
+        \label{eq:norm-model}
+    \end{equation}
+    where $\mathbf{M}$ is the affine matrix and $\mathbf{u}(\mathbf{x})$ is the non-linear displacement. The affine part has the six rigid-body parameters of realignment (\cref{eq:rigid}) and, in addition, three scaling and three shear parameters, so that it can account for overall differences in brain size and shape. The non-linear part accounts for the remaining local differences. The transformation is estimated in two stages: first the affine part, then the non-linear part with the affine part held fixed.
+
+    \paragraph{Preparing the images.}
+    Before estimation, the source image is smoothed with a Gaussian kernel of 8\,mm full width at half maximum, and the template is used without further smoothing~\cite{spm12oldnorm}. The SPM12 templates are themselves smooth, so smoothing the source brings the two images to a similar level of detail, and it makes the matching criterion smoother and easier to optimise.
+
+    \paragraph{Affine registration.}
+    The affine parameters $\mathbf{p}$ are estimated by matching the smoothed source to the template in the least-squares sense, as in realignment, but with a prior on how much a brain is expected to be stretched or sheared. The matching term is the sum of squared differences between the template and the transformed, intensity-scaled source. Without a prior, a 12-parameter fit can produce implausible shapes when the images contain little information, for example near the edges of the field of view. SPM12 therefore adds a penalty based on the logarithm of the stretch of the transformation (its Hencky tensor). The penalty is the negative log of a multivariate normal prior whose mean and covariance were estimated from registrations of many brains to the ICBM templates; the \texttt{mni} setting selects this prior~\cite{ashburner1997incorporating, spm12oldnorm}. Each iteration solves
+    \begin{equation}
+        \Delta\mathbf{p} = \left( \frac{\boldsymbol{\alpha}}{\sigma^2} + \mathbf{H} \right)^{-1} \left( \frac{\boldsymbol{\beta}}{\sigma^2} - \mathbf{g} \right),
+        \label{eq:affreg}
+    \end{equation}
+    where $\boldsymbol{\alpha} = \mathbf{A}^{\top}\mathbf{A}$ and $\boldsymbol{\beta} = \mathbf{A}^{\top}\mathbf{r}$ are formed from the derivatives $\mathbf{A}$ and residuals $\mathbf{r}$ as in \cref{eq:gauss-newton}, $\sigma^2$ is the estimated residual variance, and $\mathbf{g}$ and $\mathbf{H}$ are the gradient and curvature of the prior penalty. The estimate balances the fit to the template against the prior: where the data are informative, the fit dominates; where they are not, the transformation stays close to a typical brain shape. Starting from the identity transformation, the parameters are first estimated with sampling points every 8\,mm, the larger of the two smoothing widths, and then refined with points every 4\,mm~\cite{spm12oldnorm}.
+
+    \paragraph{Non-linear registration.}
+    The displacement $\mathbf{u}$ in \cref{eq:norm-model} is described in each of the three directions as a weighted sum of smooth three-dimensional basis functions, the lowest-frequency functions of the discrete cosine transform (DCT)~\cite{ashburner1999nonlinear}:
+    \begin{equation}
+        u_d(\mathbf{x}) = \sum_{j=1}^{K} t_{d,j}\, b_j(\mathbf{x}), \qquad d \in \{x, y, z\},
+        \label{eq:dct-warp}
+    \end{equation}
+    where $b_j$ is the $j$-th basis function and $t_{d,j}$ its coefficient. The number of basis functions along each axis is the extent of the template divided by the cut-off of 25\,mm, rounded~\cite{spm12oldnorm}. The template covers $91 \times 109 \times 91$ voxels of 2\,mm, that is $182 \times 218 \times 182$\,mm, which gives $7 \times 9 \times 7 = 441$ basis functions per direction and $3 \times 441 = 1323$ coefficients in total. Only deformations smoother than about 25\,mm can therefore be represented; this keeps the problem small enough to solve and prevents the warp from following noise.
+
+    The coefficients $\mathbf{t}$ are estimated with 16 iterations of a regularised Gauss--Newton method. The matching term is again the sum of squared differences between the template and the warped, intensity-scaled source, and the regularisation penalises the bending energy of the deformation, so that sharply curved deformations are unlikely~\cite{ashburner1999nonlinear, spm12oldnorm}. Each iteration updates the coefficients as
+    \begin{equation}
+        \mathbf{t} \leftarrow \left( \boldsymbol{\alpha} + \lambda\, \mathbf{C}^{-1} \right)^{-1} \left( \boldsymbol{\alpha}\,\mathbf{t} + \boldsymbol{\beta} \right),
+        \label{eq:dct-update}
+    \end{equation}
+    where $\boldsymbol{\alpha}$ and $\boldsymbol{\beta}$ are formed as before from the derivatives with respect to the coefficients, $\mathbf{C}^{-1}$ is the bending-energy penalty matrix, and $\lambda$ is set by the regularisation setting (\texttt{reg} $= 1$) and the current residual variance. The result, together with the affine matrix, is saved in a parameter file \texttt{sn\_*.mat}, which the pipeline keeps for every scan so that the transformation can be reapplied or inspected~\cite{spm12oldnorm}.
+
+    \paragraph{Writing the normalised images.}
+    The estimated transformation is applied to every realigned volume by \texttt{spm\_write\_sn}. The output grid is that of the template: with the voxel size and bounding box given as non-finite values, SPM12 takes both from the template~\cite{spm12oldnorm}, which gives a grid of $91 \times 109 \times 91$ voxels of 2\,mm. Resampling works backwards from the output: for every voxel $\mathbf{x}$ of the output grid, \cref{eq:norm-model} gives the corresponding position $\mathbf{y}$ in the participant's image, and the intensity there is obtained by B-spline interpolation of degree 4. This guarantees that every output voxel receives exactly one value. Intensities are not rescaled by the local change in volume, so each voxel keeps the signal of the corresponding tissue. The normalised volumes are written with the prefix \texttt{w}, giving \texttt{wra*.nii}~\cite{spm12oldnorm}.
+
+    \paragraph{Match with the atlases.}
+    The Schaefer and Tian atlases used for parcellation (\cref{sec:parcellation}) are provided in MNI space on the same $91 \times 109 \times 91$ grid of 2\,mm. Because the normalised images are written on this grid, each atlas label can be applied directly to the voxel at the same position, without a further resampling step. The parcellation step checks that the image and atlas grids have the same dimensions and stops with an error otherwise.
+
+    \subsubsection{4. Spatial Smoothing}
+    \label{sec:smoothing}
+
+    The signal of a single voxel in a normalised \gls{rsfmri} image contains a large amount of random noise from the scanner and from physiological fluctuations, and the noise in neighbouring voxels is largely independent. The \gls{bold} signal of interest, in contrast, varies smoothly across the brain, because a region of neural activity is larger than one voxel of 2\,mm. Averaging each voxel with its neighbours therefore reduces the noise much more than the signal and increases the signal-to-noise ratio. Smoothing also reduces the effect of the residual misalignment between participants that remains after normalisation (\cref{sec:normalisation}): the smooth DCT deformation cannot match every fold of the cortex, and blurring the images makes the signal at a given position less dependent on the exact alignment. Spatial smoothing is applied to the normalised volumes, before they are divided into regions. \Cref{fig:smooth-flow} summarises the procedure; each step is described below.
+
+    \begin{figure}[H]
+    \centering
+    \begin{tikzpicture}[
+        blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                    minimum height=1.1cm, align=center, font=\small},
+        io/.style={blk, fill=white, thick},
+        group/.style={rectangle, draw, inner sep=0.2cm},
+        gtitle/.style={anchor=north east, font=\bfseries\small},
+        arrow/.style={-{Stealth}, thick},
+    ]
+    \def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
+
+    % inputs
+    \node[io] (fwhm) at (\xa, 0) {FWHM 6\,mm along $x$, $y$, $z$};
+    \node[io] (vox)  at (\xb, 0) {Voxel size from header (2\,mm)};
+
+    % kernel construction
+    \node[gtitle] (tk) at (\xr, -1.15) {Kernel construction};
+    \node[blk] (fv)    at (\xa, -2.4) {FWHM in voxels: $6/2 = 3$};
+    \node[blk] (sig)   at (\xb, -2.4) {\mbox{$\sigma = \mathrm{FWHM}/2.355$}\\\mbox{$\approx 1.27$ voxels}};
+    \node[blk] (kern)  at (\xc, -2.4) {Gaussian $*$ linear B-spline at $\pm 8$ voxels};
+    \node[blk] (norm)  at (\xd, -2.4) {17 weights, scaled to sum to one};
+    \node[group, fit=(tk)(fv)(norm)] (gk) {};
+
+    % per-volume convolution
+    \node[gtitle] (tv) at (\xr, -3.95) {Applied to every volume of the scan separately};
+    \node[io]  (in) at (\xa, -5.45) {Normalised volume of \texttt{wra*.nii}};
+    \node[blk] (cx) at (\xb, -5.45) {Convolve along $x$};
+    \node[blk] (cy) at (\xc, -5.45) {Convolve along $y$};
+    \node[blk] (cz) at (\xd, -5.45) {Convolve along $z$, truncated at the image edges};
+    \node[group, fit=(tv)(in)(cz)] (gv) {};
+
+    % output
+    \node[io] (out) at (\xd, -7.6) {Smoothed \texttt{swra*.nii}, to parcellation};
+
+    % flow
+    \draw[arrow] (fwhm) -- (fv);
+    \draw[arrow] (vox.south) -- ++(0,-0.4) -| ([xshift=0.9cm]fv.north);
+    \draw[arrow] (fv) -- (sig);
+    \draw[arrow] (sig) -- (kern);
+    \draw[arrow] (kern) -- (norm);
+    \draw[arrow] (norm.south) -- ++(0,-0.45) -| (cx.north);
+    \draw[arrow] (in) -- (cx);
+    \draw[arrow] (cx) -- (cy);
+    \draw[arrow] (cy) -- (cz);
+    \draw[arrow] (cz) -- (out);
+    \end{tikzpicture}
+    \caption[Spatial smoothing in SPM12]{Spatial smoothing as computed by SPM12~\cite{spm12smooth}. The three-dimensional Gaussian is applied as three one-dimensional convolutions, to each volume separately.}
+    \label{fig:smooth-flow}
+    \end{figure}
+
+    \paragraph{Method and inputs.}
+    Smoothing is performed with the SPM12 function \texttt{spm\_smooth}, which convolves each volume with a three-dimensional Gaussian kernel~\cite{spm12smooth}. The pipeline calls it once for each normalised scan as
+    \begin{center}
+        \texttt{spm\_smooth(P, Q, [6 6 6])}
+    \end{center}
+    where \texttt{P} is the normalised four-dimensional image \texttt{wra*.nii}, \texttt{Q} is the output file name, formed by adding the prefix \texttt{s}, and \texttt{[6 6 6]} is the width of the kernel along the three axes. \Cref{tab:smooth-settings} lists the settings.
+
+    \begin{table}[htbp]
+        \centering
+        \caption{Settings of \texttt{spm\_smooth}}
+        \label{tab:smooth-settings}
+        \begin{tabularx}{\textwidth}{@{}lXl@{}}
+            \toprule
+            \textbf{Setting} & \textbf{Meaning in SPM12~\cite{spm12smooth}} & \textbf{Value} \\
+            \midrule
+            \texttt{s} & Full width at half maximum of the Gaussian along $x$, $y$ and $z$, in millimetres & $6 \times 6 \times 6$\,mm \\
+            \texttt{dtype} & Data type of the output; 0 keeps that of the input & 0 (default) \\
+            \texttt{Q} & Output file; no prefix is added by SPM12 itself & \texttt{swra*.nii} \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+
+    \paragraph{Gaussian kernel and its width.}
+    A Gaussian kernel in three dimensions with the same width along every axis is
+    \begin{equation}
+        G(x, y, z) = \frac{1}{(2\pi\sigma^2)^{3/2}} \exp\!\left( -\frac{x^2 + y^2 + z^2}{2\sigma^2} \right),
+        \label{eq:gauss3d}
+    \end{equation}
+    where \gls{symb:sigma} is its standard deviation. The width of a smoothing kernel is usually stated as its full width at half maximum (FWHM), the distance between the two points at which the kernel falls to half of its peak value. Setting $G$ to half its maximum gives
+    \begin{equation}
+        \mathrm{FWHM} = 2\sqrt{2\ln 2}\;\sigma \approx 2.355\,\sigma .
+        \label{eq:fwhm}
+    \end{equation}
+    SPM12 first converts the FWHM from millimetres to voxels by dividing it by the voxel size, which it reads from the image header, and then converts it to a standard deviation with \cref{eq:fwhm}~\cite{spm12smooth}. For the 2\,mm voxels of the normalised images, a FWHM of 6\,mm is 3 voxels, and the standard deviation is $\sigma = 3 / 2.355 \approx 1.27$ voxels, or about 2.5\,mm. A FWHM of 6\,mm, three times the voxel size, is a common choice for \gls{rsfmri}: it reduces noise noticeably while keeping the blurring small compared with the size of the cortical and subcortical regions.
+
+    \paragraph{Discrete kernel used by SPM12.}
+    The image is known only at voxel centres, so the continuous Gaussian has to be turned into a short list of weights. SPM12 does not simply sample \cref{eq:gauss3d} at whole voxels. Instead, \texttt{spm\_smoothkern} computes, for each whole-voxel offset $n$, the Gaussian convolved with a triangular (first-degree B-spline) basis function~\cite{spm12smooth}:
+    \begin{equation}
+        k(n) = \int_{-1}^{1} \big( 1 - |u| \big)\, g(n - u)\, \mathrm{d}u, \qquad g(t) = \frac{1}{\sqrt{2\pi}\,\sigma} e^{-t^2 / (2\sigma^2)},
+        \label{eq:smoothkern}
+    \end{equation}
+    which treats the image as varying linearly between voxel centres rather than as a set of isolated points. The SPM12 documentation notes that this differs from the kernels of other packages mainly when the FWHM is small compared with the voxel size~\cite{spm12smooth}. The kernel is cut off at $\pm\operatorname{round}(6\sigma)$ voxels, beyond which its values are negligible, and its weights are divided by their sum so that they add up to one. For $\sigma \approx 1.27$ voxels, the cut-off is $\pm 8$ voxels, so each one-dimensional kernel has 17 weights and spans $\pm 16$\,mm. Because the weights add up to one, smoothing does not change the mean intensity of a uniform region.
+
+    \paragraph{Separable convolution.}
+    A Gaussian in three dimensions is the product of three one-dimensional Gaussians, one along each axis. The three-dimensional convolution can therefore be computed as three one-dimensional convolutions in turn, which needs $3 \times 17 = 51$ multiplications per voxel instead of $17^3 = 4913$. With the kernels $k_x$, $k_y$, $k_z$ of \cref{eq:smoothkern}, the smoothed intensity at voxel $(i, j, l)$ is
+    \begin{equation}
+        I_s(i, j, l) = \sum_{a=-8}^{8} \sum_{b=-8}^{8} \sum_{c=-8}^{8} k_x(a)\, k_y(b)\, k_z(c)\; I(i - a,\, j - b,\, l - c).
+        \label{eq:smooth-conv}
+    \end{equation}
+    SPM12 performs this convolution with its compiled function \texttt{spm\_conv\_vol}. A four-dimensional file is treated as a series of three-dimensional volumes, each of which is smoothed separately; smoothing acts only in space and never mixes different time points~\cite{spm12smooth}. At the top and bottom of the image, SPM12 assumes that no data exist outside the image, so the kernel is truncated there. The smoothed scan keeps the data type of the input and is written with the prefix \texttt{s}, giving \texttt{swra*.nii}, which is passed to parcellation (\cref{sec:parcellation}).
+
+\subsubsection{5. Atlas-Based Parcellation and Regional Time Series}
+\label{sec:parcellation}
+
+After smoothing, each scan is a four-dimensional image with one time series for each of the $91 \times 109 \times 91 = 902{,}629$ voxels of the template grid. Modelling connectivity between all pairs of voxels is not feasible, and single-voxel signals are noisy. Parcellation divides the brain into a fixed set of regions and replaces the voxels of each region by one average signal. The regions become the nodes of the brain graphs (\cref{sec:dl-framework}), and because every scan is divided by the same atlas in the same standard space, region $r$ refers to the same part of the brain in every participant. Averaging over the many voxels of a region also reduces the noise of the signal further.
+
+\paragraph{Atlases.}
+Two published atlases are combined, because no single atlas covers both the cortex and the subcortical structures at a suitable level of detail:
 \begin{itemize}
-    \item \textbf{sim($z_i, z_j$)}: A similarity measure (usually Cosine Similarity) between the embeddings of two samples.
-    \item \textbf{$\tau$ (Tau)}: The "temperature" parameter that controls how sensitive the model is to differences between samples.
+    \item \textbf{Schaefer-200}~\cite{schaefer2018local} divides the cerebral cortex into 200 regions, 100 in each hemisphere. The regions were derived from resting-state functional connectivity, so that the voxels within a region have similar signals, and each region is assigned to one of seven large-scale functional networks, including the \gls{dmn}. The version used is ordered by these seven networks and provided in the FSL MNI152 space on a 2\,mm grid.
+    \item \textbf{Tian S1}~\cite{tian2020topographic} divides the subcortex into 16 regions, eight in each hemisphere: hippocampus, amygdala, posterior and anterior thalamus, nucleus accumbens, globus pallidus, putamen and caudate nucleus. It was also derived from resting-state functional connectivity, and S1 is its coarsest scale. The 3\,T version in the same FSL MNI152 2\,mm space is used.
 \end{itemize}
+The subcortical atlas is needed because the hippocampus, one of the earliest structures affected in \gls{ad}, is not part of the cortical atlas. Together the two atlases give $200 + 16 = 216$ regions. Both atlas files and their label lists are stored with the pipeline in fixed, checksummed versions, so that every scan is parcellated with exactly the same regions. \Cref{fig:atlas} shows the combined atlas on the SPM12 EPI template, and \cref{app:regions} lists the regions by network.
 
-\subsection{Functional Connectivity Construction}
-Functional Connectivity Construction step transforms temporal brain signals into a structured network representation that captures statistical dependencies between different brain regions. Functional connectivity forms the spatial backbone of the brain graph, which is later used for spatio-temporal modeling and graph transformer-based classification. 
-Functional connectivity refers to the statistical relationship or synchronization between the activity of different brain regions over time. In resting-state fMRI (rs-fMRI), even when the brain is not performing any explicit task, different regions exhibit correlated fluctuations in their Blood Oxygen Level Dependent (BOLD) signals. Each Region of Interest (ROI) represents a node in the brain network. The interaction between the ROI time series defines the edges of the graph. The strength of interaction reflects functional similarity or communication between brain regions. Thus, functional connectivity allows the brain to be modeled as a complex interaction between rather than isolated regions.
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{src/images/figures/atlas_216.png}
+\caption[The 216-region atlas]{The 216-region atlas used for parcellation, shown on the SPM12 EPI template in MNI space. The 200 cortical regions of the Schaefer atlas~\cite{schaefer2018local} are coloured by their functional network, and the 16 subcortical regions of the Tian S1 atlas~\cite{tian2020topographic} by structure, with the left and right regions in the same colour. Axial and coronal slices show the left hemisphere on the left; coordinates are in millimetres.}
+\label{fig:atlas}
+\end{figure}
 
-\subsection{Spatio-Temporal Graph Attention Network}
-The Graph Attention Network (GAT) is a deep learning architecture designed to operate on graph-structured data \cite{velickovic2018gat}. Unlike traditional Graph Convolutional Networks (GCNs) that assign static weights to edges based on physical distance or simple correlation, GAT employs a self-attention mechanism. This allows the model to learn the relative importance of neighbors dynamically, effectively identifying the most diagnostic functional connections (edges) between brain regions (nodes) that differentiate Alzheimer’s patients from healthy controls. 
+\paragraph{Combining the atlases.}
+Each atlas is an image on the same grid as the normalised scans, in which every voxel holds the number of its region, or zero outside the atlas. The pipeline reads both images, rounds the values to whole numbers and merges them into a single label image $L$ with values from 0 to 216:
+\begin{equation}
+    L(\mathbf{v}) =
+    \begin{cases}
+        L_{\mathrm{S}}(\mathbf{v}) & \text{if } L_{\mathrm{S}}(\mathbf{v}) > 0, \\
+        L_{\mathrm{T}}(\mathbf{v}) + 200 & \text{if } L_{\mathrm{S}}(\mathbf{v}) = 0 \text{ and } L_{\mathrm{T}}(\mathbf{v}) > 0, \\
+        0 & \text{otherwise},
+    \end{cases}
+    \label{eq:atlas-merge}
+\end{equation}
+where $L_{\mathrm{S}}$ and $L_{\mathrm{T}}$ are the Schaefer and Tian labels at voxel $\mathbf{v}$. Regions 1--200 are therefore cortical and regions 201--216 subcortical. The two atlases share 74 voxels at the border between cortex and subcortex; by \cref{eq:atlas-merge}, these are assigned to the cortical region, so that every voxel belongs to at most one region. Before merging, the pipeline checks that the two atlases have the same grid dimensions.
 
-\textbf{Feature Transformation}: The input node features $h= \{h_1,\; h_2,\; \ldots,\;h_N\}$ are projected into a higher-level feature space using a shared linear transformation matrix W.
-\[
-    h_i'= {W} \times {h_i}
-\]
+\paragraph{Regional time series.}
+Let $V_r = \{\mathbf{v} : L(\mathbf{v}) = r\}$ be the set of voxels of region $r$ and $I_{\mathbf{v}}(t)$ the smoothed signal of voxel $\mathbf{v}$ in volume $t$. The signal of the region is the unweighted mean of its voxels,
+\begin{equation}
+    x_r(t) = \frac{1}{|V_r|} \sum_{\mathbf{v} \in V_r} I_{\mathbf{v}}(t), \qquad r = 1, \dots, 216, \quad t = 1, \dots, T,
+    \label{eq:roi-mean}
+\end{equation}
+where $|V_r|$ is the number of voxels in the region. Voxels with label 0, outside both atlases, are not used. The result for each scan is a matrix $\mathbf{X} \in \mathbb{R}^{216 \times T}$, with one row per region and one column per volume; for the scans used here, $T = 140$.
 
-\textbf{Attention Calculation}: For every connection between nodes i and j, the network computes an attention coefficient eij, representing the importance of node j's features to node i.
-\[
-    e_{ij} = a(h_i', h_j')\newline
-    E_{ij} = a({W}\times{h_i},{W}\times{h_j})
-\]
-where a is the attention mechanism (MLP).
+\paragraph{Checks.}
+The parcellation stops with an error, rather than produce a wrong result, in two cases: when the grid of the scan does not have the same dimensions as the atlas grid, and when any of the 216 regions contains no voxels, which would leave a region without a signal. The repetition time stored with the matrix is the one read from the DICOM headers (\cref{sec:slice-timing}), not the one in the NIfTI header, which is not reliably preserved by normalisation; if the two differ, a warning is printed.
 
-\textbf{Normalization}: A softmax function is applied to these coefficients to ensure they sum to 1 across all neighbors, making them comparable across the entire graph.
-\[
-    \alpha_{ij}= softmax_j(e_{ij}) = \frac{exp(e_{ij})}{\sum_{k\in N_i}exp(e_{ik})}
-\]
+\paragraph{Output.}
+The matrix $\mathbf{X}$ is saved together with the repetition time and passed to temporal filtering (\cref{sec:temporal-filtering}). After filtering, it forms the file that is used for training and that the web platform accepts (\cref{sec:web-platform}). The regions keep a fixed order, cortical regions 1--200 in the network order of the Schaefer atlas followed by the 16 subcortical regions, and the atlas label lists give each row its anatomical name and network, which are used to report explanations (\cref{sec:dl-framework}).
 
-\textbf{Weighted Aggregation}: The final representation of a node is computed as a weighted sum of the features of its neighbors, where the weights are determined by the learned attention coefficients.
-The output feature $h_i'$ for node i is generated by:
-\[
-    h_i'=\sigma(\sum_{j\in N_i}\alpha_{ij}Wh_j)
-\]
-where \gls{symb:alpha} is a non-linear activation function (e.g., ReLU or ELU).
+\subsubsection{6. Temporal Filtering}
+\label{sec:temporal-filtering}
 
-GAT solves following architectural issues:
-\begin{itemize}
-    \item Captures Topological Complexity: Traditional classifiers struggle with the non-Euclidean structure of the brain. GAT naturally treats the brain as a graph, preserving the connectivity patterns essential for diagnosing AD.
-    \item Biological Interpretability: By extracting the learned attention weights ($\alpha_(ij)$), our system can generate "Connectivity Heatmaps." These maps highlight the specific brain pathways that the model relies on for prediction, providing clinicians with evidence-based insights into where the neurodegeneration is most prominent.
-    \item Adaptive Feature Selection: In the MCI stage, connectivity changes can be subtle. The attention mechanism acts as a filter, automatically prioritizing connections that show the most statistically significant variance between classes while suppressing noisy or redundant edges.
-\end{itemize}
+Each regional signal from parcellation (\cref{sec:parcellation}) still contains fluctuations that are not related to neural activity. At the slow end, the scanner signal drifts over minutes because of instrumental instability and heating. At the fast end, the signal contains thermal noise and the effects of the heartbeat (about 1\,Hz) and breathing (about 0.3\,Hz). The spontaneous fluctuations that define resting-state functional connectivity are concentrated at low frequencies, roughly between 0.01 and 0.1\,Hz~\cite{biswal1995functional, fox2007spontaneous}. A band-pass filter keeps this range and removes the rest, so that the correlations computed from the filtered signals reflect mainly these fluctuations rather than drift or noise. \Cref{fig:bandpass-flow} summarises the procedure; each step is described below.
 
-
-
-\subsection{Graph transformer based classification}
-While GATs excel at aggregating local neighborhood information, a Graph Transformer utilizes global attention mechanisms to capture long-range dependencies across the entire brain graph. In Alzheimer’s disease, where global network integrity (e.g., the breakdown of the Default Mode Network) is as critical as local atrophy, the Transformer identifies complex, non-local connectivity patterns that traditional layers might miss. It allows every brain region to "attend" to every other region, regardless of their direct anatomical connectivity. 
-
-\textbf{Global Self-Attention}: Unlike spatial-constrained aggregation, the Transformer computes attention scores between all pairs of nodes (i,j) in the brain, allowing the model to learn global functional patterns \cite{vaswani2017attention}.
-The node features are projected into Queries(Q), Keys(K), and Values(V) using learnable matrices $W^Q, W^K, W^V$:
-\[
-    Attention(Q,K,V) = softmax(\frac{QK^T}{\sqrt{d_k}})V
-\]
-
-where $d_k$ is the scaling factor to stabilize gradients.
-
-\textbf{Positional Encoding}: Since graphs lack inherent order, the model injects structural information (e.g., via Laplacian Eigenmaps) so the Transformer understands the relative position of brain regions within the graph topology.
-
-\textbf{Classification Head}: The transformer output is passed to a Multi-Layer Perceptron (MLP) with a Softmax layer, which outputs the probability of a subject belonging to the "Normal," "MCI," or "AD" category.
-
-To maintain stability across deep layers, residual connections and layer normalization are applied:
-\[
-    LayerOutput= LayerNorm(h+MHA(h))\newline
-    FinalOutput= LayerNorm(LayerOutput+MLP(LayerOutput))
-\]
-
-The graph level representation \textit{$z_G$} is obtained via a readout function (e.g. global average pooling) and passed to the classifier: 
-\[
-    \hat{y}=softmax(MLP(z_G))
-\]
-
-
-\subsection{Explainable Architecture}
-Explainability is the bridge between the black box of deep learning and the clinical requirements of a neurologist. It answers the Why and How behind the model's label of a patient as having Alzheimer’s Disease. 
-Model achieves explainability through two distinct layers: 
-Spatial Interpretability: As the model uses a Graph Attention Network (GAT), the attention weights ($\alpha_{ij}$) assigned to every connection (edge) between brain regions can be accessed. If the model identifies an AD patient, it will assign high attention weights to the connections within the Default Mode Network (DMN), a known biomarker for Alzheimer's.
-
-Temporal Interpretability : Because a Temporal Transformer is used, the attention heads across the time-window sequence can be accessed. This reveals when in the resting-state scan the most pathological connectivity patterns occurred.
-
-
-\subsection{Training and Contrastive Learning}
-To mitigate overfitting on small clinical sample sizes, we incorporate a self-supervised Graph Contrastive Learning (GCL) regularizer. During training, each dynamic brain graph sequence is subjected to two stochastic augmentations (node attribute masking and edge perturbation), yielding a positive pair of spatiotemporal representations $z_i$ and $z_i^+$. Representations of different subjects in the same batch are treated as negative pairs $z_j$.
-We employ the InfoNCE loss function to maximize the mutual information of positive pairs while minimizing that of negative pairs:
-$$\mathcal{L}_{InfoNCE}=-\log\frac{\exp(\text{sim}(z_i,z_i^+)/\tau)}{\sum_j\exp(\text{sim}(z_i,z_j)/\tau)}$$
-where $\tau$ is a temperature hyperparameter, and $\text{sim}(u,v)$ is the cosine similarity.
-The joint multi-task objective function is formulated as:
-
-$$\mathcal{L}_{total}=\mathcal{L}_{CE}+\lambda\mathcal{L}_{InfoNCE}$$
-where $\mathcal{L}_{CE}$ is the standard cross-entropy classification loss, and $\lambda$ is a regularization hyperparameter scaling the contrastive objective to control the trade-off between task-specific classification and generalized feature learning~\cite{you2020graph}~\cite{velickovic2019deep}.
-
-
-
-
-\section{Web-Based Clinical Decision Support and Visualization Platform}
-The proposed system incorporates a web-based clinical decision support and visualization platform. This enables clinicians and researchers to interact with the Alzheimer's disease detection framework through a user-friendly interface. The platform serves as the bridge between the end user and the underlying deep learning model, facilitating scan submission, prediction retrieval, visualization, and report generation.
-
-The primary components of the architecture are the Frontend Layer, Backend Layer, AI Inference Layer, and Database Layer.
 \begin{figure}[H]
 \centering
 \begin{tikzpicture}[
-    block/.style={rectangle, draw, minimum width=3cm, minimum height=1cm, align=center},
-    groupbox/.style={rectangle, draw, inner sep=12pt},
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=2.85cm,
+                minimum height=1.1cm, align=center, font=\small},
+    io/.style={blk, fill=white, thick},
+    group/.style={rectangle, draw, inner sep=0.2cm},
+    gtitle/.style={anchor=north east, font=\bfseries\small},
     arrow/.style={-{Stealth}, thick},
-    darrow/.style={-{Stealth}, dashed, thick},
-    node distance=1.4cm and 4cm
 ]
+\def\xa{0} \def\xb{3.5} \def\xc{7.0} \def\xd{10.5} \def\xr{12.12}
 
-% Database
-\node[block, minimum width=2.8cm] (db) at (5, 0) {\textbf{Database}};
+% input
+\node[io] (tr) at (\xa, 0) {TR from DICOM headers};
 
-% Backend nodes
-\node[block] (preproc) at (9.5, -3) {Preprocessing};
-\node[block, below=1.4cm of preproc] (reportgen) {Report generation};
+% design
+\node[gtitle] (td) at (\xr, -1.15) {Filter design (\texttt{butter})};
+\node[blk] (nyq)  at (\xa, -2.4) {Nyquist frequency \mbox{$f_{\mathrm{N}} = 1/(2\,\mathrm{TR})$}};
+\node[blk] (fhi)  at (\xb, -2.4) {Upper cut-off \mbox{$\min(0.1, 0.95 f_{\mathrm{N}})$}};
+\node[blk] (wn)   at (\xc, -2.4) {Normalise cut-offs by $f_{\mathrm{N}}$};
+\node[blk] (bt)   at (\xd, -2.4) {Order-4 Butterworth band-pass: $\mathbf{b}$, $\mathbf{a}$};
+\node[group, fit=(td)(nyq)(bt)] {};
 
-\node[groupbox, fit=(preproc)(reportgen)] (backend) {};
-\node[font=\bfseries] at (backend.center) {Backend};
+% application
+\node[anchor=north west, font=\bfseries\small] (ta) at (-1.45, -3.95) {For each regional signal (\texttt{filtfilt})};
+\node[io]  (roi)  at (\xa, -5.45) {Regional signal $x_r(t)$, $T$ samples};
+\node[blk] (pad)  at (\xb, -5.45) {Odd extension, 15 samples at each end};
+\node[blk] (fwd)  at (\xc, -5.45) {Filter forward};
+\node[blk] (bwd)  at (\xd, -5.45) {Filter backward};
+\node[blk] (crop) at (\xd, -7.25) {Remove padding: $T$ samples, zero phase};
+\node[group, fit=(ta)(roi)(bwd)(crop)] {};
 
+% output
+\node[io, text width=6.4cm, anchor=north] (out) at ([xshift=-1.7cm, yshift=-0.75cm]crop.south) {\texttt{roi\_timeseries\_filtered.npz}\\$216 \times T$ matrix and TR};
 
-% Frontend nodes
-\node[block] (displayreport) at (2, -3) {display report};
-\node[block, below=1.4cm of displayreport] (brain3d) {3D brain render};
-
-\node[groupbox, fit=(displayreport)(brain3d),
-      label={[font=\bfseries]center:Frontend}] (frontend) {};
-
-% Model Inference nodes
-\node[block] (gan) at (9.5, -9.6) {GAT model};
-\node[block, below=1.4cm of gan] (transformer) {Transformer model};
-
-% Group box
-\node[groupbox, fit=(gan)(transformer)] (modelinf) {};
-
-% Title placed slightly ABOVE the top edge (no overlap)
-\node[font=\bfseries, anchor=south] 
-at ([yshift=2mm]modelinf.north) {Model Inference};
-
-% Arrow 1 (dashed): Frontend displayreport -> Backend preproc (upper dashed, going right)
-\draw[darrow] ([yshift=20pt]frontend.east) -- node[above, font=\small]{req(report)+post(img)} ([yshift=20pt]backend.west);
-
-% Arrow 2 (solid): Backend preproc -> Frontend displayreport (upper solid, going left)
-\draw[arrow] ([yshift=15pt]backend.west) -- node[below, font=\small]{image + report} ([yshift=15pt]frontend.east);
-
-% Arrow 3 (dashed): Frontend brain3d -> Backend reportgen (lower dashed, going right)
-\draw[darrow] ([yshift=-15pt]frontend.east) -- node[above, font=\small]{req (atlas data)} ([yshift=-15pt]backend.west);
-
-% Arrow 4 (solid): Backend reportgen -> Frontend brain3d (lower solid, going left)
-\draw[arrow] ([yshift=-20pt]backend.west) -- node[below, font=\small]{Response + Atlas Data} ([yshift=-20pt]frontend.east);
-
-% ---- Database connections ----
-
-% Backend to Database: dashed arrow going up-right
-\draw[darrow]
-    (backend.north) ++(0.5,0)
-    -- ++(0,2.05)
-    -- (db.east)
-    node[pos=0.25, above, font=\small]{Query req (atlas data)};
-
-% Database to Backend: solid arrow going down
-\draw[arrow] (db.south) -- ++(0,-0.6) -| 
-    node[above, font=\small, pos=0.3]{req(atlas data)} ($(backend.north) + (-0.3,0)$);
-
-% ---- Model Inference connections ----
-
-% Preprocessing to GAT (right side vertical connection)
-\draw[arrow] (preproc.east) -- ++(1,0) -- ++(0,-6.6) -- (gan.east);
-
-
-
-% Transformer to GAT
-\draw[arrow] (gan.south) -- (transformer.north);
-
-\draw[arrow]
-(transformer.west) -- ++(-1.5,0) |- (reportgen.west);
-
+% flow
+\draw[arrow] (tr) -- (nyq);
+\draw[arrow] (nyq) -- (fhi);
+\draw[arrow] (fhi) -- (wn);
+\draw[arrow] (wn) -- (bt);
+\draw[arrow] (bt.south) -- ++(0,-0.45) -| (fwd.north);
+\draw[arrow] (bt.south) -- (bwd.north);
+\draw[arrow] (roi) -- (pad);
+\draw[arrow] (pad) -- (fwd);
+\draw[arrow] (fwd) -- (bwd);
+\draw[arrow] (bwd) -- (crop);
+\draw[arrow] (crop.south) -- (crop.south |- out.north);
 \end{tikzpicture}
-\caption{Web-Based Clinical Decision Support and Visualization Platform Architecture}
+\caption[Band-pass filtering with SciPy]{Band-pass filtering of the regional signals with SciPy~\cite{scipysignal}. The filter is designed once per scan from its repetition time and applied forward and backward to every regional signal, which removes its phase shift.}
+\label{fig:bandpass-flow}
 \end{figure}
 
-\subsection{Frontend Layer}
-The frontend provides a web-based graphical user interface through which users can upload resting-state fMRI (rs-fMRI) scans and access analysis results. The interface includes a scan upload module for submitting neuroimaging data, a diagnostic dashboard, and an interactive brain visualization module. The dashboard serves for displaying predicted disease classes and confidence scores. The brain visualization module helps in exploring functional connectivity patterns. Additionally, a report viewer allows users to review and download generated clinical reports in PDF format.
+\paragraph{Position in the pipeline.}
+The filter is applied to the 216 regional signals, after parcellation, rather than to each of the 902,629 voxels. The two orders give the same result, because both the filter and the regional mean are linear operations applied in the same way at every time point: filtering the mean of a region's voxels equals the mean of the filtered voxels. Filtering after parcellation is therefore equivalent but needs about four thousand times fewer filter operations.
 
-\subsection{Backend Layer}
-The backend serves as the central processing and communication hub of the system. It manages incoming requests from the frontend, validates uploaded neuroimaging data, coordinates model inference, retrieves atlas information, and handles report generation. After receiving a scan, the backend forwards the processed graph representation to the trained Spatio-Temporal Graph Transformer model and subsequently returns prediction results and interpretability outputs to the frontend.
+\paragraph{Method and inputs.}
+The filter is designed and applied with the SciPy functions \texttt{scipy.signal.butter} and \texttt{scipy.signal.filtfilt}~\cite{scipysignal}. Its inputs are the $216 \times T$ matrix of regional signals and the repetition time read from the DICOM headers. \Cref{tab:bandpass-settings} lists the settings.
 
-\subsection{Database Layer}
-The database stores reference atlas information, uploaded scan metadata, prediction records, generated reports, and visualization data. The Schaefer atlas used for brain parcellation is maintained within the database and can be retrieved when required for visualization and analysis purposes. The database also enables prediction history tracking and efficient retrieval of previously generated reports.
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the band-pass filter}
+    \label{tab:bandpass-settings}
+    \begin{tabularx}{\textwidth}{@{}lXl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Meaning in SciPy~\cite{scipysignal}} & \textbf{Value} \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Design (\texttt{butter})}} \\
+        \texttt{N} & Order of the filter; a band-pass filter has order $2N$ & 2 (order 4) \\
+        \texttt{Wn} & Cut-off frequencies as fractions of the Nyquist frequency & $[0.01, f_{\mathrm{hi}}] / f_{\mathrm{N}}$ \\
+        \texttt{btype} & Type of filter & Band-pass \\
+        \texttt{output} & Form of the coefficients: numerator and denominator & \texttt{ba} (default) \\
+        \midrule
+        \multicolumn{3}{@{}l}{\textit{Application (\texttt{filtfilt})}} \\
+        \texttt{method} & Treatment of the edges of the signal & \texttt{pad} (default) \\
+        \texttt{padtype} & Type of extension at each end & \texttt{odd} (default) \\
+        \texttt{padlen} & Number of samples added at each end & $\min(15,\, T - 1)$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
-\subsection{Model Inference Layer}
-The model inference layer contains the trained Spatio-Temporal Graph Transformer responsible for Alzheimer's disease prediction. After receiving graph representations generated from rs-fMRI data, the model performs feature extraction, graph-based learning, and classification. The inference layer outputs the predicted disease category (CN, MCI, or AD), confidence scores, and explainability information such as attention weights and important brain regions.
+\paragraph{Cut-off frequencies.}
+A signal sampled every $\mathrm{TR}$ seconds can represent frequencies only up to the Nyquist frequency
+\begin{equation}
+    f_{\mathrm{N}} = \frac{1}{2\,\mathrm{TR}} .
+    \label{eq:nyquist}
+\end{equation}
+For $\mathrm{TR} = 3$\,s, $f_{\mathrm{N}} \approx 0.167$\,Hz. The lower cut-off is fixed at 0.01\,Hz, and the upper cut-off is
+\begin{equation}
+    f_{\mathrm{hi}} = \min\!\left( 0.1\,\mathrm{Hz},\; 0.95\, f_{\mathrm{N}} \right),
+    \label{eq:fhi}
+\end{equation}
+so that it always lies below the Nyquist frequency. For $\mathrm{TR} = 3$\,s, $0.95\,f_{\mathrm{N}} \approx 0.158$\,Hz, so the nominal 0.1\,Hz is used. The cap matters only for repetition times longer than 5\,s, for which $f_{\mathrm{N}}$ falls below 0.1\,Hz; for such scans the upper cut-off is lowered, and the band is narrower. If the upper cut-off would fall to 0.01\,Hz or below, which happens only for repetition times longer than about 50\,s, the signal is left unfiltered. SciPy expects the cut-offs as fractions of the Nyquist frequency~\cite{scipysignal}; for $\mathrm{TR} = 3$\,s these are $0.01 / 0.167 = 0.06$ and $0.1 / 0.167 = 0.6$.
+
+\paragraph{Butterworth filter.}
+A Butterworth filter has the flattest possible response in the pass band, so frequencies within the band are passed almost unchanged~\cite{scipysignal}. For a low-pass Butterworth filter of order $N$ with cut-off frequency $f_c$, the squared gain at frequency $f$ is
+\begin{equation}
+    |H(f)|^2 = \frac{1}{1 + (f / f_c)^{2N}} ,
+    \label{eq:butterworth}
+\end{equation}
+which equals one half at $f = f_c$, the point at which the gain has fallen to $1/\sqrt{2}$, or $-3$\,dB~\cite{scipysignal}. The band-pass filter is obtained from a low-pass prototype of order $N = 2$ by a standard frequency transformation, which places $-3$\,dB points at both cut-offs and doubles the order to 4. \texttt{butter} returns the filter as the coefficients $\mathbf{b}$ and $\mathbf{a}$ of the difference equation
+\begin{equation}
+    \sum_{k=0}^{4} a_k\, y[t-k] = \sum_{k=0}^{4} b_k\, x[t-k], \qquad a_0 = 1,
+    \label{eq:iir}
+\end{equation}
+in which each output sample $y[t]$ depends on the current and four previous input samples and on the four previous output samples. A filter with this feedback is called an infinite impulse response filter, and it achieves a sharp transition between pass band and stop band with few coefficients.
+
+\paragraph{Zero-phase filtering.}
+Applied once, \cref{eq:iir} delays different frequencies by different amounts, which would shift the regional signals in time relative to each other and distort their correlations. \texttt{filtfilt} avoids this by applying the filter twice: forward over the signal, and then backward over the result~\cite{scipysignal}. The backward pass reverses the phase shift of the forward pass, so the combined filter has zero phase and twice the order of the original~\cite{scipysignal}. Its frequency response is the product of the response and its complex conjugate,
+\begin{equation}
+    H_{\mathrm{ff}}(f) = H(f)\, \overline{H(f)} = |H(f)|^2 ,
+    \label{eq:filtfilt}
+\end{equation}
+which is real and non-negative. As a result, the gain at each cut-off is $1/2$, or $-6$\,dB, and frequencies outside the band are suppressed twice as strongly, in decibels, as by a single pass.
+
+\paragraph{Edges of the signal.}
+A recursive filter needs previous samples, which do not exist at the start of the signal, and filtering from zero would create a transient at both ends. \texttt{filtfilt} therefore extends the signal at both ends before filtering. With the odd extension used here, the added samples are the signal reflected about its end point, both in time and in value, which continues the local trend smoothly. In addition, the initial state of the filter on both passes is set to the steady state for a constant input equal to the end value of the extended signal~\cite{scipysignal}. The pipeline adds 15 samples at each end, the SciPy default of $3 \max(|\mathbf{a}|, |\mathbf{b}|) = 3 \times 5$, reduced to $T-1$ for very short scans. After filtering, the added samples are removed, so the output has the same $216 \times T$ shape as the input.
+
+\paragraph{Output.}
+The filtered matrix and the repetition time are saved together in a compressed NumPy file, \texttt{roi\_timeseries\_filtered.npz}, under the keys \texttt{roi\_timeseries} and \texttt{tr}. This file is the final product of preprocessing: it is used for training, and it is the format that the web platform accepts (\cref{sec:web-platform}). The repetition time is kept because the model resamples every scan to a common repetition time before dividing it into time windows (\cref{sec:dl-framework}).
+
+\section{Spatiotemporal Graph Transformer}
+\label{sec:dl-framework}
+
+\subsection{Model Overview}
+\label{sec:model-overview}
+
+The \gls{stgt} classifies a scan as \gls{nc}, \gls{mci} or \gls{ad} from the way its functional connectivity changes over time. Its input is the $216 \times T$ matrix of filtered regional signals produced by preprocessing (\cref{sec:preprocessing-pipeline}), together with the repetition time. \Cref{fig:model-overview} shows the stages of the model and the size of the data after each one, where $T'$ is the number of time windows in the scan. A scan of 140 volumes with a repetition time of 3\,s gives $T' = 23$ windows with the default settings.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, text width=5.6cm,
+                minimum height=0.95cm, align=center, font=\small},
+    io/.style={blk, fill=white, thick},
+    side/.style={blk, text width=3.3cm},
+    train/.style={side, dashed, fill=white},
+    group/.style={rectangle, draw, inner sep=0.3cm},
+    dims/.style={right, font=\footnotesize},
+    arrow/.style={-{Stealth}, thick},
+    tarrow/.style={-{Stealth}, thick, dashed},
+]
+\node[io]  (in)    at (0, 0)     {Regional signals and TR};
+\node[blk] (graph) at (0, -1.6)  {Dynamic graph construction};
+\node[blk] (gat)   at (0, -3.6)  {Spatial encoder: two-layer GATv2,\\shared by all windows};
+\node[blk] (trans) at (0, -5.2)  {Temporal Transformer: two layers,\\shared by all regions};
+\node[blk] (poolw) at (0, -6.8)  {Attention pooling over windows};
+\node[blk] (poolr) at (0, -8.4)  {Attention pooling over regions};
+\node[blk] (head)  at (0, -10.0) {Classification head};
+\node[io]  (prob)  at (0, -12.0) {Probabilities of NC, MCI and AD};
+
+\node[train] (proj) at (6.6, -10.0) {Projection head and contrastive loss};
+\node[side]  (gbig) at (6.6, -12.0) {GB-IG explanation};
+\node[group, fit=(gat)(head)(proj)] (model) {};
+\node[anchor=north east, font=\bfseries\small] at ([xshift=-0.1cm, yshift=-0.1cm]model.north east) {Trained end to end};
+
+\draw[arrow] (in)    -- node[dims] {$216 \times T$} (graph);
+\draw[arrow] (graph) -- node[dims, pos=0.35] {$T'$ graphs, each with $216$ nodes $\times$ $30$ features} (gat);
+\draw[arrow] (gat)   -- node[dims] {$T' \times 216 \times 32$} (trans);
+\draw[arrow] (trans) -- node[dims] {$T' \times 216 \times 32$} (poolw);
+\draw[arrow] (poolw) -- node[dims] {$216 \times 32$} (poolr);
+\draw[arrow] (poolr) -- node[dims] (zg) {$\mathbf{z}_G$: $32$} (head);
+\draw[arrow] (head)  -- node[dims, pos=0.65] {$3$ logits, softmax} (prob);
+\draw[tarrow] (zg.east) -| (proj.north);
+\draw[arrow] (prob) -- (gbig);
+\end{tikzpicture}
+\caption[Architecture of the STGT]{Architecture of the \gls{stgt}, with the size of the data for one scan after each stage. $T$ is the number of volumes and $T'$ the number of time windows. The dashed branch is used only during training.}
+\label{fig:model-overview}
+\end{figure}
+
+The scan is first converted into a sequence of brain graphs, one per time window. In each graph, the 216 nodes are brain regions, the node features are the 30 signal values of the region within the window, and the edges are the strongest correlations between regions. This step has no trainable parameters. The graphs are then processed in three stages:
+\begin{enumerate}
+    \item \textbf{Spatial encoding.} A graph attention network of the GATv2 type~\cite{velickovic2018gat, brody2022gatv2} processes each window separately. It updates the representation of every region from the regions connected to it, and describes each region in each window by a vector of 32 values.
+    \item \textbf{Temporal encoding.} A Transformer encoder~\cite{vaswani2017attention} processes each region separately. It takes the region's 23 window vectors as a sequence and relates the windows to one another, so that each vector also reflects how the region's connectivity develops over the scan.
+    \item \textbf{Pooling and classification.} Two attention pooling steps combine the vectors, first over the windows of each region and then over the regions, into one vector $\mathbf{z}_G$ that represents the whole scan. A small neural network converts $\mathbf{z}_G$ into the three class probabilities.
+\end{enumerate}
+
+Two design choices follow from the small number of labelled scans and the need for explanations. First, the same spatial encoder is used for every window and the same Transformer for every region, which keeps the model small: with the default settings it has about 115,000 trainable parameters. It also allows scans with different numbers of windows to be processed. Second, pooling is delayed until both encoders have finished. Each region and each window therefore keeps its own representation through most of the model, rather than being averaged away early, when a weak and localised change could be lost.
+
+The encoders, pooling and classification head are trained together. During training, a projection head also maps $\mathbf{z}_G$ to the space in which the contrastive loss is computed; it is not used for prediction. After training, \gls{gbig} attributes each prediction to the node features and edge weights of the input graphs, and therefore to regions, connections and time windows. The following subsections describe these parts in order.
 
 
-\subsection{Platform Workflow}
-The workflow begins when a user uploads an rs-fMRI scan through the web interface. The backend receives the input and initiates the preprocessing and analysis pipeline. The prepared graph representation is then sent to the AI inference layer for prediction.
+\subsection{Dynamic Graph Construction}
+\label{sec:graph-construction}
 
-Following model inference, diagnostic results, confidence scores, and explainability information are generated. These outputs are structured into a clinical report by the backend and returned to the frontend. Finally, the platform presents the classification results, brain visualizations, and downloadable report through an integrated dashboard, providing a comprehensive clinical decision support environment for Alzheimer's disease assessment.
+Functional connectivity is the statistical dependence between the signals of different brain regions, usually measured by their correlation. Static analyses compute one correlation matrix from the whole scan and so describe only the average connectivity. Connectivity also varies during a scan~\cite{hutchison2013dynamic, calhoun2014chronnectome}, and this variation is lost in the average. Dynamic graph construction keeps it by dividing the scan into overlapping time windows and building one graph per window. The result is the sequence of graphs that the model receives as input. The step is a fixed calculation without trainable parameters. \Cref{fig:graph-construction} illustrates it, and \cref{tab:graph-settings} lists its settings.
 
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize},
+    flow/.style={-{Stealth}, very thick},
+    win/.style={fill=orange!45, draw=orange!80!black},
+    posedge/.style={red!75!black, thick},
+    negedge/.style={blue!70!cyan, very thick, densely dashed},
+    roi/.style={circle, draw, fill=gray!25, inner sep=0pt, minimum size=0.2cm},
+]
+% shared example traces, 5 cm = 420 s
+\newcommand{\exampletraces}{%
+    \draw plot[domain=0:5, samples=140, smooth] ({\x}, {2.4 + 0.20*sin(deg(9.0*\x)) + 0.12*sin(deg(17*\x + 1))});
+    \draw plot[domain=0:5, samples=140, smooth] ({\x}, {1.6 + 0.18*sin(deg(9.0*\x + 0.5)) + 0.13*sin(deg(13*\x + 2))});
+    \draw plot[domain=0:5, samples=140, smooth] ({\x}, {0.4 + 0.19*sin(deg(7.0*\x + 2.5)) + 0.12*sin(deg(19*\x))});
+    \draw[-{Stealth}] (0, -0.1) -- (5.2, -0.1);
+    \node[note, below] at (2.5, -0.1) {time (420\,s)};
+}
 
-\section{Evaluation Metrics and Benchmarking}
-\subsection{Evaluation Metrics for Disease Classification}
-The performance of the proposed framework will be evaluated using standard classification metrics commonly used in neuroimaging and medical diagnosis tasks.
+% (a) signals
+\begin{scope}[shift={(1.35, 0)}]
+    \node[ptitle] at (-1.45, 4.1) {(a) Regional signals};
+    \node[note, anchor=west] at (-1.45, 3.55) {resampled to 3\,s and standardised};
+    \exampletraces
+    \node[note, left] at (0, 2.4) {region 1};
+    \node[note, left] at (0, 1.6) {region 2};
+    \node[note, left] at (-0.35, 1.05) {$\vdots$};
+    \node[note, left] at (0, 0.4) {region 216};
+\end{scope}
+
+% (b) windows: 90 s = 1.071 cm, 15 s = 0.179 cm
+\begin{scope}[shift={(8.4, 0)}]
+    \node[ptitle] at (-0.1, 4.1) {(b) Overlapping windows};
+    \fill[orange!20] (0, -0.1) rectangle (1.071, 2.8);
+    \fill[orange!20] (3.929, -0.1) rectangle (5, 2.8);
+    \exampletraces
+    \draw[win] (0, 2.85) rectangle (1.071, 2.97);
+    \draw[win] (0.179, 3.02) rectangle (1.250, 3.14);
+    \draw[win] (0.357, 3.19) rectangle (1.428, 3.31);
+    \draw[win] (3.929, 2.85) rectangle (5, 2.97);
+    \node[note] at (2.6, 3.08) {$\cdots$};
+    \node[note, anchor=west] at (-0.1, 3.6) {length 90\,s, step 15\,s};
+    \node[note, anchor=east] at (5.1, 3.2) {$w = 22$};
+\end{scope}
+
+% (c) correlation matrices
+\begin{scope}[shift={(0, -4.4)}]
+    \node[ptitle] at (-0.1, 2.5) {(c) Correlation matrix per window};
+    \foreach \ox/\ph/\lab in {0/0/0, 2.1/0.7/1, 4.75/3.1/22} {
+        \foreach \i in {1,...,8} {
+            \foreach \j in {1,...,8} {
+                \pgfmathsetmacro{\val}{100*sin(deg(1.7*\i*\j + 0.9*(\i+\j) + \ph))}
+                \pgfmathtruncatemacro{\mag}{0.8*abs(\val)}
+                \pgfmathtruncatemacro{\kind}{\i==\j ? 0 : (\val>0 ? 1 : 2)}
+                \ifcase\kind
+                    \fill[white] (\ox + 0.2*\j - 0.2, 1.8 - 0.2*\i) rectangle ++(0.2, 0.2);
+                \or
+                    \fill[red!\mag!white] (\ox + 0.2*\j - 0.2, 1.8 - 0.2*\i) rectangle ++(0.2, 0.2);
+                \or
+                    \fill[blue!\mag!white] (\ox + 0.2*\j - 0.2, 1.8 - 0.2*\i) rectangle ++(0.2, 0.2);
+                \fi
+            }
+        }
+        \draw (\ox, 0.2) rectangle ++(1.6, 1.6);
+        \node[note] at (\ox + 0.8, -0.1) {$w = \lab$};
+    }
+    \node at (4.22, 1.0) {$\cdots$};
+\end{scope}
+
+% (d) graph sequence
+\begin{scope}[shift={(8.4, -4.4)}]
+    \node[ptitle] at (-0.1, 2.5) {(d) Sequence of brain graphs};
+    \foreach \ox/\g in {0.7/a, 2.5/b, 4.75/c} {
+        \foreach \n in {1,...,8} {
+            \node[roi] (\g\n) at ({\ox + 0.7*cos(45*\n)}, {1.0 + 0.75*sin(45*\n)}) {};
+        }
+    }
+    \foreach \u/\v in {1/2, 2/4, 3/7, 5/6, 6/8, 1/5} { \draw[posedge] (a\u) -- (a\v); }
+    \foreach \u/\v in {2/7, 4/8} { \draw[negedge] (a\u) -- (a\v); }
+    \foreach \u/\v in {1/2, 2/4, 3/7, 5/6, 6/8, 3/5} { \draw[posedge] (b\u) -- (b\v); }
+    \foreach \u/\v in {1/7, 4/8} { \draw[negedge] (b\u) -- (b\v); }
+    \foreach \u/\v in {2/3, 1/4, 5/8, 6/7, 3/6, 4/5} { \draw[posedge] (c\u) -- (c\v); }
+    \foreach \u/\v in {2/6, 1/8} { \draw[negedge] (c\u) -- (c\v); }
+    \node[note] at (0.7, -0.1) {$G_0$};
+    \node[note] at (2.5, -0.1) {$G_1$};
+    \node[note] at (4.75, -0.1) {$G_{22}$};
+    \node at (3.63, 1.0) {$\cdots$};
+\end{scope}
+
+% flow between panels
+\draw[flow] (6.75, 1.4) -- (8.1, 1.4);
+\draw[flow] (10.9, -0.65) -- (10.9, -1.2) -- (3.2, -1.2) -- (3.2, -1.6);
+\draw[flow] (6.75, -3.4) -- node[note, above] {top 10} (8.1, -3.4);
+\end{tikzpicture}
+\caption[Dynamic graph construction]{Dynamic graph construction for a scan of 420\,s. Red marks positive and blue negative correlations; in the graphs, negative connections are dashed. The signals, matrices and graphs are schematic examples, not measured data, and only a few of the 216 regions are drawn.}
+\label{fig:graph-construction}
+\end{figure}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of dynamic graph construction}
+    \label{tab:graph-settings}
+    \begin{tabularx}{\textwidth}{@{}lXl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Meaning} & \textbf{Default} \\
+        \midrule
+        Common TR & Repetition time to which every scan is resampled & 3\,s \\
+        Window length & Duration of each time window & 90\,s ($L = 30$ volumes) \\
+        Window step & Time between the starts of successive windows & 15\,s ($S = 5$ volumes) \\
+        $k$ & Strongest connections selected by each region & 10 \\
+        Edge ranking & Quantity by which connections are ranked & Absolute correlation \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Resampling to a common repetition time.}
+ADNI scans were acquired with different repetition times. The same number of volumes would therefore cover different durations in different scans, and the node features would not be comparable. Every scan is first resampled to a repetition time of 3\,s by linear interpolation between neighbouring volumes; scans that already have this repetition time are left unchanged. Linear interpolation is sufficient here because the signals have been band-pass filtered to at most 0.1\,Hz (\cref{sec:temporal-filtering}), well below the Nyquist frequency of 0.167\,Hz of the new sampling grid. For scans with a longer repetition time, resampling adds volumes but no new information.
+
+\paragraph{Standardisation.}
+The signal of each region is then standardised over the whole scan,
+\begin{equation}
+    \tilde{x}_r(t) = \frac{x_r(t) - \mu_r}{\sigma_r},
+    \label{eq:zscore}
+\end{equation}
+where $\mu_r$ and $\sigma_r$ are the mean and standard deviation of region $r$ over time. This removes differences in signal level and amplitude between regions and scanners, which have no direct physiological meaning. It affects only the node features, because correlation does not depend on the mean or scale of a signal. A region with a constant signal is set to zero.
+
+\paragraph{Sliding windows.}
+The window length and step are defined in seconds and converted to volumes on the common grid, which gives $L = 30$ and $S = 5$. Window $w$ contains the volumes from $wS + 1$ to $wS + L$, for $w = 0, \dots, T' - 1$. The number of windows in a scan of $T$ resampled volumes is
+\begin{equation}
+    T' = \left\lfloor \frac{T - L}{S} \right\rfloor + 1 .
+    \label{eq:num-windows}
+\end{equation}
+For $T = 140$, this gives $T' = 23$. Successive windows share 25 of their 30 volumes, so connectivity is followed in small steps. Longer scans give more windows, which the model can process without change.
+
+\paragraph{Connectivity within a window.}
+For each window, the Pearson correlation between every pair of regions $i$ and $j$ is computed from their signals in that window:
+\begin{equation}
+    c_{ij}^{(w)} = \frac{\sum_{t} \big( \tilde{x}_i(t) - \bar{x}_i^{(w)} \big) \big( \tilde{x}_j(t) - \bar{x}_j^{(w)} \big)}
+    {\sqrt{\sum_{t} \big( \tilde{x}_i(t) - \bar{x}_i^{(w)} \big)^2}\; \sqrt{\sum_{t} \big( \tilde{x}_j(t) - \bar{x}_j^{(w)} \big)^2}} ,
+    \label{eq:window-corr}
+\end{equation}
+where the sums run over the volumes of window $w$ and $\bar{x}_i^{(w)}$ is the mean of region $i$ in that window. The result is a symmetric $216 \times 216$ matrix with values between $-1$ and $1$. The diagonal is set to zero, as is any correlation that is undefined because a region has a constant signal.
+
+\paragraph{Selecting the edges.}
+A graph with all $216 \times 215 / 2 = 23{,}220$ connections would be dominated by weak correlations, many of which are due to noise. Each region therefore selects the $k = 10$ regions with which its correlation is strongest in absolute value. Ranking by absolute value keeps strong negative correlations as well as positive ones. Two regions $i$ and $j$ are connected if either has selected the other:
+\begin{equation}
+    (i, j) \in E_w \iff j \in \mathcal{K}_w(i) \;\text{ or }\; i \in \mathcal{K}_w(j),
+    \label{eq:topk-edges}
+\end{equation}
+where $\mathcal{K}_w(i)$ is the set of regions selected by region $i$ in window $w$. The graph is therefore undirected, and every region has at least 10 connections. Each graph has between 1,080 and 2,160 connections, or about 5--9\% of all possible ones. Selecting a fixed number per region, rather than applying one correlation threshold to the whole matrix, ensures that no region is left unconnected.
+
+\paragraph{Output.}
+Each window becomes a graph $G_w = (V, E_w, \mathbf{X}_w, \mathbf{c}_w)$, in which
 \begin{itemize}
-    \item Accuracy: Measures the overall percentage of correctly classified samples.
-    \item Precision: Evaluates the proportion of positive predictions that are correct.
-    \item Recall (Sensitivity): Measures the ability of the model to correctly identify Alzheimer's Disease and Mild Cognitive Impairment cases.
-    \item F1-Score: Provides a balanced measure of precision and recall, particularly useful for imbalanced datasets.
-    \item Specificity: Measures the ability of the model to correctly identify healthy control subjects.
-    \item Area Under the ROC Curve (AUC-ROC): Evaluates the discriminative capability of the model across different classification thresholds.
-    \item Confusion Matrix: Provides detailed insight into classification performance across AD, MCI, and Normal Control categories.
+    \item the nodes $V$ are the 216 regions, the same in every window and scan;
+    \item the node features $\mathbf{X}_w \in \mathbb{R}^{216 \times 30}$ are the standardised signals of the regions within the window;
+    \item the edges $E_w$ are the selected connections, which can differ from window to window;
+    \item the edge weights $\mathbf{c}_w$ are the correlations of the selected connections, with their sign.
+\end{itemize}
+A scan is represented by the sequence $\mathcal{G} = (G_0, \dots, G_{T'-1})$. The settings are saved with the trained model and reused for every new scan, so that training and prediction use identical graphs. The procedure is given step by step in \cref{alg:dynamic_graph}.
+
+\subsection{Spatial Encoder}
+\label{sec:spatial-encoder}
+
+Each graph from the previous step describes a region only by its own signal and its connections. The spatial encoder combines the two: it updates the representation of every region using the regions connected to it, so that the representation also reflects the region's place in the network. Not all connections are equally useful for this. A graph attention network~\cite{velickovic2018gat} learns how much each region should take from each of its neighbours, instead of giving all neighbours the same weight. The encoder processes each time window separately; changes over time are handled by the next stage. \Cref{fig:spatial-encoder} shows how one region is updated and how the layers are arranged.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small},
+    stepbox/.style={blk, text width=5.6cm, minimum height=0.8cm},
+    headbox/.style={blk, text width=1.3cm, minimum height=0.46cm, inner sep=1pt, font=\footnotesize},
+    iobox/.style={blk, fill=white, thick},
+    roi/.style={circle, draw, fill=gray!20, minimum size=0.75cm, inner sep=0pt, font=\small},
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    msg/.style={-{Stealth}, orange!85!black},
+]
+% (a) update of one region
+\node[ptitle] at (0, 0) {(a) Update of one region in one head};
+\node[roi, fill=orange!35, thick] (ci) at (3.0, -3.0) {$i$};
+\node[roi] (n1) at (0.9, -2.0) {$j_1$};
+\node[roi] (n2) at (3.0, -1.0) {$j_2$};
+\node[roi] (n3) at (5.1, -2.0) {$j_3$};
+\node[roi] (n4) at (0.9, -4.2) {$j_4$};
+\draw[msg, line width=2.8pt] (n1) -- node[note, black, above, pos=0.6] {0.35} (ci);
+\draw[msg, line width=0.8pt] (n2) -- node[note, black, right, pos=0.4] {0.10} (ci);
+\draw[msg, line width=2.0pt] (n3) -- node[note, black, above, pos=0.6] {0.25} (ci);
+\draw[msg, line width=0.8pt] (n4) -- node[note, black, below, pos=0.6] {0.10} (ci);
+\draw[msg, line width=1.6pt] (ci) to[out=-70, in=-10, looseness=6] node[note, black, right] {0.20 (itself)} (ci);
+
+\node[stepbox, iobox] (feat)  at (10.6, -0.9) {Features $\mathbf{h}_i$, $\mathbf{h}_j$ and correlation $c_{ij}$};
+\node[stepbox] (score) at (10.6, -2.1) {Score $s_{ij}$ (\cref{eq:gat-score})};
+\node[stepbox] (soft)  at (10.6, -3.3) {Softmax: weights $\alpha_{ij}$, sum 1 (\cref{eq:gat-softmax})};
+\node[stepbox, iobox] (upd) at (10.6, -4.5) {Weighted sum $\mathbf{h}_i'$ (\cref{eq:gat-update})};
+\draw[arrow] (feat) -- (score);
+\draw[arrow] (score) -- (soft);
+\draw[arrow] (soft) -- (upd);
+
+% (b) layers
+\node[ptitle] at (0, -5.9) {(b) Arrangement of the two layers};
+\node[iobox, text width=1.1cm, minimum height=1.0cm] (inp) at (0.75, -8.2) {Input\\30};
+\foreach \k/\y in {1/-7.3, 2/-7.9, 3/-8.5, 4/-9.1} {
+    \node[headbox] (p\k) at (3.1, \y) {head \k};
+    \node[headbox] (q\k) at (8.5, \y) {head \k};
+}
+\node[blk, text width=1.75cm, minimum height=1.5cm] (norma) at (5.8, -8.2) {Layer norm., ELU, dropout};
+\node[blk, text width=1.75cm, minimum height=1.5cm] (normb) at (11.2, -8.2) {Layer norm., ELU};
+\node[iobox, text width=1.1cm, minimum height=1.0cm] (outp) at (13.5, -8.2) {Output\\32};
+\foreach \k in {1,...,4} {
+    \draw[-{Stealth}] (inp.east) -- (p\k.west);
+    \draw[-{Stealth}] (p\k.east) -- (norma.west);
+    \draw[-{Stealth}] (norma.east) -- (q\k.west);
+    \draw[-{Stealth}] (q\k.east) -- (normb.west);
+}
+\draw[arrow] (normb) -- (outp);
+\node[note] at (3.1, -6.75) {\textbf{Layer 1}};
+\node[note] at (8.5, -6.75) {\textbf{Layer 2}};
+\node[note] at (3.1, -9.8) {$4 \times 64$ values,\\joined to 256};
+\node[note] at (8.5, -9.8) {$4 \times 32$ values,\\averaged to 32};
+\end{tikzpicture}
+\caption[Spatial encoder]{The spatial encoder. (a)~Region $i$ takes a weighted sum over its neighbours and itself; thicker arrows mean larger attention weights. The weights and the number of neighbours are examples; in the model, every region has at least 10 neighbours. (b)~Numbers give the features per region.}
+\label{fig:spatial-encoder}
+\end{figure}
+
+\paragraph{Layers and settings.}
+The encoder uses GATv2~\cite{brody2022gatv2}, a revised form of the graph attention network, as implemented in PyTorch Geometric~\cite{fey2019pyg}. In the original network, the order in which neighbours are ranked by attention is the same for every region. GATv2 removes this restriction, so that each region can rank its neighbours differently. This matters here, because a connection that is informative for one region need not be informative for another. The encoder has two layers, whose settings are listed in \cref{tab:gat-settings}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the spatial encoder}
+    \label{tab:gat-settings}
+    \begin{tabularx}{\textwidth}{@{}Xll@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Layer 1} & \textbf{Layer 2} \\
+        \midrule
+        Input features per region & 30 & 256 \\
+        Attention heads & 4 & 4 \\
+        Output features per head & 64 & 32 \\
+        Combination of the heads & Concatenated & Averaged \\
+        Output features per region & 256 & 32 \\
+        After the layer & Layer normalisation, ELU, dropout & Layer normalisation, ELU \\
+        Dropout probability (features) & 0.2 & -- \\
+        Dropout probability (attention weights) & 0.2 & 0.2 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Attention scores.}
+Let $\mathbf{h}_i$ be the features of region $i$ at the input of a layer; in the first layer, these are the 30 signal values of the region in the window. For every region $j$ connected to region $i$, the layer computes a score
+\begin{equation}
+    s_{ij} = \mathbf{a}^{\top}\, \mathrm{LeakyReLU}\!\left( \mathbf{W}_{\mathrm{r}} \mathbf{h}_i + \mathbf{W}_{\mathrm{s}} \mathbf{h}_j + \mathbf{w}_{\mathrm{e}}\, c_{ij} \right),
+    \label{eq:gat-score}
+\end{equation}
+where $\mathbf{W}_{\mathrm{r}}$ and $\mathbf{W}_{\mathrm{s}}$ are learned matrices applied to the receiving and the sending region, $c_{ij}$ is the correlation between the two regions, $\mathbf{w}_{\mathrm{e}}$ is a learned vector that brings the correlation into the score, and $\mathbf{a}$ is a learned vector that reduces the result to one number. LeakyReLU passes positive values unchanged and multiplies negative values by 0.2. The score therefore depends on the signals of both regions and on the strength and sign of their connection. Constant bias terms are omitted from the equations for clarity.
+
+Each region is also connected to itself, so that it keeps part of its own information. The connection weight of this self-loop is the mean weight of the region's other connections.
+
+\paragraph{Normalisation and update.}
+The scores of each region are converted into attention weights with the softmax function,
+\begin{equation}
+    \alpha_{ij} = \frac{\exp(s_{ij})}{\sum_{k \in \mathcal{N}(i) \cup \{i\}} \exp(s_{ik})},
+    \label{eq:gat-softmax}
+\end{equation}
+where $\mathcal{N}(i)$ is the set of regions connected to region $i$. The weights are positive and add up to one for each region. The new representation of the region is the weighted sum of the transformed features of its neighbours and itself:
+\begin{equation}
+    \mathbf{h}_i' = \sum_{j \in \mathcal{N}(i) \cup \{i\}} \alpha_{ij}\, \mathbf{W}_{\mathrm{s}} \mathbf{h}_j .
+    \label{eq:gat-update}
+\end{equation}
+
+\paragraph{Multiple heads.}
+Each layer applies \cref{eq:gat-score,eq:gat-softmax,eq:gat-update} four times in parallel, with separate learned parameters. Each of these attention heads can focus on a different kind of relationship. In the first layer, the four outputs of 64 values are joined into one vector of 256 values. In the second layer, the four outputs of 32 values are averaged, which gives the final size of 32.
+
+\paragraph{Between the layers.}
+After each layer, layer normalisation brings the features of each region to a common scale, which makes training more stable, and the exponential linear unit (ELU) makes the transformation non-linear. During training, dropout sets a random 20\% of the features between the layers and of the attention weights to zero, which reduces overfitting. With one layer, a region receives information only from the regions directly connected to it; with two layers, it also receives information from the neighbours of those regions.
+
+\paragraph{Shared use across windows and scans.}
+The same encoder, with the same parameters, is applied to every window of every scan. A region's representations in different windows can therefore be compared directly, which the Temporal Transformer relies on. For efficiency, all windows in a training batch are joined into one large graph whose parts are not connected to each other, which gives the same result as processing them one at a time. Scans with fewer windows than the longest scan in the batch are filled up with zeros, and a mask records which windows are real so that the later stages ignore the rest.
+
+\paragraph{Output.}
+The encoder describes each region in each window by a vector of 32 values. For one scan, the output has the size $T' \times 216 \times 32$, with $T' = 23$ for a scan of 140 volumes. The encoder holds about 83,000 of the model's 115,000 parameters. Its steps are summarised in \cref{alg:spatial_gat}.
+
+\subsection{Temporal Transformer}
+\label{sec:temporal-transformer}
+
+The spatial encoder describes each region separately in every window and has no information about the order of the windows or the changes between them. The Temporal Transformer adds this information. For each region, it takes the sequence of window representations and updates each one using all the others, so that the result reflects how the region's connectivity develops during the scan. A Transformer encoder~\cite{vaswani2017attention} is used because its attention mechanism relates any two windows directly, however far apart they are, and does not need to pass information step by step along the sequence. This stage is what distinguishes the model from methods based on static connectivity. \Cref{fig:temporal-transformer} shows the direction of the attention and the structure of the layers.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=1.55cm, minimum height=1.0cm, inner sep=2pt},
+    iobox/.style={blk, fill=white, thick},
+    cell/.style={rectangle, draw, fill=gray!10, minimum width=0.62cm, minimum height=0.5cm, inner sep=0pt},
+    hot/.style={cell, fill=orange!40, thick},
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    msg/.style={-{Stealth}, orange!85!black},
+]
+% (a) one sequence per region
+\node[ptitle] at (0, 0) {(a) One sequence per region};
+\foreach \x/\w in {2.0/0, 2.75/1, 3.5/2, 5.3/22} {
+    \node[note] at (\x, -0.65) {\w};
+    \node[cell] at (\x, -1.2) {};
+    \node[hot]  at (\x, -1.95) {};
+    \node[cell] at (\x, -3.4) {};
+}
+\foreach \y in {-0.65, -1.2, -1.95, -3.4} { \node[note] at (4.4, \y) {$\cdots$}; }
+\node[note, anchor=east] at (1.55, -0.65) {window};
+\node[note, anchor=east] at (1.55, -1.2) {region 1};
+\node[note, anchor=east] at (1.55, -1.95) {region 2};
+\node[note] at (1.0, -2.6) {$\vdots$};
+\node[note, anchor=east] at (1.55, -3.4) {region 216};
+\draw[{Stealth}-{Stealth}, thick, orange!85!black] (1.75, -2.4) -- node[note, black, below] {attention} (5.55, -2.4);
+
+% (b) attention of one window
+\node[ptitle] at (7.2, 0) {(b) Update of window 2 in one head};
+\foreach \x/\w/\k in {8.4/0/a, 9.6/1/b, 10.8/2/c, 13.2/22/d} {
+    \node[hot] (in\k) at (\x, -3.1) {};
+    \node[note] at (\x, -3.6) {\w};
+}
+\node[note] at (12.0, -3.1) {$\cdots$};
+\node[hot, fill=orange!75] (upd) at (10.8, -1.0) {};
+\node[note, right] at (11.15, -1.0) {updated window 2};
+\draw[msg, line width=0.9pt] (ina.north) -- node[note, black, above left, pos=0.4] {0.15} (upd);
+\draw[msg, line width=2.0pt] (inb.north) -- node[note, black, right, pos=0.22] {0.25} (upd);
+\draw[msg, line width=2.6pt] (inc.north) -- node[note, black, right, pos=0.3] {0.30} (upd);
+\draw[msg, line width=0.7pt] (ind.north) -- node[note, black, right, pos=0.35] {0.10} (upd);
+\node[note] at (10.8, -4.1) {input windows of one region};
+
+% (c) layers
+\node[ptitle] at (0, -5.1) {(c) Processing of one sequence};
+\node[iobox] (hin) at (0.9, -7.2) {Window vectors};
+\node[circle, draw, thick, inner sep=1pt, font=\small] (add) at (2.5, -7.2) {$+$};
+\node[blk] (pe) at (2.5, -8.7) {Positional encoding};
+\node[blk] (mha) at (4.7, -7.2) {Self-\\attention,\\4 heads};
+\node[blk] (na) at (6.85, -7.2) {Add, layer norm.};
+\node[blk] (ffn) at (9.2, -7.2) {Feed-\\forward\\network};
+\node[blk] (nb) at (11.35, -7.2) {Add, layer norm.};
+\node[iobox] (hout) at (13.5, -7.2) {Output vectors};
+\draw[arrow] (hin) -- (add);
+\draw[arrow] (pe) -- (add);
+\draw[arrow] (add) -- (mha);
+\draw[arrow] (mha) -- (na);
+\draw[arrow] (na) -- (ffn);
+\draw[arrow] (ffn) -- (nb);
+\draw[arrow] (nb) -- (hout);
+\draw[arrow] (3.55, -7.2) -- (3.55, -8.1) -- (6.85, -8.1) -- (na.south);
+\draw[arrow] (8.02, -7.2) -- (8.02, -8.1) -- (11.35, -8.1) -- (nb.south);
+\node[note] at (5.2, -8.32) {residual};
+\node[note] at (9.7, -8.32) {residual};
+\draw[dashed] (3.4, -5.8) rectangle (12.35, -8.6);
+\node[note, anchor=north east] at (12.3, -5.85) {\textbf{2 layers}};
+\end{tikzpicture}
+\caption[Temporal Transformer]{The Temporal Transformer. (a)~Attention runs along the windows of one region, never between regions. (b)~The updated window is a weighted sum over all windows of the scan; the weights are examples, and the windows not drawn hold the rest. (c)~The dashed part is applied twice, with separate parameters.}
+\label{fig:temporal-transformer}
+\end{figure}
+
+\paragraph{Input and settings.}
+The output of the spatial encoder, of size $T' \times 216 \times 32$, is rearranged into 216 sequences, one per region, each with $T'$ vectors of 32 values. The sequences are processed independently by the same Transformer, so its parameters are shared by all regions. Attention therefore runs across \emph{time windows} and not across regions; relationships between regions are handled by the spatial encoder. \Cref{tab:transformer-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of the Temporal Transformer}
+    \label{tab:transformer-settings}
+    \begin{tabularx}{\textwidth}{@{}Xl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Size of each window vector, $D$ & 32 \\
+        Number of layers & 2 \\
+        Attention heads per layer & 4, each of size $d_k = 8$ \\
+        Hidden size of the feed-forward network & 128 \\
+        Activation function & GELU \\
+        Position of layer normalisation & After each residual connection \\
+        Dropout probability & 0.2 \\
+        Positional encoding & Sinusoidal, fixed \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Positional encoding.}
+Attention treats its input as an unordered set, so the position of each window must be added explicitly. A fixed vector that depends only on the position $w = 0, \dots, T'-1$ is added to the representation of window $w$. Its elements are sine and cosine waves of different frequencies~\cite{vaswani2017attention}:
+\begin{equation}
+    \mathrm{PE}(w, 2m) = \sin\!\left( \frac{w}{10000^{2m/D}} \right), \qquad
+    \mathrm{PE}(w, 2m+1) = \cos\!\left( \frac{w}{10000^{2m/D}} \right),
+    \label{eq:positional-encoding}
+\end{equation}
+for $m = 0, \dots, D/2 - 1$. Every position receives a different pattern. Because the window step is 15\,s for every scan, the position also corresponds to the same time since the start in every scan.
+
+\paragraph{Self-attention across windows.}
+Let $\mathbf{H} \in \mathbb{R}^{T' \times 32}$ contain the window vectors of one region, including the positional encoding. Each attention head computes three projections, the queries $\mathbf{Q} = \mathbf{H}\mathbf{W}^Q$, the keys $\mathbf{K} = \mathbf{H}\mathbf{W}^K$ and the values $\mathbf{V} = \mathbf{H}\mathbf{W}^V$, with learned matrices, and combines them as
+\begin{equation}
+    \mathrm{Attention}(\mathbf{Q}, \mathbf{K}, \mathbf{V}) = \operatorname{softmax}\!\left( \frac{\mathbf{Q}\mathbf{K}^{\top}}{\sqrt{d_k}} \right) \mathbf{V} .
+    \label{eq:temporal-attention}
+\end{equation}
+The softmax gives a $T' \times T'$ matrix of weights. Row $w$ states how much window $w$ takes from every window of the scan, and its values add up to one. Dividing by $\sqrt{d_k}$ keeps the scores in a range in which the softmax can be trained well. Every window can attend to both earlier and later windows, since the whole scan is available when a prediction is made. The outputs of the four heads, of eight values each, are joined to 32 values and passed through a final learned matrix.
+
+\paragraph{Layer structure.}
+Each of the two layers applies self-attention (MHA) and then a small feed-forward network (FFN) to every window vector:
+\begin{align}
+    \mathbf{H}' &= \mathrm{LayerNorm}\big( \mathbf{H} + \mathrm{MHA}(\mathbf{H}) \big), \label{eq:encoder-mha} \\
+    \mathbf{H}'' &= \mathrm{LayerNorm}\big( \mathbf{H}' + \mathrm{FFN}(\mathbf{H}') \big). \label{eq:encoder-ffn}
+\end{align}
+The feed-forward network expands each vector from 32 to 128 values, applies the GELU activation function and reduces it to 32 values again. The residual connections, which add the input of each part to its output, preserve the original information and make training easier. Layer normalisation keeps the values in a stable range. Dropout is applied during training inside the attention, inside the feed-forward network and to the output of both parts.
+
+\paragraph{Scans of different length.}
+Scans with fewer windows than the longest scan in a training batch contain padded windows (\cref{sec:spatial-encoder}). The mask from the spatial encoder excludes them from the attention, so that no real window takes information from them, and their outputs are set to zero.
+
+\paragraph{Output.}
+The output has the same size as the input, $T' \times 216 \times 32$, but every vector now also carries information from the other windows of the same region. The stage has about 25,000 parameters, and its steps are summarised in \cref{alg:temporal_transformer}. No averaging over windows or regions takes place here; this is left to the next stage.
+
+\subsection{Attention Pooling and Classification}
+\label{sec:pooling-classification}
+
+The Temporal Transformer gives one vector of 32 values for each of the 216 regions in each of the $T'$ windows. A prediction for the whole scan requires a single vector of fixed size, whatever the number of windows. The model obtains it by pooling first over windows and then over regions, and passes the result to a small classification network. This is the first point at which the separate vectors of the windows and regions are reduced to fewer vectors, so both encoders work with the full detail of the data. \Cref{tab:pooling-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Settings of pooling and classification}
+    \label{tab:pooling-settings}
+    \begin{tabularx}{\textwidth}{@{}Xl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Hidden size of each scoring network & 32, tanh activation \\
+        Pooling over windows & $T' \times 216 \times 32 \rightarrow 216 \times 32$ \\
+        Pooling over regions & $216 \times 32 \rightarrow 32$ \\
+        Layers of the classification head & $32 \rightarrow 64 \rightarrow 3$, ReLU activation \\
+        Dropout probability in the classification head & 0.3 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Attention pooling.}
+Averaging would give every window and every region the same influence, although some may be more informative than others. Attention pooling learns how much each one should contribute. For a set of vectors $\mathbf{h}_1, \dots, \mathbf{h}_n$, a small network first gives each vector a score,
+\begin{equation}
+    u_k = \mathbf{v}^{\top} \tanh\!\left( \mathbf{W} \mathbf{h}_k + \mathbf{b} \right) + b_0 ,
+    \label{eq:pool-score}
+\end{equation}
+where $\mathbf{W}$, $\mathbf{b}$, $\mathbf{v}$ and $b_0$ are learned. The scores are converted into weights that add up to one, and the pooled vector is the weighted sum:
+\begin{equation}
+    \beta_k = \frac{\exp(u_k)}{\sum_{l=1}^{n} \exp(u_l)}, \qquad
+    \mathrm{pool}(\mathbf{h}_1, \dots, \mathbf{h}_n) = \sum_{k=1}^{n} \beta_k\, \mathbf{h}_k .
+    \label{eq:attention-pooling}
+\end{equation}
+
+\paragraph{Pooling over windows.}
+The first step is applied to each region separately. With $\mathbf{h}_{w,r}$ the vector of region $r$ in window $w$, the region is represented by
+\begin{equation}
+    \mathbf{g}_r = \mathrm{pool}\left( \mathbf{h}_{0,r}, \dots, \mathbf{h}_{T'-1,r} \right) .
+    \label{eq:pool-windows}
+\end{equation}
+All regions use the same scoring network, but the weights are computed for each region from its own vectors, so different regions can rely on different windows. Padded windows receive a weight of exactly zero.
+
+\paragraph{Pooling over regions.}
+The second step combines the 216 region vectors into one vector for the scan,
+\begin{equation}
+    \mathbf{z}_G = \mathrm{pool}\left( \mathbf{g}_1, \dots, \mathbf{g}_{216} \right) ,
+    \label{eq:pool-regions}
+\end{equation}
+using a second scoring network with its own parameters. The vector $\mathbf{z}_G$ has 32 values and is the representation of the scan used for both classification and contrastive learning.
+
+\paragraph{Classification head.}
+The classification head is a network with one hidden layer. It expands $\mathbf{z}_G$ to 64 values, applies the ReLU activation function and, during training, dropout with a probability of 0.3, and reduces the result to three values, called logits:
+\begin{equation}
+    \mathbf{o} = \mathbf{W}_2\, \mathrm{ReLU}\!\left( \mathbf{W}_1 \mathbf{z}_G + \mathbf{b}_1 \right) + \mathbf{b}_2 .
+    \label{eq:classifier}
+\end{equation}
+The softmax function converts the logits into the probabilities of the three classes,
+\begin{equation}
+    \hat{y}_c = \frac{\exp(o_c)}{\sum_{c'} \exp(o_{c'})}, \qquad c \in \{\text{NC}, \text{MCI}, \text{AD}\},
+    \label{eq:class-probabilities}
+\end{equation}
+and the predicted class is the one with the highest probability.
+
+\paragraph{Output.}
+For each scan, the model returns the class probabilities, the vector $\mathbf{z}_G$ and the pooling weights of the windows and regions. Pooling and classification together have about 4,500 parameters. The pooling procedure is summarised in \cref{alg:delayed_pooling}.
+
+\subsection{Training Objective and Procedure}
+\label{sec:training}
+
+The whole model, from the spatial encoder to the classification head, is trained together. Because the number of labelled scans is small, the model is trained on two tasks at the same time: predicting the class of each scan, and recognising that two altered versions of a scan come from the same scan. The second task needs no labels and acts as a regulariser, since it encourages representations that do not depend on small details of a single scan. The two losses are added:
+\begin{equation}
+    \mathcal{L} = \mathcal{L}_{\mathrm{CE}} + \lambda\, \mathcal{L}_{\mathrm{con}} ,
+    \label{eq:total-loss}
+\end{equation}
+where $\mathcal{L}_{\mathrm{CE}}$ is the classification loss, $\mathcal{L}_{\mathrm{con}}$ is the contrastive loss and $\lambda = 0.5$ sets the influence of the contrastive loss. \Cref{fig:training} shows how the two losses are obtained.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=1.9cm, minimum height=1.0cm, inner sep=2pt},
+    iobox/.style={blk, fill=white, thick},
+    view/.style={blk, fill=orange!20},
+    lossbox/.style={blk, fill=blue!10, thick},
+    pt/.style={circle, draw, minimum size=0.62cm, inner sep=0pt, font=\footnotesize},
+    ptitle/.style={anchor=west, font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    pull/.style={{Stealth}-{Stealth}, very thick, green!45!black},
+    push/.style={dashed, red!75!black, thick},
+]
+% (a) one training step
+\node[ptitle] at (0, 0) {(a) Calculation of the loss};
+\node[iobox] (orig) at (1.1, -1.3) {Graphs of one scan};
+\node[view] (v1) at (3.9, -3.0) {View 1};
+\node[view] (v2) at (3.9, -4.5) {View 2};
+\node[note] at (1.1, -3.95) {random\\masking and\\edge dropping};
+\node[blk, text width=1.8cm, minimum height=4.4cm] (model) at (6.7, -2.9) {Encoders and pooling\\[4pt](same parameters for all three)};
+\node[blk, text width=2.2cm] (cls) at (9.9, -1.3) {Classification head};
+\node[blk, text width=2.2cm] (proj) at (9.9, -4.3) {Projection head};
+\node[lossbox] (ce) at (12.9, -1.3) {$\mathcal{L}_{\mathrm{CE}}$\\uses label};
+\node[lossbox] (con) at (12.9, -4.3) {$\mathcal{L}_{\mathrm{con}}$\\no label};
+\node[iobox, text width=1.9cm, minimum height=0.8cm] (tot) at (12.9, -2.8) {$\mathcal{L}_{\mathrm{CE}} + \lambda \mathcal{L}_{\mathrm{con}}$};
+\draw[arrow] (orig.east) -- (orig.east -| model.west);
+\draw[arrow] (orig.south) |- (v1.west);
+\draw[arrow] (2.4, -3.0) |- (v2.west);
+\draw[arrow] (v1.east) -- (v1.east -| model.west);
+\draw[arrow] (v2.east) -- (v2.east -| model.west);
+\draw[arrow] (cls.west -| model.east) -- node[note, above] {$\mathbf{z}_G$} (cls.west);
+\draw[arrow] ([yshift=0.2cm]proj.west -| model.east) -- node[note, above] {$\mathbf{z}_G$} ([yshift=0.2cm]proj.west);
+\draw[arrow] ([yshift=-0.2cm]proj.west -| model.east) -- node[note, below] {$\mathbf{z}_G$} ([yshift=-0.2cm]proj.west);
+\draw[arrow] (cls) -- (ce);
+\draw[arrow] ([yshift=0.2cm]proj.east) -- node[note, above] {$\mathbf{p}$} ([yshift=0.2cm]con.west);
+\draw[arrow] ([yshift=-0.2cm]proj.east) -- node[note, below] {$\mathbf{p}^{+}$} ([yshift=-0.2cm]con.west);
+\draw[arrow] (ce) -- (tot);
+\draw[arrow] (con) -- (tot);
+
+% (b) effect of the contrastive loss
+\node[ptitle] at (0, -6.0) {(b) Effect of the contrastive loss on the projected vectors};
+\node[pt, fill=orange!45] (a1) at (1.9, -7.2) {A1};
+\node[pt, fill=orange!45] (a2) at (1.9, -9.0) {A2};
+\node[pt, fill=gray!30] (b1) at (5.6, -7.2) {B1};
+\node[pt, fill=gray!30] (b2) at (5.6, -9.0) {B2};
+\draw[pull] (a1) -- (a2);
+\draw[pull] (b1) -- (b2);
+\draw[push] (a1) -- (b1);
+\draw[push] (a1) -- (b2);
+\draw[push] (a2) -- (b1);
+\draw[push] (a2) -- (b2);
+\node[note, left] at (1.6, -8.1) {scan A};
+\node[note, right] at (5.9, -8.1) {scan B};
+\draw[pull] (7.4, -7.6) -- (8.2, -7.6);
+\node[note, anchor=west] at (8.35, -7.6) {two views of one scan: made similar};
+\draw[push] (7.4, -8.5) -- (8.2, -8.5);
+\node[note, anchor=west] at (8.35, -8.5) {views of different scans: made different};
+\end{tikzpicture}
+\caption[Training objective]{Training of the model. (a)~The original graphs give the classification loss, and two altered views give the contrastive loss. (b)~A1 and A2 are the two views of scan A, and B1 and B2 those of scan B. The class of the scans plays no role. Two scans are drawn as an example; a full batch contains eight.}
+\label{fig:training}
+\end{figure}
+
+\paragraph{Classification loss.}
+The classification loss is the cross-entropy between the predicted probabilities and the true classes. The classes do not contain equal numbers of scans, and without a correction the model could reach a low loss by favouring the largest class. Each class $c$ therefore receives a weight that is larger when the class is rarer,
+\begin{equation}
+    \omega_c = \frac{N}{C\, N_c} ,
+    \label{eq:class-weights}
+\end{equation}
+where $N$ is the number of training scans, $N_c$ is the number of training scans in class $c$ and $C = 3$ is the number of classes. For a batch of $B$ scans with true classes $y_1, \dots, y_B$, the loss is the weighted mean
+\begin{equation}
+    \mathcal{L}_{\mathrm{CE}} = - \frac{\sum_{b=1}^{B} \omega_{y_b} \log \hat{y}_{b, y_b}}{\sum_{b=1}^{B} \omega_{y_b}} ,
+    \label{eq:ce-loss}
+\end{equation}
+where $\hat{y}_{b, y_b}$ is the probability that the model gives to the true class of scan $b$. This loss is computed on the original, unaltered graphs.
+
+\paragraph{Augmented views.}
+For the contrastive loss, two altered copies, called views, are made of the graph sequence of every scan in the batch, following graph contrastive learning~\cite{you2020graph}. Two random changes are applied to every window independently:
+\begin{itemize}
+    \item \textbf{Feature masking:} each signal value is set to zero with a probability of 0.2.
+    \item \textbf{Edge dropping:} each connection is removed with a probability of 0.2. Both directions of a connection are kept or removed together, so the graph remains symmetric.
+\end{itemize}
+The changes are drawn again for each view and each time a scan is used, so the model rarely sees the same view twice.
+
+\paragraph{Contrastive loss.}
+Both views pass through the same encoders and pooling as the original scan and give two vectors $\mathbf{z}_G$. A projection head, a small network with layers of $32 \rightarrow 32 \rightarrow 32$ values and ReLU activation, maps each of them to a vector $\mathbf{p}$. The loss is applied to $\mathbf{p}$ and not to $\mathbf{z}_G$, so that $\mathbf{z}_G$ can keep information that is useful for classification even if the contrastive task does not need it~\cite{chen2020simple}. The projection head is used only during training.
+
+A batch of $B$ scans gives $2B$ projected vectors. For vector $i$, let $i^{+}$ be the other view of the same scan. The loss is the normalised temperature-scaled cross-entropy (NT-Xent)~\cite{chen2020simple}, a form of the InfoNCE loss~\cite{oord2018representation}:
+\begin{equation}
+    \mathcal{L}_{\mathrm{con}} = - \frac{1}{2B} \sum_{i=1}^{2B} \log \frac{\exp\!\left( \mathrm{sim}(\mathbf{p}_i, \mathbf{p}_{i^{+}}) / \tau \right)}{\sum_{k \neq i} \exp\!\left( \mathrm{sim}(\mathbf{p}_i, \mathbf{p}_k) / \tau \right)} ,
+    \label{eq:contrastive-loss}
+\end{equation}
+where $\mathrm{sim}$ is the cosine similarity and $\tau = 0.5$ is the temperature, which controls how strongly the most similar vectors influence the loss. The loss is small when the two views of a scan are similar to each other and different from the $2B - 2$ views of the other scans in the batch. Class labels are not used: scans of the same class are not drawn together by this loss. If a batch contains only one scan, there is nothing to compare it with, and only the classification loss is used.
+
+\paragraph{Optimisation.}
+The parameters are updated after every batch with the Adam optimiser~\cite{kingma2015adam}. One pass through all training scans is an epoch, and the order of the scans is changed in every epoch. \Cref{tab:training-settings} lists the settings.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Training settings}
+    \label{tab:training-settings}
+    \begin{tabularx}{\textwidth}{@{}Xl@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Optimiser & Adam \\
+        Learning rate & $10^{-3}$, constant \\
+        Weight decay & $10^{-4}$ \\
+        Batch size & 8 scans \\
+        Number of epochs & 50 \\
+        Weight of the contrastive loss, $\lambda$ & 0.5 \\
+        Temperature, $\tau$ & 0.5 \\
+        Probability of feature masking & 0.2 \\
+        Probability of edge dropping & 0.2 \\
+        Random seed & 0 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Model selection.}
+After every epoch, the model is evaluated on the validation set without dropout, augmentation or contrastive loss. The parameters from the epoch with the highest macro F1-score on the validation set, which is the mean of the F1-scores of the three classes, are kept. Only this version is evaluated on the test set, once, after training has finished. The complete procedure is repeated for each of the five folds of the cross-validation (\cref{sec:data-split}), each time starting from an untrained model, so each fold has its own trained model. The training, validation and test sets contain different participants, so repeated scans of one person never appear in more than one set. The calculation of the training loss is summarised in \cref{alg:contrastive_learning}.
+
+\subsection{Explanation with Graph-Based Integrated Gradients}
+\label{sec:explanation}
+
+Each prediction is accompanied by an explanation that shows which regions, connections and time windows contributed to it. The explanation is computed after training and does not change the model or its prediction. It uses Integrated Gradients~\cite{sundararajan2017axiomatic}, which gives every input value a share of the model's output. In this project, the method is applied to a sequence of graphs and is called \gls{gbig}. The attention weights of the model are not used as explanations, because they do not reliably show which inputs determined a prediction~\cite{jain2019attention}.
+
+\paragraph{Output and baseline.}
+Let $f(\mathbf{x})$ be the probability that the model gives to the explained class. By default, this is the predicted class, but any of the three classes can be chosen. The input $\mathbf{x}$ contains all signal values and all connection weights of all windows of one scan. Integrated Gradients compares this input with a baseline that represents the absence of information. Here, the baseline $\mathbf{x}^0$ has the same graphs as the scan, with all signal values and connection weights set to zero. Since the signals are standardised (\cref{sec:graph-construction}), a signal value of zero is the mean of the region over the scan, and a weight of zero means no correlation. The set of connections itself is kept fixed, so the explanation covers the strengths of the selected connections but not their selection.
+
+\paragraph{Attribution of each input value.}
+The input is changed gradually from the baseline to the real scan, and the gradient of $f$ is recorded along the way. The gradient states how strongly the output reacts to a small change of each input value. The attribution of input value $m$ is its difference from the baseline multiplied by its average gradient:
+\begin{equation}
+    \mathrm{IG}_m = \left( x_m - x^0_m \right) \int_0^1 \frac{\partial f\big( \mathbf{x}^0 + \alpha (\mathbf{x} - \mathbf{x}^0) \big)}{\partial x_m}\, d\alpha .
+    \label{eq:ig}
+\end{equation}
+The integral is approximated by the mean over $K = 32$ points, each in the middle of one of $K$ equal steps:
+\begin{equation}
+    \mathrm{IG}_m \approx \left( x_m - x^0_m \right) \frac{1}{K} \sum_{k=1}^{K} \frac{\partial f\big( \mathbf{x}^0 + \alpha_k (\mathbf{x} - \mathbf{x}^0) \big)}{\partial x_m}, \qquad \alpha_k = \frac{k - 0.5}{K} .
+    \label{eq:ig-sum}
+\end{equation}
+Dropout is switched off, so the same scan always gives the same explanation. A positive attribution means that the value raises the probability of the explained class relative to the baseline, and a negative attribution means that it lowers it.
+
+\paragraph{Importance of regions, windows and connections.}
+A scan has many thousands of input values, so the attributions are combined into scores that can be read. Let $\mathrm{IG}_{w,r,q}$ be the attribution of signal value $q$ of region $r$ in window $w$, and $\mathrm{IG}_{w,(i,j)}$ the attribution of the connection from region $j$ to region $i$. The scores are sums of absolute values, so that positive and negative contributions do not cancel:
+\begin{align}
+    I_r^{\mathrm{region}} &= \sum_{w} \sum_{q} \left| \mathrm{IG}_{w,r,q} \right| , \label{eq:importance-region} \\
+    I_w^{\mathrm{window}} &= \sum_{r} \sum_{q} \left| \mathrm{IG}_{w,r,q} \right| , \label{eq:importance-window} \\
+    I_{\{i,j\}}^{\mathrm{connection}} &= \sum_{w} \left( \left| \mathrm{IG}_{w,(i,j)} \right| + \left| \mathrm{IG}_{w,(j,i)} \right| \right) . \label{eq:importance-connection}
+\end{align}
+The connection score is summed over the windows in which the connection exists. Each group of scores is divided by its largest value, so that the most important region, window and connection each have a score of one. For regions, the sum of the signed attributions is also calculated. It shows whether the region as a whole supports or opposes the explained class.
+
+\paragraph{Completeness check.}
+Integrated Gradients has the property that all attributions together add up to the difference between the output for the scan and the output for the baseline~\cite{sundararajan2017axiomatic}. Because the integral is approximated, this holds only approximately, and the remaining difference
+\begin{equation}
+    \varepsilon = \left| \sum_{m} \mathrm{IG}_m - \big( f(\mathbf{x}) - f(\mathbf{x}^0) \big) \right|
+    \label{eq:completeness}
+\end{equation}
+is reported with every explanation. A value close to zero shows that the attributions account for the whole change in the output.
+
+\paragraph{Output.}
+The explanation lists the ten most important regions with their atlas name, hemisphere, functional network and direction, the three most important windows with their start and end times, and the ten most important connections. The predicted class, the class probabilities, the completeness error and the research-use disclaimer are included. The scores describe how the model reached its output for one scan; whether the highlighted regions agree with those known to be affected in Alzheimer's disease is examined separately (\cref{sec:evaluation}).
+
+\section{Web-Based Visualisation Platform}
+\label{sec:web-platform}
+
+The trained model is made available through a web application, so that researchers can obtain and examine predictions without writing code. The application accepts a preprocessed scan, runs the model on it and presents the prediction together with its explanation. It is a research prototype and not a medical device: every result is shown with a disclaimer stating that it is not a medical diagnosis.
+
+\subsection{Main Functions}
+\begin{itemize}
+    \item \textbf{Scan upload.} The user uploads the file produced by the preprocessing pipeline (\cref{sec:temporal-filtering}), which contains the signals of the 216 regions and the repetition time. Raw scans are not accepted; they are preprocessed separately beforehand. The file is checked before it is stored, and the user is told the reason if it is rejected. A scan can be given a pseudonymous label, but no names or other personal details are requested.
+    \item \textbf{Prediction.} The user starts a prediction for a stored scan. It runs in the background, and the page shows whether it is waiting, running, finished or failed. The result is the predicted class and the probabilities of \gls{nc}, \gls{mci} and \gls{ad}.
+    \item \textbf{Explanation.} Each prediction is shown with its \gls{gbig} explanation (\cref{sec:explanation}): the most important regions, connections and time windows, and the completeness error.
+    \item \textbf{Visualisation.} An interactive three-dimensional brain shows the regions, coloured by importance or by functional network, and the most important connections. Charts show the importance of each time window and of each region in each window.
+    \item \textbf{Report.} The result and its explanation can be downloaded as a PDF document.
+    \item \textbf{History.} Earlier scans and predictions are stored and can be opened again.
 \end{itemize}
 
-\subsection{Benchmarking against ADMGCN}
-The proposed Spatiotemporal Graph Transformer (STGT) framework will be benchmarked against ADMGCN, a graph-based Alzheimer's Disease diagnosis model that combines Graph Convolutional Networks (GCNs) with a meta-learning paradigm. ADMGCN is selected as the primary baseline because it is specifically designed for Alzheimer's Disease classification using functional brain connectivity data and demonstrates strong performance in limited-data settings.
-The comparison will evaluate whether the proposed framework can improve diagnostic performance by incorporating dynamic functional connectivity, Graph Contrastive Learning, Graph Attention Networks, and Transformer-based temporal modeling. Unlike ADMGCN, which represents each subject using a single static brain graph, the proposed model captures temporal variations in brain connectivity through dynamic graph sequences.
-Both models will be evaluated using identical datasets and train-test splits. Performance will be compared using Accuracy, Precision, Recall, F1-Score, Specificity, and Area Under the ROC Curve (AUC-ROC). In addition to classification performance, the ability of the proposed framework to provide clinically meaningful explanations will be analyzed and compared with the limited interpretability offered by ADMGCN.
+\subsection{Platform Architecture}
+The platform is divided into a frontend, which runs in the user's web browser, and a backend, which runs on a server and has access to the model and the stored data. \Cref{fig:web-architecture} shows the parts and their connections.
 
-\subsection{Evaluation and Benchmarking of Explainability}
-The explainability component of the proposed framework will be evaluated to determine whether the generated explanations are meaningful, consistent, and clinically relevant. Since the proposed model incorporates Integrated Gradients for graph-based interpretation \cite{sundararajan2017axiomatic}, the quality of explanations will be assessed using multiple criteria.
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    blk/.style={rectangle, rounded corners=2pt, draw, fill=gray!8, align=center, font=\small,
+                text width=3.0cm, minimum height=0.95cm, inner sep=2pt},
+    store/.style={blk, fill=white, thick},
+    model/.style={blk, fill=blue!10},
+    page/.style={blk, fill=orange!20},
+    grp/.style={rectangle, rounded corners=4pt, draw, dashed},
+    ptitle/.style={font=\bfseries\small},
+    note/.style={font=\footnotesize, align=center},
+    arrow/.style={-{Stealth}, thick},
+    darrow/.style={{Stealth}-{Stealth}, thick},
+]
+% frontend
+\draw[grp] (0, 0.1) rectangle (3.8, -7.0);
+\node[ptitle] at (1.9, -0.3) {Frontend (browser)};
+\node[page] (up) at (1.9, -1.4) {Upload page};
+\node[page] (sc) at (1.9, -3.0) {Scan pages};
+\node[page] (pr) at (1.9, -4.6) {Prediction page:\\charts, 3D brain};
+\node[blk] (cl) at (1.9, -6.2) {API client};
+% backend
+\draw[grp] (6.1, 0.1) rectangle (14.0, -7.0);
+\node[ptitle] at (10.05, -0.3) {Backend (server)};
+\node[blk] (api) at (8.0, -6.2) {REST API};
+\node[blk] (val) at (8.0, -4.6) {Upload checks};
+\node[blk] (job) at (8.0, -3.0) {Background prediction};
+\node[model] (ms) at (8.0, -1.4) {Model service:\\STGT and GB-IG};
+\node[store] (db) at (12.2, -3.0) {Database};
+\node[store] (fs) at (12.2, -4.6) {File storage:\\signals, PDFs};
+\node[blk] (pdf) at (12.2, -6.2) {PDF report};
+% links
+\draw[thick] (up.west) -- ++(-0.2, 0) |- (cl.west);
+\draw[thick] (sc.west) -- ++(-0.2, 0);
+\draw[thick] (pr.west) -- ++(-0.2, 0);
+\draw[darrow] ([yshift=0.0cm]cl.east) -- node[note, above] {HTTP} node[note, below] {JSON, files} (api.west);
+\draw[arrow] (api) -- (val);
+\draw[arrow] (api.west) ++(0, 0.25) -- ++(-0.15, 0) |- (job.west);
+\draw[darrow] (job) -- (ms);
+\draw[darrow] (job) -- (db);
+\draw[arrow] (val) -- (fs);
+\draw[arrow] (api) -- (pdf);
+\draw[arrow] (pdf) -- (fs);
+\end{tikzpicture}
+\caption[Web platform architecture]{Architecture of the web platform. The frontend and the backend communicate only through the REST API. For clarity, only the main connections inside the backend are drawn.}
+\label{fig:web-architecture}
+\end{figure}
+
+\paragraph{Frontend.}
+The frontend is a single-page application written with React: the browser loads the application once, and afterwards only data is exchanged with the server. It has pages for an overview, for uploading a scan, for the list and details of stored scans, and for each prediction. The frontend does no analysis of its own. It requests the results from the backend and presents them as tables, charts and the three-dimensional brain.
+
+\paragraph{Backend.}
+The backend is written in Python with the FastAPI framework, so it can use the graph construction, model and explanation code of the project directly. It loads the trained model once when it starts. It checks every uploaded file for its type, size, shape, repetition time and length before storing it. Predictions run in the background, one at a time through the model, so the application remains usable during a calculation. The model service builds the dynamic graphs with the settings that were saved with the trained model, calculates the class probabilities and the explanation, and passes them back to be stored.
+
+\paragraph{Storage.}
+A database holds the details of the scans, the predictions with their explanations, the reports, and the names, networks and coordinates of the 216 atlas regions. SQLite is used by default. The uploaded signals and the PDF reports are kept as files.
+
+\subsection{Communication between Frontend and Backend}
+The two parts communicate over HTTP through a REST interface. Each request addresses a resource, such as a scan or a prediction, and the backend answers in JSON format, apart from the PDF report. \Cref{tab:web-api} lists the main requests, and \cref{fig:web-sequence} shows their order when a scan is analysed.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Main requests from the frontend to the backend}
+    \label{tab:web-api}
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Request} & \textbf{Purpose} \\
+        \midrule
+        \texttt{POST /scans} & Upload a preprocessed scan \\
+        \texttt{GET /scans} & List the stored scans \\
+        \texttt{POST /scans/\{id\}/predictions} & Start a prediction for a scan \\
+        \texttt{GET /predictions/\{id\}} & Get the status and, when finished, the result \\
+        \texttt{GET /predictions/\{id\}/explanation} & Get the importance of all regions and windows \\
+        \texttt{GET /predictions/\{id\}/report.pdf} & Download the PDF report \\
+        \texttt{GET /atlas} & Get the names, networks and coordinates of the regions \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+    head/.style={rectangle, rounded corners=2pt, draw, thick, fill=gray!8, font=\small\bfseries,
+                 minimum width=2.6cm, minimum height=0.7cm},
+    life/.style={dashed, gray},
+    note/.style={font=\footnotesize, align=center},
+    req/.style={-{Stealth}, thick},
+    res/.style={-{Stealth}, thick, dashed},
+]
+\node[head, fill=orange!20] at (1.5, 0) {Frontend};
+\node[head] at (7.3, 0) {Backend};
+\node[head, fill=blue!10] at (12.4, 0) {Model service};
+\draw[life] (1.5, -0.35) -- (1.5, -9.6);
+\draw[life] (7.3, -0.35) -- (7.3, -9.6);
+\draw[life] (12.4, -0.35) -- (12.4, -9.6);
+\draw[req] (1.5, -1.1) -- node[note, above] {1. upload scan} (7.3, -1.1);
+\node[note, anchor=west] at (7.5, -1.45) {check and store file};
+\draw[res] (7.3, -1.9) -- node[note, above] {scan number} (1.5, -1.9);
+\draw[req] (1.5, -2.8) -- node[note, above] {2. start prediction} (7.3, -2.8);
+\draw[res] (7.3, -3.6) -- node[note, above] {prediction number, \emph{queued}} (1.5, -3.6);
+\draw[req] (7.3, -4.0) -- node[note, above] {signals} (12.4, -4.0);
+\draw[fill=blue!10] (12.25, -4.0) rectangle (12.55, -6.2);
+\node[note, anchor=east] at (12.15, -5.1) {graphs, prediction,\\explanation};
+\draw[req] (1.5, -4.7) -- node[note, above] {3. ask for status} (7.3, -4.7);
+\draw[res] (7.3, -5.5) -- node[note, above] {\emph{running}} (1.5, -5.5);
+\node[note, anchor=east] at (1.35, -5.1) {every\\2\,s};
+\draw[res] (12.4, -6.2) -- node[note, above] {results (stored)} (7.3, -6.2);
+\draw[req] (1.5, -6.8) -- node[note, above] {ask for status} (7.3, -6.8);
+\draw[res] (7.3, -7.5) -- node[note, above] {\emph{done}, class and probabilities} (1.5, -7.5);
+\draw[req] (1.5, -8.4) -- node[note, above] {4. get explanation or PDF report} (7.3, -8.4);
+\draw[res] (7.3, -9.2) -- node[note, above] {importance values or PDF file} (1.5, -9.2);
+\end{tikzpicture}
+\caption[Analysis of a scan in the web platform]{Order of the requests when a scan is analysed. Solid arrows are requests and dashed arrows are answers; time runs downwards.}
+\label{fig:web-sequence}
+\end{figure}
+
+Because a prediction takes longer than a normal web request, the backend does not keep the user waiting for it. It answers immediately with the number of the new prediction, and the frontend asks for its status every two seconds until it is finished or has failed. If a request is not accepted, for example because a file is invalid, the backend returns an error message that the frontend displays.
+
+\section{Evaluation and Benchmarking}
+\label{sec:evaluation}
+
+The evaluation answers three questions: how well the model separates the three classes in participants it has not seen, whether it performs better than existing approaches under the same conditions, and whether its explanations reflect what the model actually uses. This section defines the data split, the metrics, the reference models and the tests of the explanations.
+
+\subsection{Data Split and Cross-Validation}
+\label{sec:data-split}
+The data are divided by participant and not by scan. A participant may have been scanned several times, and these scans resemble each other. If they were placed in both the training and the test data, the model could recognise the person instead of the condition, and the results would be too optimistic.
+
+The model is evaluated with stratified five-fold cross-validation. The participants are divided into five groups with similar proportions of the three classes. Each group is used once as the test set, while the model is trained from the beginning on the remaining participants, some of whom are set aside as a validation set for choosing the best epoch. Every participant is therefore tested exactly once, which gives a more reliable estimate than a single small test set. Each metric is reported as the mean and standard deviation over the five folds. The folds are saved and used unchanged for every model that is compared.
+
+\subsection{Classification Metrics}
+Precision, recall, specificity and F1-score are calculated for each class $c$ by treating it as positive and the other two classes as negative. $\mathrm{TP}_c$, $\mathrm{FP}_c$, $\mathrm{TN}_c$ and $\mathrm{FN}_c$ are the resulting numbers of true positives, false positives, true negatives and false negatives. \Cref{tab:metrics} defines the metrics.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Classification metrics}
+    \label{tab:metrics}
+    \begin{tabularx}{\textwidth}{@{}llX@{}}
+        \toprule
+        \textbf{Metric} & \textbf{Definition} & \textbf{Meaning} \\
+        \midrule
+        \addlinespace[4pt]
+        Accuracy & $\dfrac{\text{correct predictions}}{\text{all predictions}}$ & Share of scans classified correctly \\
+        \addlinespace[8pt]
+        Precision & $\dfrac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FP}_c}$ & Share of predictions of class $c$ that are correct \\
+        \addlinespace[8pt]
+        Recall (sensitivity) & $\dfrac{\mathrm{TP}_c}{\mathrm{TP}_c + \mathrm{FN}_c}$ & Share of scans of class $c$ that are found \\
+        \addlinespace[8pt]
+        Specificity & $\dfrac{\mathrm{TN}_c}{\mathrm{TN}_c + \mathrm{FP}_c}$ & Share of scans of other classes not assigned to $c$ \\
+        \addlinespace[8pt]
+        F1-score & $\dfrac{2\, \mathrm{TP}_c}{2\, \mathrm{TP}_c + \mathrm{FP}_c + \mathrm{FN}_c}$ & Balance of precision and recall \\
+        \addlinespace[8pt]
+        Balanced accuracy & $\dfrac{1}{C} \textstyle\sum_{c=1}^{C} \mathrm{Recall}_c$ & Mean recall of the $C$ classes \\
+        \addlinespace[8pt]
+        AUC-ROC & Area under the ROC curve & Separation of class $c$ from the others over all thresholds \\
+        \addlinespace[3pt]
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+The values of the classes are averaged with equal weight (macro average), so that a small class counts as much as a large one. \textbf{Balanced accuracy} and \textbf{macro F1-score} are the main metrics, because accuracy can be high when a model merely favours the largest class. For three classes, a model that guesses has an expected balanced accuracy of one third. The recall of each class and the confusion matrix are also reported, since a good average can hide a poor result for \gls{mci}, the class that matters most for early detection.
+
+\subsection{Benchmark Models}
+The proposed model is compared with two reference models. All models use the same participants, preprocessed signals, atlas and folds, and are evaluated with the same metrics, so that differences in the results come from the models and not from the data.
+
 \begin{itemize}
-    \item Brain Region Importance Analysis: Evaluate whether the model identifies neurologically significant regions associated with Alzheimer's Disease, such as the hippocampus, posterior cingulate cortex, and regions belonging to the Default Mode Network.
-    \item Faithfulness Evaluation: Measure the impact of removing highly important nodes or edges identified by the explanation method. A significant drop in prediction confidence will indicate that the explanations are faithful to the model's decision-making process.
-    \item Explanation Consistency: Assess whether similar subjects produce similar explanation patterns across multiple model runs, indicating stable and reliable interpretations.
-    \item Sparsity Assessment: Evaluate whether the explanation focuses on a small subset of influential brain regions and connections rather than assigning importance uniformly across the entire graph.
-    \item Clinical Relevance Assessment: Compare identified biomarkers and connectivity patterns with findings reported in neuroscience and Alzheimer's Disease literature to determine their medical significance.
-    \item  Comparison with ADMGCN: While ADMGCN primarily focuses on classification performance and provides limited interpretability, the proposed framework will be assessed on its ability to generate transparent and clinically meaningful explanations for diagnostic decisions.
+    \item \textbf{Static connectivity baseline.} One correlation matrix is calculated over the whole scan, and its 23{,}220 distinct values are classified with regularised logistic regression. The strength of the regularisation is chosen on the validation participants. This simple model shows whether dynamic graphs and deep learning give an advantage over static connectivity.
+    \item \textbf{ADMGCN}~\cite{bioinformatics}. This published method for the same three classes also uses static connectivity, but arranges the participants themselves as the nodes of a graph, linked by age, sex and APOE4 status, and is trained by meta-learning. It shows how the proposed model compares with an existing deep learning method designed for small and unbalanced data. Its published results are not used for a direct comparison, since they were obtained with other participants, preprocessing and a different atlas; the released code is trained on the data of this project instead.
 \end{itemize}
 
-The explainability evaluation will help ensure that the proposed system is not only accurate but also interpretable and trustworthy for potential healthcare applications.
+\Cref{tab:benchmark-models} summarises the differences between the models. The proposed model is considered better than a reference model if its balanced accuracy and macro F1-score are higher on average and in most of the folds. A permutation test examines whether a result is better than chance: the class labels are exchanged at random between participants, the evaluation is repeated many times, and the $p$-value is the share of repetitions that perform at least as well as the result with the true labels.
 
+\begin{table}[htbp]
+    \centering
+    \caption{Comparison of the proposed model and the benchmark models}
+    \label{tab:benchmark-models}
+    \begin{tabularx}{\textwidth}{@{}lXXX@{}}
+        \toprule
+        & \textbf{Static baseline} & \textbf{ADMGCN} & \textbf{Proposed STGT} \\
+        \midrule
+        Connectivity & Static & Static & Dynamic \\
+        Nodes of the graph & No graph & Participants & Brain regions \\
+        Classifier & Logistic regression & Graph convolutional network & Graph attention and Transformer \\
+        Small, unbalanced data & Class weights, regularisation & Meta-learning & Class weights, contrastive learning \\
+        Other data used & None & Age, sex, APOE4 & None \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\subsection{Evaluation of the Explanations}
+An explanation can look plausible without describing what the model does. The \gls{gbig} explanations (\cref{sec:explanation}) are therefore evaluated on the test participants with the following criteria:
+\begin{itemize}
+    \item \textbf{Completeness.} The completeness error in \cref{eq:completeness} shows whether the attributions add up to the change in the model's output. It should be close to zero.
+    \item \textbf{Faithfulness.} The signals and connection weights of the most important regions are set to zero, and the drop in the probability of the predicted class is measured. The same is done with equally many randomly chosen regions. The explanation is faithful if removing the important regions causes a clearly larger drop.
+    \item \textbf{Consistency.} The same scans are explained with models trained from different random seeds. The agreement of the region rankings is measured with Spearman's rank correlation, where a value of one means identical rankings.
+    \item \textbf{Sparsity.} The share of the total importance held by the 10\% most important regions is calculated. A share well above 10\% means that the explanation points to few regions and is easier to interpret.
+    \item \textbf{Agreement with known regions.} The mean importance of regions known to be affected in Alzheimer's disease, namely the hippocampus, the posterior cingulate cortex and the Default Mode Network, is compared with the mean importance of all regions. A ratio above one means that the model relies on these regions more than on others.
+\end{itemize}
+The first four criteria examine the explanation itself, and the last compares it with clinical knowledge. The benchmark models are not included in this part, since they do not provide explanations over regions, connections and time windows.

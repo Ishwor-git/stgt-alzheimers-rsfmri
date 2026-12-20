@@ -1,71 +1,86 @@
 \chapter{IMPLEMENTATION DETAILS}
+\label{chap:implementation}
 
-\section{Preprocessing Implementation}
-\subsection{Data Investigation and Findings}
-\subsubsection{Data Characteristics}
-The dataset originates as DICOM files from the ADNI repository and was converted to NIfTI format using \texttt{dcm2niix}, which additionally produces a BIDS-compliant JSON sidecar per scan by parsing standard and vendor-specific DICOM header fields. Inspection of this JSON sidecar for the representative subject (136\_S\_4269, scan date 2011-10-31) yielded the following relevant acquisition parameters:
+This chapter describes how the methods of the previous chapter were built: the tools, the organisation of the code, the main software components, the tests and the problems that had to be solved.
 
+\section{Development Environment}
+The system is built with freely available, mostly open-source software. The main tools are listed in \cref{tab:tools}. Development and the first training runs took place on a laptop with an AMD Ryzen 7 6800HS processor, 16\,GB of memory and an NVIDIA GeForce RTX 3050 graphics card with 4\,GB of memory. The exact package versions of the model and the web application are fixed in the repository, so the same environment can be installed again.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Main software tools}
+    \label{tab:tools}
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Purpose} & \textbf{Tools} \\
+        \midrule
+        Preprocessing & Nextflow, Docker, dcm2niix, SPM12, NiBabel, SciPy \\
+        Model and training & Python 3.11, PyTorch 2.15.0, PyTorch Geometric 2.8.1, NumPy 2.4.6, scikit-learn 1.9.1 \\
+        Backend & FastAPI 0.163.1, SQLAlchemy 2.1.9, Pydantic 2.14.3, SQLite, ReportLab 5.1.0 \\
+        Frontend & TypeScript 5.9.3, React 19.1.10, Vite 8.3.5, ECharts 6.1.0, Niivue 0.69.0 \\
+        Testing & pytest 9.2.0, Vitest 5.1.0 \\
+        Version control & Git \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\section{Code Organisation}
+The code is divided into independent modules, each of which can be tested and replaced separately. \Cref{tab:modules} lists them. The modules are connected by simple data formats: preprocessing writes one compressed NumPy file per scan, and training writes one checkpoint file that holds the trained parameters together with all settings. The web application reads the same two formats. All settings of a training run are kept in a single configuration class.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Main modules of the code}
+    \label{tab:modules}
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Folder} & \textbf{Content} \\
+        \midrule
+        \texttt{src/preprocessing} & Nextflow pipeline from DICOM files to regional signals \\
+        \texttt{src/graph} & Resampling, dynamic graph construction and augmentation \\
+        \texttt{src/model} & Spatial encoder, Temporal Transformer, pooling, classification and projection heads \\
+        \texttt{src/training} & Data loading, participant-level split, losses and training loop \\
+        \texttt{src/evaluation} & Classification metrics \\
+        \texttt{src/explainability} & \gls{gbig}, atlas names and explanation reports \\
+        \texttt{src/inference} & Loading of trained models \\
+        \texttt{app/backend}, \texttt{app/frontend} & Web application \\
+        \texttt{tests} & Automated tests, in the same folder structure as the code \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\section{Preprocessing Pipeline}
+The preprocessing steps are connected in a Nextflow workflow, in which each step is a separate process that receives files from the previous one. The workflow finds all scans in the input folder and processes them without manual work. Each process runs in a Docker container, so dcm2niix, SPM12 and the Python libraries do not have to be installed on the computer. The SPM12 steps are run as batch scripts without the graphical interface.
+
+Nextflow keeps the result of every finished step. If the workflow is interrupted or a step is changed, it can be resumed, and only the missing or affected steps are repeated. A failed step is repeated up to three times. Only one process runs at a time, because the SPM12 steps need up to 6\,GB of memory each.
+
+\section{Model and Training}
+Each part of the model is a separate PyTorch module, and one class combines them into the complete \gls{stgt}. The graph attention layers come from PyTorch Geometric (\texttt{GATv2Conv}) and the Transformer layers from PyTorch (\texttt{TransformerEncoder}); the positional encoding, pooling, losses and \gls{gbig} were written for this project. \Cref{alg:dynamic_graph,alg:spatial_gat,alg:temporal_transformer,alg:delayed_pooling,alg:contrastive_learning,alg:graph_ig} give the main procedures.
+
+Three features make training practical on a small computer:
 \begin{itemize}
-    \item \textbf{Manufacturer / Model:} Philips Intera, 3T field strength
-    \item \textbf{Sequence type:} 2D gradient-echo EPI (\texttt{ScanningSequence: GR}, \texttt{MRAcquisitionType: 2D})
-    \item \textbf{Repetition time:} $\mathrm{RepetitionTime} = 6.02158\,\mathrm{s}$ (volume TR)
-    \item \textbf{Secondary timing field:} $\mathrm{RepetitionTimeExcitation} = 3\,\mathrm{s}$, whose exact relationship to the volume TR was not immediately clear from the sidecar alone and was flagged for further investigation
-    \item \textbf{Volume count:} 140 volumes (frames) per run, consistent with the \texttt{FrameTimesStart} array in the sidecar and with $\mathrm{AcquisitionDuration} = 846\,\mathrm{s}$ divided by the volume TR
-    \item \textbf{Slice count:} 48 slices per volume, with $\mathrm{SliceThickness} = \mathrm{SpacingBetweenSlices} = 3.313\,\mathrm{mm}$
-    \item \textbf{Total files:} 48 slices $\times$ 140 volumes $= 6{,}720$ individual DICOM files for this run
+    \item \textbf{Graph cache.} The graphs of a scan are calculated once and saved. A new cache folder is used automatically when a graph setting changes, so outdated graphs are never used.
+    \item \textbf{Pause and resume.} If training is stopped, the state after the last completed epoch is saved, including the optimiser and the random number generators, and training continues from there at the next start.
+    \item \textbf{Saved split.} The division of the participants is written to a file and reused. The program stops with an error if a participant appears in more than one part.
 \end{itemize}
 
-Critically, the JSON sidecar did \emph{not} contain a \texttt{SliceTiming} field. In BIDS-formatted datasets, \texttt{SliceTiming} is the field that STC tools expect: an array of per-slice acquisition offsets (in seconds, relative to the start of the volume) that directly parameterizes the correction. For Siemens scanners, \texttt{dcm2niix} is typically able to populate this field automatically by parsing vendor-specific CSA header blocks embedded in the DICOM. Philips scanners, including the Intera unit used at this site, do not expose an equivalent field that \texttt{dcm2niix} can reliably parse, meaning the absence of \texttt{SliceTiming} here reflects a known limitation of the conversion pipeline for this vendor, rather than an error specific to this subject or an omission on our part.
-
-Because the project follows a reproducible-research design in which all transformations are scripted and non-destructive, and in which raw DICOM files are retained rather than discarded after conversion, it was possible to return to the source DICOM headers directly to attempt to recover this missing timing information empirically, rather than relying purely on convention or assumption.
-
-\subsubsection{Investigation Methodology}
-The investigation proceeded in stages, using \texttt{pydicom} to parse DICOM header fields directly from the raw files corresponding to a single representative subject and scan session.
-
-\textbf{Stage 1: Identifying vendor-specific slice metadata.}
-An initial single-file inspection was performed to enumerate all private DICOM tags present in the Philips header, since standard DICOM tags alone do not include a manufacturer-specific slice index. This surfaced the private tag \texttt{(2001,100a)}, labeled \texttt{Slice Number MR}, which reliably encodes the physical slice index (1 through 48) for each file. This tag is distinct from, and should not be confused with, \texttt{InstanceNumber}, which reflects file ordering within the DICOM series as written to disk and is not guaranteed to correspond to spatial or temporal slice order.
-
-\textbf{Stage 2: Establishing dataset structure.}
-All 6{,}720 DICOM files belonging to the run were parsed, extracting \texttt{InstanceNumber}, \texttt{(2001,100a) Slice Number MR}, \texttt{SliceLocation}, \texttt{AcquisitionTime}, \texttt{TriggerTime} (0018,1060), and \texttt{TemporalPositionIdentifier} for each file. Enumerating the unique values of \texttt{Slice Number MR} yielded exactly 48 distinct values (1--48), and enumerating \texttt{TemporalPositionIdentifier} yielded exactly 140 distinct values (1--140), confirming that the file count and internal structure of the dataset was exactly as expected: 48 slices per volume across 140 temporally distinct volumes, with \texttt{TemporalPositionIdentifier} serving as a reliable volume-grouping key.
-
-\textbf{Stage 3: Preliminary cross-volume sampling.}
-Before isolating a single volume, a small sample of seven files sharing the same \texttt{Slice Number MR} value (35) was inspected across different volumes, to get an early sense of whether \texttt{TriggerTime} varied meaningfully. This sample showed \texttt{TriggerTime} values (in milliseconds) of 357000, 360000, 363000, 93000, 171000, 243000, and 276000. The close spacing of the first three values (357, 360, 363 seconds after conversion) suggested, at first inspection, a possible three-second sub-structure consistent with the sidecar's \texttt{RepetitionTimeExcitation} field. However, because these seven files all shared the \emph{same} slice number across \emph{different} volumes rather than representing different slices within one volume, this sample could not by itself establish an intra-volume slice timing pattern, and this apparent pattern was treated as a hypothesis requiring verification rather than a conclusion.
-
-\textbf{Stage 4: Isolating a single volume.}
-To properly test for an intra-volume slice timing pattern, the dataset was filtered to the 48 files sharing \texttt{TemporalPositionIdentifier == 1} (i.e., the first acquired volume), and these were sorted by \texttt{Slice Number MR} from 1 to 48. This is the correct unit of analysis for slice-timing purposes, since STC operates on the ordering and timing of slices \emph{within} a single volume, not across volumes.
-
-\subsubsection{Findings from Single-Volume Inspection}
-The sorted single-volume output revealed the following:
-
-\begin{itemize}
-    \item \textbf{\texttt{AcquisitionTime} was constant across all 48 slices} within the volume (\texttt{09:54:58.53} for every slice). This confirms that, as documented in the DICOM standard, \texttt{AcquisitionTime} in this context records only the acquisition time of the volume as a whole (or of the first slice), and does not carry per-slice granularity for this vendor/sequence combination.
-    \item \textbf{\texttt{TriggerTime} was uniformly \texttt{0}} for all 48 slices in the volume, indicating this field is simply not populated with meaningful per-slice values for this sequence --- it is not merely low-resolution or rounded, it is absent.
-    \item \textbf{\texttt{SliceLocation} increased monotonically and linearly} with \texttt{Slice Number MR}, in increments of exactly $3.3125\,\mathrm{mm}$, consistent with the sidecar's stated slice thickness/spacing. This confirms that \texttt{Slice Number MR} correctly reflects physical slice position in ascending spatial order, but this is purely spatial information and carries no implication about the \emph{temporal} order in which these physically-ordered slices were acquired.
-\end{itemize}
-
-Taken together, these findings show that \textbf{no field in the DICOM header for this sequence encodes per-slice acquisition timing}, whether via standard DICOM tags (\texttt{AcquisitionTime}, \texttt{TriggerTime}) or the Philips private tag group (2001,xxxx) examined here. The earlier hypothesis from Stage 3, that a three-second two-shot interleaved pattern might be recoverable from \texttt{TriggerTime}, was directly tested against the complete single-volume dataset in Stage 4 and did not hold: the apparent pattern in the seven-file cross-volume sample reflected volume-to-volume differences in absolute time, not an intra-volume timing structure, and \texttt{TriggerTime} being uniformly zero within a single volume rules out any recovery of a shot-based interleave pattern from this field. This hypothesis is recorded here explicitly, including its rejection, so that it is not inadvertently revisited or assumed correct at a later stage of the project without re-derivation.
-
-\subsubsection{Conclusion of Investigation}
-Slice acquisition order and per-slice timing for this Philips 2D EPI resting-state sequence cannot be empirically derived from the DICOM metadata available for this dataset, under any header field examined, including vendor-private tags. This is consistent with known limitations of Philips DICOM export relative to other vendors (e.g., Siemens), where such information is more often embedded in a parseable form. Consequently, the slice timing required for STC must either be obtained from an external, authoritative source (ADNI's protocol documentation), or must be explicitly assumed based on established convention for this scanner/sequence type and clearly documented as an assumption --- not presented as an empirically derived or verified fact.
-
-
-
-\section{Algorithm Implementation}
 \begin{algorithm}[H]
 \caption{Dynamic Graph Construction}
 \label{alg:dynamic_graph}
 \begin{algorithmic}[1]
 
-\Require ROI time series $X$, Window length $L$, Stride $S$, Top-$k$ neighbors $k$
+\Require ROI time series $X$, repetition time, window length $L$, stride $S$, number of neighbours $k$
 \Ensure Dynamic graph sequence $\mathcal{G}$
 
-\State Initialize $\mathcal{G} \leftarrow \emptyset$
+\State Resample $X$ to the common repetition time
+\State Standardise the signal of each ROI
+\State Initialise $\mathcal{G} \leftarrow \emptyset$
 
 \For{each sliding window}
     \State Extract windowed ROI signals
     \State Compute Pearson correlation matrix
     \State Remove self-connections
-    \State Select Top-$k$ strongest neighbors for each ROI
+    \State Select Top-$k$ strongest neighbours of each ROI by absolute correlation
+    \State Make every selected connection symmetric
     \State Construct \texttt{edge\_index} and \texttt{edge\_attr}
     \State Assign windowed BOLD signals as node features
     \State Create PyTorch Geometric graph object
@@ -76,6 +91,7 @@ Slice acquisition order and per-slice timing for this Philips 2D EPI resting-sta
 
 \end{algorithmic}
 \end{algorithm}
+
 \begin{algorithm}[H]
 \caption{Spatial Graph Attention Network}
 \label{alg:spatial_gat}
@@ -84,15 +100,15 @@ Slice acquisition order and per-slice timing for this Philips 2D EPI resting-sta
 \Require Dynamic graph sequence $\mathcal{G}$
 \Ensure Spatial embedding tensor $H$
 
-\State Initialize $H \leftarrow \emptyset$
+\State Initialise $H \leftarrow \emptyset$
 
 \For{each graph $G_t \in \mathcal{G}$}
     \State Apply first GATv2 layer
-    \State Apply Layer Normalization
+    \State Apply Layer Normalisation
     \State Apply ELU activation
     \State Apply Dropout
     \State Apply second GATv2 layer
-    \State Apply Layer Normalization
+    \State Apply Layer Normalisation
     \State Apply ELU activation
     \State Store node embeddings
 \EndFor
@@ -102,6 +118,7 @@ Slice acquisition order and per-slice timing for this Philips 2D EPI resting-sta
 
 \end{algorithmic}
 \end{algorithm}
+
 \begin{algorithm}[H]
 \caption{Temporal Transformer}
 \label{alg:temporal_transformer}
@@ -124,27 +141,29 @@ Slice acquisition order and per-slice timing for this Philips 2D EPI resting-sta
 
 \end{algorithmic}
 \end{algorithm}
+
 \begin{algorithm}[H]
 \caption{Delayed Global Pooling}
 \label{alg:delayed_pooling}
 \begin{algorithmic}[1]
 
 \Require Temporal embeddings $H'$
-\Ensure Disease prediction
+\Ensure Class probabilities and predicted class
 
 \State Compute temporal attention scores
 \State Aggregate temporal embeddings
-\State Compute spatial attention scores
+\State Compute region attention scores
 \State Aggregate ROI embeddings
 \State Generate graph-level embedding
 \State Pass embedding through MLP classifier
 \State Compute Softmax probabilities
-\State Predict disease class
+\State Select the most probable class
 
 \State \Return prediction
 
 \end{algorithmic}
 \end{algorithm}
+
 \begin{algorithm}[H]
 \caption{Graph Contrastive Learning}
 \label{alg:contrastive_learning}
@@ -165,126 +184,96 @@ Slice acquisition order and per-slice timing for this Philips 2D EPI resting-sta
 
 \end{algorithmic}
 \end{algorithm}
+
 \begin{algorithm}[H]
 \caption{Graph-Based Integrated Gradients}
 \label{alg:graph_ig}
 \begin{algorithmic}[1]
 
-\Require Trained STGT model, Input graph
-\Ensure Explanation report
+\Require Trained STGT model $f$, graph sequence $\mathbf{x}$, number of steps $K$
+\Ensure Importance of regions, connections and windows
 
-\State Define baseline graph
-\State Compute Integrated Gradients
-\State Calculate node attribution scores
-\State Calculate edge attribution scores
-\State Extract temporal attention weights
-\State Rank important ROIs
-\State Rank important functional connections
-\State Generate clinical interpretation report
+\State Predict the class probabilities and select the class to explain
+\State Define the baseline $\mathbf{x}^0$: same connections, all values zero
 
-\State \Return explanation
+\For{$k = 1, \dots, K$}
+    \State Interpolate between $\mathbf{x}^0$ and $\mathbf{x}$ at $\alpha_k = (k - 0.5)/K$
+    \State Add the gradient of the class probability to the running sum
+\EndFor
+
+\State Multiply the mean gradient by $\mathbf{x} - \mathbf{x}^0$
+\State Sum the absolute attributions per region, window and connection
+\State Compute the completeness error
+\State \Return ranked regions, windows and connections
 
 \end{algorithmic}
 \end{algorithm}
 
-The Spatio-Temporal Graph Transformer (STGT) model was implemented using a modular software architecture in Python. Each major component of the framework was developed as an independent module. This allows the preprocessing, graph construction, representation learning, classification, and explainability stages to be executed sequentially while maintaining code modularity and ease of maintenance. The implementation follows the architecture and utilizes PyTorch for deep learning operations and PyTorch Geometric for graph neural network processing.
+\section{Web Application}
+The backend follows a layered structure: routers receive the requests, services carry out the work, and SQLAlchemy models describe the database tables for scans, predictions, reports and atlas regions. Predictions are run as FastAPI background tasks. If the server stops during a prediction, the prediction is marked as failed at the next start, so it does not remain unfinished without notice. If no trained model is available, the application still starts, but predictions are disabled.
 
-The complete implementation consists of six interconnected modules: Dynamic Graph Construction, Spatial Graph Attention Network, Temporal Transformer, Delayed Global Pooling and Classification, Graph Contrastive Learning, and Graph-Based Integrated Gradients. Each module receives the output generated by the previous stage and forwards the processed representation to the subsequent component, forming an end-to-end learning pipeline.
+Uploaded files are treated as untrusted. Only \texttt{.npz} files of at most 50\,MB are accepted, the uncompressed size is limited, and the files are read without allowing embedded Python objects, which could otherwise run harmful code. The file is saved under a random name, and the subject label may contain only letters, digits and a few symbols.
 
-\subsection{Dynamic Graph Construction Module}
+The frontend is written in TypeScript. Its data types are generated from the interface description of the backend, so a mismatch between the two parts is found when the code is checked and not during use. ECharts draws the charts, and Niivue draws the brain from a standard MNI template and the coordinates of the atlas regions. PDF reports are created in the backend with ReportLab.
 
-The first implemented module converts ROI wise BOLD time-series extracted from preprocessed rs-fMRI data into dynamic graph representations. Instead of constructing a single static functional connectivity graph for the entire scan, the implementation generates a sequence of graph snapshots using a sliding-window approach.
+\Cref{fig:web-upload} shows the upload page. The result pages are shown in \cref{sec:web-results}.
 
-The first implemented module converts ROI wise BOLD time-series extracted from preprocessed rs-fMRI data into dynamic graph representations. Instead of constructing a single static functional connectivity graph for the entire scan, the implementation generates a sequence of graph snapshots using a sliding-window approach.
-
-After graph sparsification, the implementation constructs the graph topology by generating \texttt{edge\_index} and \texttt{edge\_attr}, which represent graph connectivity and corresponding functional connectivity weights, respectively. The windowed BOLD signals are simultaneously preserved as node features. Each temporal graph is then encapsulated into a PyTorch Geometric \texttt{Data} object containing node features, graph connectivity, and edge attributes. Finally, all graph snapshots are stored sequentially to form the dynamic graph representation of an individual subject, which serves as the input to the Spatial Graph Attention Network.
-
-\subsection{Spatial Graph Attention Network Implementation}
-
-The Spatial Graph Attention Network (Spatial GAT) was implemented using the \texttt{GATv2Conv} layer available in the PyTorch Geometric library. The objective of this module is to learn spatial representations by aggregating information from neighbouring brain regions while assigning adaptive importance weights through an attention mechanism.
-
-The implemented encoder consists of two consecutive \texttt{GATv2} layers. The first layer transforms the original node features into a higher dimensional latent representation using multi-head graph attention. Following this operation, Layer Normalization is applied to stabilize feature distributions, ELU activation introduces non-linearity, and Dropout regularization reduces the possibility of overfitting.
-
-The second \texttt{GATv2} layer further refines the spatial embeddings while combining the outputs from multiple attention heads into a unified node representation. Similar normalization and activation operations are applied after the second attention layer to maintain stable feature propagation.
-
-Unlike conventional graph classification models, no graph level pooling is performed during this stage. Instead, the implementation preserves the embedding of every ROI so that temporal dependencies can be learned in the subsequent module. Furthermore, the same Spatial GAT encoder is reused for every graph snapshot generated during dynamic graph construction. This parameter-sharing strategy enables the model to learn generalized spatial connectivity patterns across all temporal windows while reducing the number of trainable parameters.
-
-\subsection{Temporal Transformer Implementation}
-
-The Temporal Transformer module was implemented using PyTorch's \texttt{TransformerEncoder} architecture to capture temporal dependencies between graph snapshots generated from different sliding windows.
-
-After spatial encoding, the graph embeddings from all temporal windows are stacked into a three dimensional tensor. Since Transformer networks require sequential inputs, the implementation rearranges the tensor so that the embedding sequence corresponding to each ROI forms an independent temporal sequence. This allows the temporal evolution of every brain region to be modelled separately while sharing the same Transformer parameters across all ROIs.
-
-Prior to Transformer encoding, sinusoidal positional encoding is added to each temporal embedding to preserve chronological ordering of the graph sequence. The Transformer encoder then applies multi-head self-attention to model long range temporal dependencies among graph snapshots. Feed forward networks, residual connections, Layer Normalization, and dropout are incorporated within each encoder layer to improve optimization stability and generalization.
-
-After temporal modelling, the tensor is restored to its original dimensions before being forwarded to the pooling module. The implementation also provides access to Transformer attention weights, which are later utilized by the explainability module to analyse temporal importance.
-
-\section{Website Implementation}
-\begin{figure}[H]
-\centering
-\begin{tikzpicture}[xshift=-0.8cm,
-    outer/.style={
-    draw,
-    rounded corners=12pt,
-    thick,
-    minimum width=11cm,
-    minimum height=7.5cm,
-    fill=purple!6
-},
-    region/.style={
-    draw,
-    rounded corners=8pt,
-    thick,
-    minimum width=4.9cm,
-    minimum height=1.6cm,
-    fill=teal!10,
-    align=center,
-    font=\small
-},
-    region2/.style={
-    draw,
-    rounded corners=8pt,
-    thick,
-    minimum width=4.9cm,
-    minimum height=1.6cm,
-    fill=orange!10,
-    align=center,
-    font=\small
-},
-    report/.style={
-    draw,
-    rounded corners=8pt,
-    thick,
-    minimum width=10.2cm,
-    minimum height=1.3cm,
-    fill=gray!10,
-    align=center,
-    font=\small
-},
-    label/.style={font=\small\itshape}
-]
-
-% Outer dashboard container
-\node[outer] (dashboard) at (-0.5,0) {};
-\node[font=\bfseries, anchor=north] at (dashboard.north) [yshift=-0.2cm] {Web dashboard (React)};
-\node[font=\small\itshape, anchor=north] at (dashboard.north) [yshift=-0.6cm] {Client-side visualization layer};
-
-% Row 1
-\node[region] (subject) at (-3.25,1.6) {\textbf{Subject panel}\\Search and filter cohort};
-\node[region] (diagnostic) at (2.2,1.6) {\textbf{Diagnostic summary}\\Prediction and confidence};
-
-% Row 2
-\node[region2] (explain) at (-3.25,-0.7) {\textbf{Explainability views}\\Brain map / network tabs};
-\node[region2] (temporal) at (2.2,-0.7) {\textbf{Temporal chart}\\Attention by scan window};
-
-% Report export
-\node[report] (report) at (-0.5,-2.7) {\textbf{Report export}\\Download prediction summary (PDF)};
-
-% External input
-\node[label, anchor=east] (extlabel) at (-6.5,1.6) {Model API};
-\draw[-{Latex[length=2mm]}, thick] (extlabel.east) -- (dashboard.west |- extlabel.east);
-
-\end{tikzpicture}
-\caption{Structure of the web dashboard frontend}
-\label{fig:dashboard-structure}
+\begin{figure}[htbp]
+    \centering
+    {\setlength{\fboxsep}{0pt}\fbox{\includegraphics[width=0.88\textwidth]{web_upload.png}}}
+    \caption[Upload page of the web application]{Upload page of the web application with an artificial scan selected}
+    \label{fig:web-upload}
 \end{figure}
+
+\section{Testing}
+The repository contains 31 Python and 31 frontend test files, which follow the folder structure of the code. They use synthetic data, so no ADNI data are needed to run them. \Cref{tab:tests} gives examples of what is checked.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Examples of automated tests}
+    \label{tab:tests}
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Part} & \textbf{What is checked} \\
+        \midrule
+        Graphs & Resampling, window calculation, graph construction and augmentation \\
+        Model and training & Model outputs, losses, participant-level split, resuming, and a short complete training run \\
+        Explanations & \gls{gbig} attributions, atlas names and reports \\
+        Backend & Upload checks, stored data, prediction jobs, PDF reports and all groups of requests \\
+        Frontend & Components, pages and handling of server answers and errors \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\section{Implementation Challenges}
+\label{sec:challenges}
+
+\paragraph{Missing slice order in Philips scans.}
+Slice-timing correction needs the order in which the slices were acquired (\cref{sec:slice-timing}). The converted Philips scans did not contain it, so all 6{,}720 DICOM files of one scan (48 slices in 140 volumes) were examined with \texttt{pydicom}. Three header fields were candidates, as shown in \cref{tab:slice-fields}, but none of them gives the order. The automatic step of the pipeline, which sorts the slices by trigger time, therefore cannot determine a valid order for these scans. The order has to be taken from the ADNI scanner protocol and entered as a setting.
+
+\begin{table}[htbp]
+    \centering
+    \caption{DICOM fields examined for the slice order within one volume}
+    \label{tab:slice-fields}
+    \begin{tabularx}{\textwidth}{@{}llX@{}}
+        \toprule
+        \textbf{Field} & \textbf{Values in the 48 slices} & \textbf{Conclusion} \\
+        \midrule
+        Acquisition time & The same for all slices & Gives only the time of the whole volume \\
+        Trigger time & Zero for all slices & Contains no timing within the volume \\
+        Slice number and location & Rising in steps of 3.31\,mm & Gives the position, not the time \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\paragraph{Different repetition times.}
+The header of the examined scan contained two different times, a repetition time of 6.02\,s and an excitation repetition time of 3\,s. An incorrect value would change the filter and the length of the time windows. The pipeline therefore stops if the repetition time is missing instead of assuming one, the value is stored with every scan, and the web application rejects implausible values. Scans with different repetition times are resampled before the graphs are built.
+
+\paragraph{Multi-frame DICOM files.}
+Some scans are stored as a single file with all images instead of one file per slice. The pipeline cannot read the timing information of these files, and one such scan stopped the whole run. A screening program now finds these scans beforehand and moves them to a separate folder.
+
+\paragraph{Regions without signal.}
+A region can have a constant signal if it lies outside the scanned volume. Its correlation is then undefined. The graph construction sets the standardised signal and the correlations of such regions to zero, so that they do not cause errors in the model.
+
+\paragraph{Limited memory.}
+The preprocessing steps run one after another to stay within the memory of the computer. The 32 steps of \gls{gbig} are calculated in groups of eight, which is faster than single steps but needs less memory than processing all of them at once.

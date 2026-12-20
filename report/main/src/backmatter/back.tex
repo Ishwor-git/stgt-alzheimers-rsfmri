@@ -7,6 +7,7 @@
 \appendix
 
 \chapter{ADNI PHASE-WISE DATASET DISTRIBUTION}
+\label[appendix]{app:adni-phases}
 \begin{table}[H]
     \centering
     \caption{ADNI Phase-wise Dataset Distribution}
@@ -28,55 +29,199 @@
 
 \endgroup
 
-\chapter{DIAGNOSTIC GROUP DISTRIBUTION}
+\chapter{DETAILED RESULTS}
+\label[appendix]{app:results}
+This appendix gives the composition of the five folds and the results of every fold for the four approaches compared in \cref{sec:comparison}.
+
 \begin{table}[H]
     \centering
-    % Aligning caption left to match the image style
-    \caption{Diagnostic Group Distribution (Typical Structure)}
-    \renewcommand{\arraystretch}{2}
-    \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{4.5cm} X X @{}}
+    \caption{Participants in each fold (NC + MCI/AD)}
+    \label{tab:fold-composition}
+    \begin{tabularx}{\textwidth}{@{}Xccccc@{}}
         \toprule
-        \textbf{Diagnostic Group} & \textbf{Description} & \textbf{Purpose in Research} \\
+        \textbf{Set} & \textbf{Fold 1} & \textbf{Fold 2} & \textbf{Fold 3} & \textbf{Fold 4} & \textbf{Fold 5} \\
         \midrule
-        CN (Cognitively Normal) & Healthy control subjects & Baseline comparison group \\
-        \midrule
-        MCI (Mild Cognitive \newline Impairment) & Early stage cognitive decline & Key group for early prediction models \\
-        \midrule
-        AD (Alzheimer's Disease) & Diagnosed Alzheimer's patients & Used for disease classification and severity modeling \\
+        Training & 10 + 19 & 10 + 19 & 11 + 19 & 11 + 19 & 11 + 19 \\
+        Validation & 3 + 5 & 3 + 5 & 3 + 5 & 3 + 5 & 3 + 5 \\
+        Test & 4 + 6 & 4 + 6 & 3 + 6 & 3 + 6 & 3 + 6 \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
+\Cref{tab:detailed-results} lists the results on the test participants. The precision and F1-score are the means over the two classes. With two classes, the mean recall and the mean specificity are both equal to the balanced accuracy and are not listed separately. The last column gives the epoch whose parameters were kept.
 
-\chapter{MODALITY DISTRIBUTION OVERVIEW}
 \begin{table}[H]
     \centering
-    \caption{Modality Distribution Overview}
-    \renewcommand{\arraystretch}{2} % Increased padding for readability
-    \begin{tabularx}{\textwidth}{@{} >{\raggedright\arraybackslash}p{3.5cm} X X @{}}
+    \caption{Test results of every fold}
+    \label{tab:detailed-results}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabularx}{\textwidth}{@{}Xcccccccc@{}}
         \toprule
-        \textbf{Data Type} & \textbf{Description} & \textbf{Usage in ML/AI Models} \\
+        \textbf{Fold} & \textbf{Acc.} & \textbf{Bal. acc.} & \textbf{Prec.} & \textbf{F1} & \textbf{AUC} & \textbf{NC found} & \textbf{MCI/AD found} & \textbf{Epoch} \\
         \midrule
-        Structural MRI & Brain anatomy (gray/white matter structure) & Atrophy detection, structural biomarkers \\
+        \multicolumn{9}{@{}l}{\textbf{A. Static baseline}} \\
+        1 & 0.600 & 0.542 & 0.562 & 0.524 & 0.667 & 1 of 4 & 5 of 6 & -- \\
+        2 & 0.700 & 0.625 & 0.833 & 0.600 & 0.792 & 1 of 4 & 6 of 6 & -- \\
+        3 & 0.556 & 0.583 & 0.575 & 0.550 & 0.500 & 2 of 3 & 3 of 6 & -- \\
+        4 & 0.889 & 0.917 & 0.875 & 0.883 & 0.944 & 3 of 3 & 5 of 6 & -- \\
+        5 & 0.667 & 0.667 & 0.650 & 0.649 & 0.722 & 2 of 3 & 4 of 6 & -- \\
+        Mean & 0.682 & 0.667 & 0.699 & 0.641 & 0.725 & 9 of 17 & 23 of 30 & \\
         \midrule
-        rs-fMRI & Resting-state functional connectivity & Graph neural networks, brain connectivity modeling \\
+        \multicolumn{9}{@{}l}{\textbf{B. Full STGT}} \\
+        1 & 0.400 & 0.375 & 0.375 & 0.375 & 0.250 & 1 of 4 & 3 of 6 & 26 \\
+        2 & 0.400 & 0.375 & 0.375 & 0.375 & 0.375 & 1 of 4 & 3 of 6 & 1 \\
+        3 & 0.333 & 0.417 & 0.393 & 0.325 & 0.444 & 2 of 3 & 1 of 6 & 30 \\
+        4 & 0.556 & 0.500 & 0.500 & 0.500 & 0.667 & 1 of 3 & 4 of 6 & 7 \\
+        5 & 0.556 & 0.500 & 0.500 & 0.500 & 0.222 & 1 of 3 & 4 of 6 & 35 \\
+        Mean & 0.449 & 0.433 & 0.429 & 0.415 & 0.392 & 6 of 17 & 15 of 30 & \\
         \midrule
-        PET Scans & Amyloid and glucose metabolism imaging & Disease pathology detection \\
+        \multicolumn{9}{@{}l}{\textbf{C. Small STGT}} \\
+        1 & 0.200 & 0.250 & 0.125 & 0.167 & 0.292 & 2 of 4 & 0 of 6 & 1 \\
+        2 & 0.400 & 0.375 & 0.375 & 0.375 & 0.250 & 1 of 4 & 3 of 6 & 1 \\
+        3 & 0.667 & 0.667 & 0.650 & 0.649 & 0.778 & 2 of 3 & 4 of 6 & 5 \\
+        4 & 0.556 & 0.500 & 0.500 & 0.500 & 0.278 & 1 of 3 & 4 of 6 & 13 \\
+        5 & 0.444 & 0.333 & 0.286 & 0.308 & 0.278 & 0 of 3 & 4 of 6 & 4 \\
+        Mean & 0.453 & 0.425 & 0.387 & 0.400 & 0.375 & 6 of 17 & 15 of 30 & \\
         \midrule
-        CSF Biomarkers & Protein levels (A$\beta$, tau) & Biochemical diagnosis support \\
-        \midrule
-        Clinical Data & Cognitive tests, scores & Labeling and progression tracking \\
+        \multicolumn{9}{@{}l}{\textbf{D. Small STGT with connectivity features}} \\
+        1 & 0.600 & 0.542 & 0.562 & 0.524 & 0.500 & 1 of 4 & 5 of 6 & 13 \\
+        2 & 0.700 & 0.625 & 0.833 & 0.600 & 0.500 & 1 of 4 & 6 of 6 & 3 \\
+        3 & 0.556 & 0.500 & 0.500 & 0.500 & 0.389 & 1 of 3 & 4 of 6 & 4 \\
+        4 & 0.556 & 0.417 & 0.312 & 0.357 & 0.444 & 0 of 3 & 5 of 6 & 15 \\
+        5 & 0.444 & 0.333 & 0.286 & 0.308 & 0.222 & 0 of 3 & 4 of 6 & 11 \\
+        Mean & 0.571 & 0.483 & 0.499 & 0.458 & 0.411 & 3 of 17 & 24 of 30 & \\
         \bottomrule
     \end{tabularx}
 \end{table}
 
+\chapter{EXPERIMENT SETTINGS}
+\label[appendix]{app:settings}
+The following tables list the settings needed to repeat the experiments in \cref{chap:results}. The settings of the individual preprocessing steps are given in \cref{sec:preprocessing-pipeline}.
+
+\begin{table}[H]
+    \centering
+    \caption{Settings of the three STGT versions}
+    \label{tab:all-settings}
+    \small
+    \begin{tabularx}{\textwidth}{@{}Xlll@{}}
+        \toprule
+        \textbf{Setting} & \textbf{B. Full} & \textbf{C. Small} & \textbf{D. Connectivity} \\
+        \midrule
+        Description of a region & 30 signal values & 30 signal values & 216 correlations \\
+        Size of the region vectors & 32 & 16 & 16 \\
+        Spatial encoder, size per head & 64 & 16 & 16 \\
+        Spatial encoder, heads & 4 & 2 & 2 \\
+        Transformer layers & 2 & 1 & 1 \\
+        Transformer heads & 4 & 2 & 2 \\
+        Transformer feed-forward size & 128 & 64 & 64 \\
+        Classification head, hidden size & 64 & 32 & 32 \\
+        Contrastive projection size & 32 & 16 & 16 \\
+        Dropout probability & 0.2 & 0.4 & 0.4 \\
+        Weight decay & $10^{-4}$ & $10^{-3}$ & $10^{-3}$ \\
+        Batch size & 2 & 8 & 8 \\
+        Epochs & 50 & 30 & 30 \\
+        \midrule
+        Window length and step & \multicolumn{3}{l}{90\,s and 15\,s} \\
+        Repetition time & \multicolumn{3}{l}{3\,s} \\
+        Connections selected per region & \multicolumn{3}{l}{10} \\
+        Optimiser and learning rate & \multicolumn{3}{l}{Adam, $10^{-3}$} \\
+        Classification loss & \multicolumn{3}{l}{Cross-entropy with class weights} \\
+        Contrastive loss & \multicolumn{3}{l}{Weight 0.5, temperature 0.5} \\
+        Feature masking and edge dropping & \multicolumn{3}{l}{Probability 0.2 each} \\
+        Folds and random seed & \multicolumn{3}{l}{5 folds, seed 0} \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Settings of the static baseline}
+    \label{tab:baseline-settings}
+    \small
+    \begin{tabularx}{\textwidth}{@{}lX@{}}
+        \toprule
+        \textbf{Setting} & \textbf{Value} \\
+        \midrule
+        Input & 23{,}220 correlations after the Fisher transformation, standardised with the training participants \\
+        Classifier & Logistic regression with L2 regularisation and class weights, at most 5{,}000 iterations \\
+        Values tested for $C$ & $10^{-5}$, $10^{-4}$, $10^{-3}$, $10^{-2}$, $10^{-1}$ and 1; a smaller value means stronger regularisation \\
+        Value chosen on the validation set & $10^{-4}$ in fold 4 and $10^{-5}$ in the other folds \\
+        Permutation test & 1{,}000 random arrangements of the labels, seed 0 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Containers and resources of the preprocessing pipeline}
+    \label{tab:pipeline-resources}
+    \small
+    \begin{tabularx}{\textwidth}{@{}Xlcc@{}}
+        \toprule
+        \textbf{Step} & \textbf{Software in the container} & \textbf{CPU cores} & \textbf{Memory} \\
+        \midrule
+        Conversion to NIfTI & dcm2niix & 1 & 2\,GB \\
+        Reading the slice order & Python, pydicom & 1 & 1\,GB \\
+        Slice-timing correction & SPM12 & 2 & 4\,GB \\
+        Realignment & SPM12 & 4 & 6\,GB \\
+        Normalisation & SPM12 & 4 & 6\,GB \\
+        Smoothing & SPM12 & 4 & 6\,GB \\
+        Parcellation & Python, NiBabel, SciPy & 2 & 8\,GB \\
+        Band-pass filtering & Python, NiBabel, SciPy & 1 & 2\,GB \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\chapter{BRAIN REGIONS}
+\label[appendix]{app:regions}
+The tables list the 216 regions by their number, which is also their row in the signal matrix. The cortical regions come from the Schaefer atlas~\cite{schaefer2018local} and are grouped by functional network. The subcortical regions come from the Tian atlas~\cite{tian2020topographic}.
+
+\begin{table}[H]
+    \centering
+    \caption{Cortical regions by functional network}
+    \label{tab:cortical-regions}
+    \begin{tabularx}{\textwidth}{@{}Xccc@{}}
+        \toprule
+        \textbf{Network} & \textbf{Left hemisphere} & \textbf{Right hemisphere} & \textbf{Regions} \\
+        \midrule
+        Visual & 1--14 & 101--115 & 29 \\
+        Somatomotor & 15--30 & 116--134 & 35 \\
+        Dorsal attention & 31--43 & 135--147 & 26 \\
+        Salience / ventral attention & 44--54 & 148--158 & 22 \\
+        Limbic & 55--60 & 159--164 & 12 \\
+        Frontoparietal control & 61--73 & 165--181 & 30 \\
+        Default mode & 74--100 & 182--200 & 46 \\
+        \midrule
+        Total & 1--100 & 101--200 & 200 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Subcortical regions}
+    \label{tab:subcortical-regions}
+    \begin{tabularx}{\textwidth}{@{}Xcc@{}}
+        \toprule
+        \textbf{Structure} & \textbf{Left hemisphere} & \textbf{Right hemisphere} \\
+        \midrule
+        Hippocampus & 209 & 201 \\
+        Amygdala & 210 & 202 \\
+        Posterior thalamus & 211 & 203 \\
+        Anterior thalamus & 212 & 204 \\
+        Nucleus accumbens & 213 & 205 \\
+        Globus pallidus & 214 & 206 \\
+        Putamen & 215 & 207 \\
+        Caudate nucleus & 216 & 208 \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
 \chapter{PROJECT SCHEDULE}
+\label[appendix]{app:schedule}
 
-The project spans from May 2026 to March 2027, covering all milestones
-from proposal submission through the final defense. Darker bars represent
-development and documentation tasks; lighter bars represent submission
-and defense windows.
+The project runs from May 2026 to March 2027. \Cref{fig:project_gantt} shows the work completed up to December 2026 and the plan for the remaining tasks described in \cref{chap:remaining-tasks}.
 
 \begin{figure}[H]
 \centering
@@ -119,56 +264,63 @@ and defense windows.
 \gantttitle{Jan}{1}
 \gantttitle{Feb}{1}
 \gantttitle{Mar}{1} \\
-\gantttitle{2026}{7}
-\gantttitle{2027}{4} \\
+\gantttitle{2026}{8}
+\gantttitle{2027}{3} \\
 
 \ganttgroup{Proposal \& Setup}{1}{2} \\
 \ganttbar{Group formation \& topic finalisation}{1}{2} \\
 \ganttbar{Proposal report drafting}{1}{2} \\
 \ganttbar[bar/.append style={fill=black!35}]
-         {Proposal defense \textnormal{(Jun 11--12)}}{2}{2} \\[grid]
+         {Proposal defence \textnormal{(Jun 11--12)}}{2}{2} \\[grid]
 
-\ganttgroup{Data \& Preprocessing}{2}{3} \\
+\ganttgroup{Data \& Preprocessing}{2}{4} \\
 \ganttbar{ADNI dataset access}{2}{2} \\
-\ganttbar{fMRI preprocessing (SPM12 / DPARSF)}{2}{3} \\
-\ganttbar{Dynamic graph construction}{3}{3} \\[grid]
+\ganttbar{Preprocessing pipeline}{3}{4} \\[grid]
 
-\ganttgroup{Model Development}{3}{7} \\
-\ganttbar{Spatial GAT + Temporal Transformer}{3}{5} \\
-\ganttbar{Graph contrastive learning (InfoNCE)}{4}{6} \\
-\ganttbar{GB-IG explainability module}{5}{7} \\
-\ganttbar{Model evaluation (AD / MCI / NC)}{6}{7} \\[grid]
+\ganttgroup{Model \& Web Application}{3}{8} \\
+\ganttbar{Spatial encoder and Temporal Transformer}{3}{7} \\
+\ganttbar{Graph construction, contrastive learning and GB-IG}{4}{7} \\
+\ganttbar{Web application}{4}{7} \\
+\ganttbar{First evaluation (two classes)}{8}{8} \\[grid]
 
-\ganttgroup{Defenses \& Submissions}{3}{11} \\
+\ganttgroup{Remaining Work}{9}{11} \\
+\ganttbar[bar/.append style={fill=black!12}]{Corrected preprocessing, more participants}{9}{9} \\
+\ganttbar[bar/.append style={fill=black!12}]{Three-class training, ADMGCN comparison}{9}{10} \\
+\ganttbar[bar/.append style={fill=black!12}]{Explanation tests, final model in web application}{10}{10} \\
+\ganttbar[bar/.append style={fill=black!12}]{Final results and report}{10}{11} \\[grid]
+
+\ganttgroup{Defences \& Submissions}{3}{11} \\
 \ganttbar[bar/.append style={fill=black!35}]
-         {Mid-term defense \textnormal{(Jul 13--14)}}{3}{3} \\
+         {Mid-term defence \textnormal{(Jul 13--14)}}{3}{3} \\
 \ganttbar[bar/.append style={fill=black!35}]
-         {Part~A final defense \textnormal{(Aug 19--20)}}{4}{4} \\
+         {Part~A final defence \textnormal{(Aug 19--20)}}{4}{4} \\
 \ganttbar[bar/.append style={fill=black!35}]
          {Part~B checkpoint \textnormal{(Dec 21--22)}}{8}{8} \\
 \ganttbar[bar/.append style={fill=black!35}]
          {Part~B mid-term \textnormal{(Jan 25--26)}}{9}{9} \\
 \ganttbar[bar/.append style={fill=black!35}]
-         {Final defense \textnormal{(Mar 4--5)}}{11}{11} \\[grid]
+         {Final defence \textnormal{(Mar 4--5)}}{11}{11} \\[grid]
 
 \ganttgroup{Documentation}{2}{11} \\
 \ganttbar{Report writing (ongoing)}{2}{10} \\
-\ganttbar{Feedback \& final submission}{11}{11}
+\ganttbar[bar/.append style={fill=black!12}]{Feedback \& final submission}{11}{11}
 
 \end{ganttchart}%
 }
 
 \vspace{0.8em}
 {\small\textbf{Legend:}\quad
-\raisebox{0.25ex}{\colorbox{black!75}{\phantom{XX}}}~Development \& documentation\quad
-\raisebox{0.25ex}{\colorbox{black!35}{\phantom{XX}}}~Submission / defense window}
+\raisebox{0.25ex}{\colorbox{black!75}{\phantom{XX}}}~Completed or ongoing\quad
+\raisebox{0.25ex}{\fcolorbox{black}{black!12}{\phantom{XX}}}~Planned\quad
+\raisebox{0.25ex}{\colorbox{black!35}{\phantom{XX}}}~Submission or defence}
 
-\caption{Gantt Chart}
+\caption{Project schedule}
 \label{fig:project_gantt}
 \end{figure}
 
 
 \chapter{PROJECT BUDGET}
+\label[appendix]{app:budget}
 
 The estimated budget for the project is kept within Rs.~20{,}000. Costs are
 grouped into three categories: software and compute, hardware, and
@@ -207,3 +359,15 @@ Internet, transport \& photocopying               & Misc     & -- &   --  & 3,00
 \bottomrule
 \end{tabularx}
 \end{table}
+
+\chapter{DEMONSTRATION REPORT}
+\label[appendix]{app:demo-report}
+This is the complete PDF report created by the web application in the test described in \cref{sec:web-results}. The model and the scan are artificial, so the content has no medical meaning. The report numbers the time windows from 0, whereas the web page numbers them from 1.
+
+\begin{center}
+    \setlength{\fboxsep}{0pt}
+    \fbox{\includegraphics[page=1, width=0.88\textwidth]{demo_report.pdf}}
+
+    \clearpage
+    \fbox{\includegraphics[page=2, width=0.88\textwidth]{demo_report.pdf}}
+\end{center}
