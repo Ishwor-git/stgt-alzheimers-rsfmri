@@ -31,30 +31,61 @@ flowchart LR
     I --> J
 ```
 
-- **Regions:** Schaefer-200 (cortex) and Tian S1 (subcortex, including the hippocampus)
-- **Training:** class-weighted cross-entropy with a graph contrastive loss (NT-Xent)
-- **Explanations:** Graph-Based Integrated Gradients (GB-IG) with a completeness check
+## Methodology
 
-## Status and results
+### 1. Preprocessing
+Each step runs in a Docker container and is connected to the next by Nextflow.
 
-The pipeline, model, explanations and dashboard are implemented. A first evaluation
-used 47 ADNI participants, two classes (NC and MCI/AD) and five-fold
-cross-validation:
+| Step | Method |
+|---|---|
+| Conversion | DICOM to NIfTI with dcm2niix |
+| Slice-timing correction | SPM12, aligned to the middle slice |
+| Head motion correction | SPM12 realignment |
+| Spatial normalisation | SPM12, to the EPI template in MNI space |
+| Smoothing | 6 mm Gaussian filter |
+| Parcellation | Mean signal of 216 regions: Schaefer-200 (cortex) and Tian S1 (subcortex, including the hippocampus) |
+| Temporal filtering | Band-pass, 0.01–0.1 Hz |
 
-| Model | Balanced accuracy | AUC |
-|---|---|---|
-| Static connectivity + logistic regression | **0.667 ± 0.147** | **0.725 ± 0.163** |
-| STGT, full | 0.433 ± 0.063 | 0.392 ± 0.179 |
-| STGT, small | 0.425 ± 0.162 | 0.375 ± 0.226 |
-| STGT, small, connectivity features | 0.483 ± 0.113 | 0.411 ± 0.115 |
+### 2. Dynamic graph construction
+The signals are resampled to a common repetition time of 3 s, standardised and
+divided into overlapping windows of 90 s, with a new window every 15 s. Each window
+becomes one graph:
 
-**The STGT does not yet perform better than guessing (0.50) or the simple baseline.**
-The sample is small, and the slice order used in preprocessing was not valid. Next
-steps are corrected preprocessing, more participants, three-class training and a
-comparison with ADMGCN. Details are in the [progress report](report/main/main.pdf).
+- **Nodes** are the 216 regions, described by their signal values in the window.
+- **Edges** are Pearson correlations between regions. Each region selects its 10
+  strongest connections by absolute value.
 
-The code for cross-validation, the baseline and the connectivity features is on the
-branch `defence/nc-vs-ci` and not yet in `main`.
+### 3. Model
+- **Spatial encoder:** two GATv2 layers learn how the regions in one window are
+  related and which connections matter most.
+- **Temporal Transformer:** two layers with four attention heads follow each region
+  across the windows.
+- **Attention pooling:** the windows, and then the regions, are combined into one
+  vector per scan. Pooling comes last, so the identity of each region is kept until
+  the end.
+- **Classifier:** a small network returns the probabilities of NC, MCI and AD.
+
+### 4. Training
+The loss combines class-weighted cross-entropy with a contrastive loss (NT-Xent). For
+the contrastive part, two altered versions of each scan are made by hiding node
+features and dropping edges, and the model learns to recognise that they belong
+together. This is intended to help when labelled data are limited. Data are split by
+participant, so no person appears in both training and test data.
+
+### 5. Explanation
+Graph-Based Integrated Gradients (GB-IG) compares the scan with an all-zero input and
+gives every region, connection and time window a share of the prediction. A
+completeness check confirms that the shares add up to the model output.
+
+### 6. Evaluation
+The evaluation uses stratified five-fold cross-validation over participants, with
+balanced accuracy, macro F1-score and AUC as the main metrics. The reference models
+are a static connectivity baseline (logistic regression) and ADMGCN, on the same
+folds. The code for cross-validation and the baseline is on the branch
+`defence/nc-vs-ci`; the comparison with ADMGCN is still to be done.
+
+The [progress report](report/main/main.pdf) describes every step in detail, with the
+current state of the evaluation.
 
 ## Repository layout
 
