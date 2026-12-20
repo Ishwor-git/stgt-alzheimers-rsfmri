@@ -7,11 +7,6 @@ connections and time windows influenced each prediction.
 > **Research prototype only.** This is not a diagnostic tool, and its outputs must
 > not be used for medical decisions.
 
-![Prediction page of the web dashboard](report/main/src/images/figures/web_prediction.png)
-
-*The dashboard with a demonstration model and scan made from artificial data. The
-result has no medical meaning.*
-
 ## How it works
 
 Most methods average brain connectivity over the whole scan. This project models
